@@ -1,0 +1,51 @@
+"""Baut eine eigenständige Programmdatei mit PyInstaller.
+
+    python build.py            -> dist/MHSFileManager (Linux) bzw. dist/MHSFileManager.exe (Windows)
+    python build.py --dir      -> dist/MHSFileManager/ als Ordner (startet schneller)
+
+Voraussetzung: pip install -r requirements-dev.txt
+Gebaut wird immer für das laufende Betriebssystem; für Windows also unter Windows bauen.
+"""
+import os
+import shutil
+import sys
+
+try:
+    import PyInstaller.__main__
+except ImportError:
+    sys.exit("PyInstaller fehlt: pip install -r requirements-dev.txt")
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+NAME = "MHSFileManager"
+
+# Nicht benutzte Qt-Module weglassen (macht die Datei deutlich kleiner)
+EXCLUDE = ["PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtSql", "PySide6.QtTest",
+           "PySide6.QtOpenGL", "PySide6.QtOpenGLWidgets", "PySide6.QtPrintSupport", "PySide6.QtXml",
+           "PySide6.QtDBus", "PySide6.QtConcurrent", "PySide6.QtSvg", "tkinter", "unittest"]
+
+
+def main():
+    onedir = "--dir" in sys.argv[1:]
+    os.chdir(ROOT)
+    for d in ("build", os.path.join("dist", NAME), os.path.join("dist", NAME + ".exe")):
+        if os.path.isdir(d):
+            shutil.rmtree(d)
+        elif os.path.exists(d):
+            os.remove(d)
+    args = [os.path.join(ROOT, "main.py"),
+            "--name", NAME,
+            "--onedir" if onedir else "--onefile",
+            "--windowed",           # kein Konsolenfenster unter Windows
+            "--noconfirm", "--clean",
+            "--distpath", os.path.join(ROOT, "dist"),
+            "--workpath", os.path.join(ROOT, "build"),
+            "--specpath", os.path.join(ROOT, "build")]
+    for m in EXCLUDE:
+        args += ["--exclude-module", m]
+    PyInstaller.__main__.run(args)
+    out = os.path.join(ROOT, "dist", NAME if onedir else NAME + (".exe" if os.name == "nt" else ""))
+    print(f"\nFertig: {out}")
+
+
+if __name__ == "__main__":
+    main()

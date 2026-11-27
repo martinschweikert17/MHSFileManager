@@ -67,6 +67,18 @@ python main.py            # oder: python -m mhsfm
 
 Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links /pfad/rechts`
 
+### Programmdatei bauen
+
+```bash
+pip install -r requirements-dev.txt
+python build.py           # eine Datei: dist/MHSFileManager bzw. dist\MHSFileManager.exe
+python build.py --dir     # Ordner dist/MHSFileManager/ (startet schneller)
+```
+
+In PyCharm gibt es dafür die Run-Configuration **Build Binary**. Sie benutzt den Projekt-Interpreter,
+der deshalb auf `.venv` eingestellt sein muss. PyInstaller baut immer für das laufende System, eine
+Windows-`.exe` also unter Windows bauen.
+
 ## Tastenkürzel
 
 | Taste | Funktion |
@@ -129,6 +141,7 @@ pip install -r requirements.txt
 
 ```
 main.py              Startskript
+build.py             baut die Programmdatei (PyInstaller)
 mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Lesezeichen
 mhsfm/panel.py       Dateiansicht, Pfadzeile, Verzeichnisbaum, Drag & Drop
 mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Terminal
