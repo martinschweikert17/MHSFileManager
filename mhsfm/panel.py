@@ -181,13 +181,8 @@ class DirTree(DropMixin, QTreeView):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.fs = QFileSystemModel(self)
-        self.fs.setReadOnly(True)
-        self.fs.setFilter(base_filter(False, dirs_only=True))
-        self.fs.setRootPath("")
-        self.setModel(self.fs)
-        for c in (1, 2, 3):
-            self.hideColumn(c)
+        self.fs = None
+        self._install_model(base_filter(False, dirs_only=True), True)
         self.setHeaderHidden(True)
         self.setUniformRowHeights(True)
         self.setAnimated(False)
@@ -199,6 +194,53 @@ class DirTree(DropMixin, QTreeView):
         self.header().setStretchLastSection(False)
         self.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self._init_dnd()
+
+    def _install_model(self, filt, watch):
+        old, old_sel = self.fs, self.selectionModel()
+        self.fs = QFileSystemModel(self)
+        self.fs.setReadOnly(True)
+        self.fs.setOption(QFileSystemModel.DontWatchForChanges, not watch)
+        self.fs.setFilter(filt)
+        self.fs.setRootPath("")
+        self.setModel(self.fs)
+        for c in (1, 2, 3):
+            self.hideColumn(c)
+        if old is not None:
+            self.sortByColumn(0, Qt.AscendingOrder)
+            self.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+            old.deleteLater()
+            if old_sel is not None:
+                old_sel.deleteLater()
+
+    def _expanded_paths(self):
+        out, stack = [], [QModelIndex()]
+        while stack:
+            parent = stack.pop()
+            for r in range(self.fs.rowCount(parent)):
+                idx = self.fs.index(r, 0, parent)
+                if self.isExpanded(idx):
+                    out.append(self.fs.filePath(idx))
+                    stack.append(idx)
+        return out
+
+    def reload(self):
+        """Baum neu einlesen; aufgeklappte Zweige, Auswahl und Rollposition bleiben erhalten."""
+        expanded = self._expanded_paths()
+        cur = self.currentIndex()
+        cur = self.fs.filePath(cur) if cur.isValid() else None
+        hpos, vpos = self.horizontalScrollBar().value(), self.verticalScrollBar().value()
+        watch = not self.fs.testOption(QFileSystemModel.DontWatchForChanges)
+        self._install_model(self.fs.filter(), watch)
+        for p in sorted(expanded, key=len):
+            if os.path.isdir(p):
+                self.setExpanded(self.fs.index(p), True)
+        if cur and os.path.isdir(cur):
+            self.setCurrentIndex(self.fs.index(cur))
+        def restore():
+            self.horizontalScrollBar().setValue(hpos)
+            self.verticalScrollBar().setValue(vpos)
+        QTimer.singleShot(0, restore)
+        QTimer.singleShot(300, restore)  # nach dem (asynchronen) Einlesen der Zweige
 
     def set_show_hidden(self, on):
         self.fs.setFilter(base_filter(on, dirs_only=True))

@@ -416,6 +416,7 @@ class MainWindow(QMainWindow):
     def refresh(self):
         for p in self.panels:
             p.reload()
+        self.tree.reload()
 
     def refresh_dirs(self, dirs):
         """Ansichten neu einlesen, die eines der Verzeichnisse zeigen (nach einer Dateioperation)."""
@@ -423,6 +424,8 @@ class MainWindow(QMainWindow):
         for p in self.panels:
             if p.path and clean(p.path) in dirs:
                 p.reload()
+        if dirs:
+            self.tree.reload()
 
     def set_auto_refresh(self, on):
         """Neuanzeige bei geändertem Verzeichnisinhalt ein/aus (für beide Ansichten und den Baum)."""
