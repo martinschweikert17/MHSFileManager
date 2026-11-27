@@ -9,6 +9,7 @@ Gebaut wird immer für das laufende Betriebssystem; für Windows also unter Wind
 import os
 import shutil
 import sys
+import tempfile
 
 try:
     import PyInstaller.__main__
@@ -22,6 +23,16 @@ NAME = "MHSFileManager"
 EXCLUDE = ["PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtSql", "PySide6.QtTest",
            "PySide6.QtOpenGL", "PySide6.QtOpenGLWidgets", "PySide6.QtPrintSupport", "PySide6.QtXml",
            "PySide6.QtDBus", "PySide6.QtConcurrent", "PySide6.QtSvg", "tkinter", "unittest"]
+
+
+def _make_ico():
+    from PySide6.QtGui import QGuiApplication
+    from mhsfm.icon import write_ico
+    app = QGuiApplication.instance() or QGuiApplication(["build", "-platform", "offscreen"])  # noqa: F841
+    # nicht in build/ ablegen: das leert PyInstaller wegen --clean vor dem Bauen
+    path = os.path.join(tempfile.mkdtemp(prefix="mhsfm-icon-"), NAME + ".ico")
+    write_ico(path)
+    return path
 
 
 def main():
@@ -40,6 +51,8 @@ def main():
             "--distpath", os.path.join(ROOT, "dist"),
             "--workpath", os.path.join(ROOT, "build"),
             "--specpath", os.path.join(ROOT, "build")]
+    if os.name == "nt":  # Symbol der .exe (unter Linux setzt das Programm sein Fenstersymbol selbst)
+        args += ["--icon", _make_ico()]
     for m in EXCLUDE:
         args += ["--exclude-module", m]
     PyInstaller.__main__.run(args)

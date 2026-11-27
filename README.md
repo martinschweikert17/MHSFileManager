@@ -31,6 +31,12 @@ sollte ebenfalls funktionieren).
     überschrieben oder übersprungen werden soll
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
   Dateioperationen (Umbenennen, Papierkorb, Löschen, Neuer Ordner …)
+- **Eigenschaften** (Alt+Enter oder Kontextmenü): Typ, Ort, Größe (bei Ordnern samt Inhalt, wird im
+  Hintergrund gezählt), Zeitstempel, Eigentümer. Unter Linux/macOS lassen sich die **Zugriffsrechte** wie
+  mit `chmod` ändern: per Häkchen für Eigentümer/Gruppe/Andere, Sonderrechte (Set-UID, Set-GID, Sticky)
+  oder als Oktalzahl, auf Wunsch rekursiv für den Ordnerinhalt. Bei mehreren ausgewählten Elementen
+  bleiben uneinheitliche Rechte („teilweise“ angehakt) unverändert. Unter Windows gibt es stattdessen
+  das Attribut *Schreibgeschützt*.
 - **Funktionstastenleiste** unten wie bei Double Commander: F2 Umbenennen, F3 Ansehen, F4 Bearbeiten,
   F5 Kopieren, F6 Verschieben, F7 Neuer Ordner, F8 Löschen, F9 Terminal (über *Ansicht* ausblendbar)
 - **Interner Viewer** (F3) für Text, Hex und Bilder:
@@ -93,6 +99,7 @@ Windows-`.exe` also unter Windows bauen.
 | F5 / F6 | ins andere Fenster kopieren / verschieben |
 | Strg+C / Strg+X / Strg+V | Zwischenablage |
 | F2 | umbenennen |
+| Alt+Enter | Eigenschaften |
 | F3 | interner Viewer |
 | F4 | bearbeiten (Editor einstellbar, sonst System-Standard) |
 | F7 | neuer Ordner |
@@ -149,6 +156,8 @@ mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
 mhsfm/history.py     Verlauf
+mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten
+mhsfm/icon.py        Programmsymbol (wird zur Laufzeit gezeichnet)
 mhsfm/settings_dialog.py  Einstellungsdialog
 mhsfm/theme.py       Erscheinungsbild (System / FlatLaf Light / FlatLaf Dark)
 ```

@@ -14,9 +14,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
 from . import APP_NAME, __version__
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import History
+from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, load_rules, matching_rules, open_default,
                        open_system_chooser, run_command, save_rules)
 from .panel import DirTree, FilePanel, clean, native
+from .properties import PropertiesDialog
 from .settings_dialog import SettingsDialog
 from .shell import ShellWidget
 from .theme import THEMES, apply_theme
@@ -249,6 +251,7 @@ class MainWindow(QMainWindow):
         self.a_name = A("Kopiere Name", lambda: self.copy_text("name"), "Ctrl+Shift+N", local=True)
         self.a_full = A("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C", local=True)
         self.a_dir = A("Kopiere Pfad", lambda: self.copy_text("dir"), "Ctrl+Shift+P", local=True)
+        self.a_props = A("Eigenschaften", lambda: self.show_properties(), "Alt+Return", local=True)
         self.a_refresh = A("Aktualisieren", self.refresh, "Ctrl+R", S.SP_BrowserReload)
         self.a_auto = A("Bei Änderungen automatisch neu anzeigen", self.set_auto_refresh, None, checkable=True)
         self.a_auto.setChecked(self.auto_refresh)
@@ -262,7 +265,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&Datei")
         for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_copy_to,
                   self.a_move_to, None,
-                  self.a_trash, self.a_delete, None, self.a_term, None, self.a_quit):
+                  self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, None, self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
         for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, None, self.a_name, self.a_full,
@@ -761,6 +764,15 @@ class MainWindow(QMainWindow):
         except OSError as e:
             QMessageBox.warning(self, APP_NAME, f"Umbenennen fehlgeschlagen:\n{e}")
 
+    def show_properties(self, paths=None):
+        """Eigenschaften der Auswahl (bzw. des aktuellen Verzeichnisses, wenn nichts ausgewählt ist)."""
+        paths = [p for p in (paths or self._focused_paths() or [self.active.path]) if p]
+        if not paths:
+            return
+        dlg = PropertiesDialog(paths, self)
+        dlg.changed.connect(self.refresh_dirs)
+        dlg.show()
+
     # -- Kontextmenüs -------------------------------------------------------
     def _file_menu(self, panel, pos):
         self.set_active(panel)
@@ -794,6 +806,11 @@ class MainWindow(QMainWindow):
         m.addAction(self.a_auto)
         m.addAction(self.a_mkdir)
         m.addAction(self.a_term)
+        m.addSeparator()
+        if idx.isValid():
+            m.addAction(self.a_props)
+        elif panel.path:
+            m.addAction("Eigenschaften dieses Ordners", lambda: self.show_properties([panel.path]))
         m.exec(panel.view.viewport().mapToGlobal(pos))
 
     def _tree_menu(self, pos):
@@ -809,6 +826,8 @@ class MainWindow(QMainWindow):
         m.addAction("Kopiere Name", lambda: QGuiApplication.clipboard().setText(os.path.basename(path) or path))
         m.addAction("Kopiere Name mit Pfad", lambda: QGuiApplication.clipboard().setText(native(path)))
         m.addAction("Kopiere Pfad", lambda: QGuiApplication.clipboard().setText(native(os.path.dirname(path))))
+        m.addSeparator()
+        m.addAction("Eigenschaften", lambda: self.show_properties([path]))
         m.exec(self.tree.viewport().mapToGlobal(pos))
 
     # -- Lesezeichen --------------------------------------------------------
@@ -971,6 +990,7 @@ F5 / F6\tins andere Fenster kopieren / verschieben
 Drag & Drop\tkopieren (mit Shift: verschieben)
 Strg+C / Strg+X / Strg+V\tZwischenablage
 F2\tumbenennen
+Alt+Enter\tEigenschaften (unter Linux mit Zugriffsrechten)
 F7\tneuer Ordner
 Entf, F8 / Shift+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
@@ -989,7 +1009,8 @@ def main():
         app.installTranslator(tr)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_NAME)
-    app.setWindowIcon(QIcon.fromTheme("system-file-manager", app.style().standardIcon(QStyle.SP_DirIcon)))
+    app.setDesktopFileName(APP_NAME)  # Wayland: ordnet das Fenster einer MHSFileManager.desktop zu
+    app.setWindowIcon(app_icon())
     apply_theme(QSettings(APP_NAME, APP_NAME).value("theme", "system"))
     w = MainWindow([p for p in sys.argv[1:] if os.path.isdir(p)])
     w.show()
