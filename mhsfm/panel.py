@@ -1,0 +1,449 @@
+"""Dateiansicht mit editierbarer Pfadzeile, Verlauf und Drag & Drop."""
+import os
+import sys
+
+from PySide6.QtCore import QDir, QItemSelectionModel, QMimeData, QModelIndex, QTimer, QUrl, Qt, Signal
+from PySide6.QtGui import QDrag, QGuiApplication
+from PySide6.QtWidgets import (QAbstractItemView, QCompleter, QFileSystemModel, QHeaderView, QLabel,
+                               QLineEdit, QSizePolicy, QStackedWidget, QTreeView, QVBoxLayout, QWidget)
+
+IS_WIN = sys.platform.startswith("win")
+
+
+def native(path: str) -> str:
+    return QDir.toNativeSeparators(path) if path else ("Dieser PC" if IS_WIN else "/")
+
+
+def clean(path: str) -> str:
+    """Normalisierter Pfad mit '/' (Qt-Konvention). '' = Laufwerksübersicht (Windows)."""
+    if not path:
+        return ""
+    return QDir.cleanPath(QDir.fromNativeSeparators(os.path.abspath(path)))
+
+
+def base_filter(show_hidden: bool, dirs_only=False) -> QDir.Filter:
+    f = QDir.AllDirs | QDir.NoDotAndDotDot | QDir.Drives
+    if not dirs_only:
+        f |= QDir.Files | QDir.System
+    if show_hidden:
+        f |= QDir.Hidden
+    return f
+
+
+# ---------------------------------------------------------------------------
+# Drag & Drop: Drag = kopieren, Shift+Drag = verschieben
+# ---------------------------------------------------------------------------
+class DropMixin:
+    """Für QAbstractItemView-Unterklassen. Erwartet self.path_at(pos) und Signal dropRequested."""
+
+    def _init_dnd(self):
+        self.setDragEnabled(True)
+        self.setAcceptDrops(True)
+        self.setDropIndicatorShown(False)
+        self.setDragDropMode(QAbstractItemView.DragDrop)
+
+    @staticmethod
+    def _wants_move(e) -> bool:
+        mods = e.modifiers() | QGuiApplication.queryKeyboardModifiers()
+        return bool(mods & Qt.ShiftModifier)
+
+    def _drop_target(self, e):
+        return self.drop_dir_at(e.position().toPoint())
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.setDropAction(Qt.MoveAction if self._wants_move(e) else Qt.CopyAction)
+            e.accept()
+        else:
+            e.ignore()
+
+    def dragMoveEvent(self, e):
+        target = self._drop_target(e)
+        if not e.mimeData().hasUrls() or not target:
+            e.ignore()
+            return
+        e.setDropAction(Qt.MoveAction if self._wants_move(e) else Qt.CopyAction)
+        e.accept()
+
+    def dropEvent(self, e):
+        target = self._drop_target(e)
+        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        if not target or not paths:
+            e.ignore()
+            return
+        move = self._wants_move(e)
+        e.setDropAction(Qt.MoveAction if move else Qt.CopyAction)
+        e.accept()
+        # Ablegen auf sich selbst bzw. im selben Verzeichnis ignorieren
+        paths = [p for p in paths if clean(p) != target and clean(os.path.dirname(p)) != target]
+        if paths:
+            # erst nach Ende des Drag-Vorgangs ausführen (Dialoge sonst blockiert)
+            QTimer.singleShot(0, lambda: self.dropRequested.emit(paths, target, move))
+
+    def startDrag(self, _actions):
+        paths = self.selected_paths()
+        if not paths:
+            return
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(p) for p in paths])
+        drag = QDrag(self)
+        drag.setMimeData(mime)
+        idx = self.currentIndex()
+        icon = self.model().data(idx, Qt.DecorationRole) if idx.isValid() else None
+        if icon is not None and hasattr(icon, "pixmap"):
+            drag.setPixmap(icon.pixmap(32, 32))
+        # Bewusst kein super().startDrag(): das würde bei MoveAction Zeilen
+        # (= Dateien!) aus dem Modell entfernen.
+        drag.exec(Qt.CopyAction | Qt.MoveAction, Qt.CopyAction)
+
+
+class FileView(DropMixin, QTreeView):
+    dropRequested = Signal(list, str, bool)
+    openRequested = Signal(QModelIndex)
+    upRequested = Signal()
+    switchPanel = Signal()
+    focused = Signal()
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self.panel = panel
+        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.setRootIsDecorated(False)
+        self.setItemsExpandable(False)
+        self.setUniformRowHeights(True)
+        self.setSortingEnabled(True)
+        self.setAllColumnsShowFocus(True)
+        self.setAlternatingRowColors(True)
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self._init_dnd()
+        self.doubleClicked.connect(self.openRequested.emit)
+
+    def selected_paths(self):
+        m = self.model()
+        return [m.filePath(i) for i in self.selectionModel().selectedRows(0)]
+
+    def drop_dir_at(self, pos):
+        idx = self.indexAt(pos)
+        m = self.model()
+        if idx.isValid() and m.isDir(idx):
+            return clean(m.filePath(idx))
+        return self.panel.path or None
+
+    def keyPressEvent(self, e):
+        k, mods = e.key(), e.modifiers()
+        if k in (Qt.Key_Return, Qt.Key_Enter) and not mods & (Qt.AltModifier | Qt.ControlModifier):
+            if self.currentIndex().isValid():
+                self.openRequested.emit(self.currentIndex())
+            return
+        if k == Qt.Key_Backspace:
+            self.upRequested.emit()
+            return
+        if k == Qt.Key_Tab and not mods:
+            self.switchPanel.emit()
+            return
+        super().keyPressEvent(e)
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        self.focused.emit()
+
+
+class DirTree(DropMixin, QTreeView):
+    """Verzeichnisbaum links."""
+    dropRequested = Signal(list, str, bool)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.fs = QFileSystemModel(self)
+        self.fs.setReadOnly(True)
+        self.fs.setFilter(base_filter(False, dirs_only=True))
+        self.fs.setRootPath("")
+        self.setModel(self.fs)
+        for c in (1, 2, 3):
+            self.hideColumn(c)
+        self.setHeaderHidden(True)
+        self.setUniformRowHeights(True)
+        self.setAnimated(False)
+        self.setSortingEnabled(True)
+        self.sortByColumn(0, Qt.AscendingOrder)
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.header().setStretchLastSection(True)
+        self._init_dnd()
+
+    def set_show_hidden(self, on):
+        self.fs.setFilter(base_filter(on, dirs_only=True))
+
+    def selected_paths(self):
+        return [self.fs.filePath(i) for i in self.selectionModel().selectedRows(0)]
+
+    def drop_dir_at(self, pos):
+        idx = self.indexAt(pos)
+        return clean(self.fs.filePath(idx)) if idx.isValid() else None
+
+    def reveal(self, path):
+        idx = self.fs.index(path) if path else QModelIndex()
+        if idx.isValid():
+            self.selectionModel().setCurrentIndex(idx, QItemSelectionModel.ClearAndSelect)
+            self.scrollTo(idx)
+
+
+# ---------------------------------------------------------------------------
+# Pfadzeile: Anzeige, per Klick editierbar (auch für versteckte Verzeichnisse)
+# ---------------------------------------------------------------------------
+class PathEdit(QLineEdit):
+    cancelled = Signal()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.cancelled.emit()
+            return
+        super().keyPressEvent(e)
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        if e.reason() != Qt.PopupFocusReason:
+            self.cancelled.emit()
+
+
+class ClickLabel(QLabel):
+    clicked = Signal()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(e)
+
+
+class PathBar(QStackedWidget):
+    pathEntered = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._path = ""
+        self.label = ClickLabel()
+        self.label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.label.setCursor(Qt.IBeamCursor)
+        self.label.setToolTip("Klicken zum Bearbeiten (Strg+L)")
+        self.label.clicked.connect(self.start_edit)
+        self.edit = PathEdit()
+        self.edit.returnPressed.connect(self._commit)
+        self.edit.cancelled.connect(self._cancel)
+
+        # Vervollständigung zeigt immer auch versteckte Verzeichnisse
+        comp_model = QFileSystemModel(self)
+        comp_model.setFilter(QDir.AllDirs | QDir.NoDotAndDotDot | QDir.Hidden | QDir.Drives)
+        comp_model.setRootPath("")
+        comp = QCompleter(comp_model, self)
+        comp.setCaseSensitivity(Qt.CaseInsensitive if IS_WIN else Qt.CaseSensitive)
+        self.edit.setCompleter(comp)
+
+        self.addWidget(self.label)
+        self.addWidget(self.edit)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.set_active(False)
+
+    def sizeHint(self):
+        return self.edit.sizeHint()
+
+    def set_path(self, path):
+        self._path = path
+        self.label.setText(" " + native(path))
+
+    def set_active(self, active):
+        if active:
+            self.label.setStyleSheet("QLabel { background: palette(highlight); color: palette(highlighted-text);"
+                                     " padding: 3px; border-radius: 3px; font-weight: bold; }")
+        else:
+            self.label.setStyleSheet("QLabel { background: palette(button); padding: 3px; border-radius: 3px; }")
+
+    def start_edit(self):
+        text = native(self._path) if self._path else ""
+        if text and not text.endswith(os.sep):
+            text += os.sep
+        self.edit.setText(text)
+        self.setCurrentWidget(self.edit)
+        self.edit.setFocus(Qt.ShortcutFocusReason)
+        self.edit.end(False)
+
+    def _commit(self):
+        text = self.edit.text()
+        self.setCurrentWidget(self.label)
+        self.pathEntered.emit(text)
+
+    def _cancel(self):
+        if self.currentWidget() is self.edit:
+            self.setCurrentWidget(self.label)
+
+
+# ---------------------------------------------------------------------------
+class FilePanel(QWidget):
+    pathChanged = Signal(str)
+    activated = Signal(object)
+    openFile = Signal(str)
+    statusChanged = Signal()
+
+    def __init__(self, show_hidden=False, parent=None):
+        super().__init__(parent)
+        self.path = None
+        self._back, self._fwd = [], []
+        self._select_after_load = None
+
+        self.model = QFileSystemModel(self)
+        self.model.setReadOnly(True)
+        self.model.setFilter(base_filter(show_hidden))
+        self.model.directoryLoaded.connect(self._on_loaded)
+
+        self.bar = PathBar()
+        self.bar.pathEntered.connect(self._on_path_entered)
+        self.view = FileView(self)
+        self.view.setModel(self.model)
+        self.view.sortByColumn(0, Qt.AscendingOrder)
+        hdr = self.view.header()
+        hdr.setStretchLastSection(False)
+        hdr.setSectionResizeMode(0, QHeaderView.Stretch)
+        for c in (1, 2, 3):
+            hdr.setSectionResizeMode(c, QHeaderView.Interactive)
+        hdr.resizeSection(1, 90)
+        hdr.resizeSection(2, 110)
+        hdr.resizeSection(3, 140)
+        self.view.openRequested.connect(self._open_index)
+        self.view.upRequested.connect(self.go_up)
+        self.view.focused.connect(lambda: self.activated.emit(self))
+        self.view.selectionModel().selectionChanged.connect(lambda *_: self.statusChanged.emit())
+        self.model.rowsInserted.connect(lambda *_: self.statusChanged.emit())
+        self.model.rowsRemoved.connect(lambda *_: self.statusChanged.emit())
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        lay.addWidget(self.bar)
+        lay.addWidget(self.view, 1)
+
+    # -- Navigation ---------------------------------------------------------
+    def set_path(self, path, record=True, select=None):
+        path = clean(path)
+        if path and not os.path.isdir(path):
+            return False
+        if record and self.path is not None and self.path != path:
+            self._back.append(self.path)
+            self._fwd.clear()
+        self.path = path
+        self.model.setRootPath(path)
+        self.view.setRootIndex(self.model.index(path) if path else QModelIndex())
+        self.view.clearSelection()
+        self.bar.set_path(path)
+        self._select_after_load = select
+        QTimer.singleShot(0, self._apply_selection)
+        self.pathChanged.emit(path)
+        self.statusChanged.emit()
+        return True
+
+    def _on_path_entered(self, text):
+        text = text.strip()
+        if not text:
+            self.view.setFocus()
+            return
+        p = os.path.expandvars(os.path.expanduser(text))
+        if not os.path.isabs(p) and self.path:
+            p = os.path.join(self.path, p)
+        if os.path.isdir(p):
+            self.set_path(p)
+        elif os.path.exists(p):
+            self.set_path(os.path.dirname(p), select=os.path.basename(p))
+        else:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(self, "Pfad nicht gefunden", f"„{text}“ existiert nicht.")
+        self.view.setFocus()
+
+    def _on_loaded(self, loaded):
+        if self.path is not None and clean(loaded) == self.path:
+            hdr = self.view.header()
+            self.model.sort(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
+            self._apply_selection()
+            self.statusChanged.emit()
+
+    def _apply_selection(self):
+        name = self._select_after_load
+        if not name or self.path is None:
+            if not self.view.currentIndex().isValid() or self.view.currentIndex().parent() != self.view.rootIndex():
+                first = self.model.index(0, 0, self.view.rootIndex())
+                if first.isValid():
+                    self.view.setCurrentIndex(first)
+                    self.view.clearSelection()
+            return
+        idx = self.model.index(os.path.join(self.path, name) if self.path else name)
+        if idx.isValid() and idx.parent() == self.view.rootIndex():
+            self.view.setCurrentIndex(idx)
+            self.view.scrollTo(idx)
+            self._select_after_load = None
+
+    def go_up(self):
+        if self.path is None or self.path == "":
+            return
+        parent = clean(os.path.dirname(self.path))
+        if parent == self.path:  # Wurzel
+            if IS_WIN:
+                self.set_path("", select=self.path)
+            return
+        self.set_path(parent, select=os.path.basename(self.path))
+
+    def back(self):
+        if self._back:
+            self._fwd.append(self.path)
+            p = self._back.pop()
+            self.set_path(p, record=False)
+
+    def forward(self):
+        if self._fwd:
+            self._back.append(self.path)
+            self.set_path(self._fwd.pop(), record=False)
+
+    def _open_index(self, idx):
+        idx = idx.siblingAtColumn(0)
+        path = self.model.filePath(idx)
+        if self.model.isDir(idx):
+            self.set_path(path)
+        else:
+            self.openFile.emit(path)
+
+    # -- Sonstiges ----------------------------------------------------------
+    def set_show_hidden(self, on):
+        self.model.setFilter(base_filter(on))
+
+    def set_active(self, on):
+        self.bar.set_active(on)
+
+    def selected_paths(self):
+        return self.view.selected_paths()
+
+    def current_path(self):
+        idx = self.view.currentIndex()
+        return self.model.filePath(idx) if idx.isValid() else None
+
+    def select_name(self, name):
+        self._select_after_load = name
+        QTimer.singleShot(100, self._apply_selection)
+
+    def status_text(self):
+        root = self.view.rootIndex()
+        dirs = files = 0
+        for r in range(self.model.rowCount(root)):
+            if self.model.isDir(self.model.index(r, 0, root)):
+                dirs += 1
+            else:
+                files += 1
+        sel = self.view.selectionModel().selectedRows(0)
+        text = f"{dirs} Ordner, {files} Dateien"
+        if sel:
+            size = sum(self.model.size(i) for i in sel if not self.model.isDir(i))
+            text += f" — {len(sel)} ausgewählt ({human_size(size)})"
+        return text
+
+
+def human_size(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024

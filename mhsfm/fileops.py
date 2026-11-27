@@ -1,0 +1,254 @@
+"""Dateioperationen (Kopieren, Verschieben, Löschen) in einem Hintergrund-Thread."""
+import os
+import shutil
+import sys
+import threading
+
+from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtCore import QFile
+
+CHUNK = 1024 * 1024
+
+
+class Cancelled(Exception):
+    pass
+
+
+def is_inside(child: str, parent: str) -> bool:
+    child, parent = os.path.abspath(child), os.path.abspath(parent)
+    try:
+        return os.path.commonpath([child, parent]) == parent
+    except ValueError:  # verschiedene Laufwerke (Windows)
+        return False
+
+
+def unique_name(dest_dir: str, name: str) -> str:
+    """Liefert einen freien Namen im Zielverzeichnis: 'datei (Kopie).txt', 'datei (Kopie 2).txt' ..."""
+    base, ext = os.path.splitext(name)
+    if os.path.isdir(os.path.join(dest_dir, name)):
+        base, ext = name, ""
+    candidate, n = f"{base} (Kopie){ext}", 2
+    while os.path.lexists(os.path.join(dest_dir, candidate)):
+        candidate = f"{base} (Kopie {n}){ext}"
+        n += 1
+    return candidate
+
+
+def _tree_size(path: str) -> int:
+    try:
+        if os.path.islink(path) or not os.path.isdir(path):
+            return os.lstat(path).st_size
+        total = 0
+        for root, _dirs, files in os.walk(path):
+            for f in files:
+                try:
+                    total += os.lstat(os.path.join(root, f)).st_size
+                except OSError:
+                    pass
+        return total
+    except OSError:
+        return 0
+
+
+class FileOpWorker(QObject):
+    """op: 'copy' | 'move' | 'trash' | 'delete'
+    jobs: Liste von (quelle, ziel) – bei trash/delete ist ziel None.
+    overwrite: vorhandene Ziele überschreiben (sonst überspringen)."""
+
+    progress = Signal(int, str)  # Prozent, aktuelle Datei
+    finished = Signal(str)       # Fehlermeldungen, durch Zeilenumbruch getrennt
+
+    def __init__(self, op, jobs, overwrite=False):
+        super().__init__()
+        self.op, self.jobs, self.overwrite = op, jobs, overwrite
+        self._cancel = False
+        self._total = 1
+        self._done = 0
+        self.errors = []
+
+    def cancel(self):
+        self._cancel = True
+
+    # -- Fortschritt --------------------------------------------------------
+    def _check(self):
+        if self._cancel:
+            raise Cancelled()
+
+    def _advance(self, nbytes, name):
+        self._done += nbytes
+        self.progress.emit(min(100, int(self._done * 100 / self._total)), name)
+
+    # -- Hauptschleife ------------------------------------------------------
+    def run(self):
+        try:
+            if self.op in ("copy", "move"):
+                self._total = max(1, sum(_tree_size(s) for s, _ in self.jobs))
+            else:
+                self._total = max(1, len(self.jobs))
+            for src, dst in self.jobs:
+                self._check()
+                try:
+                    if self.op == "copy":
+                        self._copy(src, dst)
+                    elif self.op == "move":
+                        self._move(src, dst)
+                    elif self.op == "trash":
+                        self._trash(src)
+                    elif self.op == "delete":
+                        self._remove(src)
+                        self._advance(1, src)
+                except Cancelled:
+                    raise
+                except OSError as e:
+                    self.errors.append(f"{src}: {e.strerror or e}")
+        except Cancelled:
+            self.errors.append("Abgebrochen.")
+        self.finished.emit("\n".join(self.errors))
+
+    # -- Operationen --------------------------------------------------------
+    def _copy(self, src, dst):
+        self._check()
+        if os.path.islink(src):
+            if os.path.lexists(dst):
+                if not self.overwrite:
+                    return
+                self._remove(dst)
+            try:
+                os.symlink(os.readlink(src), dst)
+            except (OSError, NotImplementedError):
+                shutil.copy2(src, dst)
+            self._advance(0, src)
+        elif os.path.isdir(src):
+            if os.path.lexists(dst) and not os.path.isdir(dst):
+                if not self.overwrite:
+                    return
+                self._remove(dst)
+            os.makedirs(dst, exist_ok=True)
+            with os.scandir(src) as it:
+                entries = list(it)
+            for e in entries:
+                try:
+                    self._copy(e.path, os.path.join(dst, e.name))
+                except Cancelled:
+                    raise
+                except OSError as ex:
+                    self.errors.append(f"{e.path}: {ex.strerror or ex}")
+            try:
+                shutil.copystat(src, dst)
+            except OSError:
+                pass
+        else:
+            if os.path.lexists(dst):
+                if not self.overwrite:
+                    self._advance(_tree_size(src), src)
+                    return
+                if os.path.isdir(dst) and not os.path.islink(dst):
+                    shutil.rmtree(dst)
+            self._copy_file(src, dst)
+
+    def _copy_file(self, src, dst):
+        try:
+            with open(src, "rb") as fi, open(dst, "wb") as fo:
+                while True:
+                    if self._cancel:
+                        break
+                    buf = fi.read(CHUNK)
+                    if not buf:
+                        break
+                    fo.write(buf)
+                    self._advance(len(buf), src)
+        except Exception:
+            # unvollständige Zieldatei nicht liegen lassen
+            try:
+                os.remove(dst)
+            except OSError:
+                pass
+            raise
+        if self._cancel:
+            try:
+                os.remove(dst)
+            except OSError:
+                pass
+            raise Cancelled()
+        try:
+            shutil.copystat(src, dst)
+        except OSError:
+            pass
+
+    def _move(self, src, dst):
+        self._check()
+        if os.path.lexists(dst):
+            if not self.overwrite:
+                self._advance(_tree_size(src), src)
+                return
+            if (os.path.isdir(src) and not os.path.islink(src)
+                    and os.path.isdir(dst) and not os.path.islink(dst)):
+                # Verzeichnisse zusammenführen
+                with os.scandir(src) as it:
+                    entries = list(it)
+                for e in entries:
+                    self._move(e.path, os.path.join(dst, e.name))
+                try:
+                    os.rmdir(src)
+                except OSError:
+                    pass
+                return
+            self._remove(dst)
+        size = _tree_size(src)
+        try:
+            os.rename(src, dst)
+            self._advance(size, src)
+        except OSError:
+            # z.B. anderes Dateisystem: kopieren und Quelle löschen
+            self._copy(src, dst)
+            self._remove(src)
+
+    def _trash(self, src):
+        ok = QFile.moveToTrash(src)
+        if isinstance(ok, tuple):
+            ok = ok[0]
+        if not ok:
+            raise OSError("Konnte nicht in den Papierkorb verschoben werden")
+        self._advance(1, src)
+
+    @staticmethod
+    def _remove(path):
+        if os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path)
+        else:
+            os.remove(path)
+
+
+def start_worker(worker: FileOpWorker) -> threading.Thread:
+    """Startet den Worker in einem Python-Thread. Der Worker (QObject) bleibt im GUI-Thread,
+    seine Signale werden daher automatisch in den GUI-Thread eingereiht."""
+    thread = threading.Thread(target=worker.run, daemon=True)
+    thread.start()
+    return thread
+
+
+# -- Externes Terminal ------------------------------------------------------
+_LINUX_TERMINALS = [
+    "x-terminal-emulator", "konsole", "gnome-terminal", "xfce4-terminal", "mate-terminal",
+    "lxterminal", "tilix", "terminator", "alacritty", "kitty", "wezterm", "foot", "xterm",
+]
+
+
+def open_terminal(path: str, custom_cmd: str = "") -> bool:
+    """Öffnet ein externes Terminal im Verzeichnis `path`.
+    custom_cmd darf den Platzhalter {path} enthalten, z.B. 'konsole --workdir {path}'."""
+    import shlex
+    if custom_cmd.strip():
+        parts = shlex.split(custom_cmd, posix=not sys.platform.startswith("win"))
+        parts = [p.replace("{path}", path) for p in parts]
+        return QProcess.startDetached(parts[0], parts[1:], path)[0]
+    if sys.platform.startswith("win"):
+        if shutil.which("wt"):
+            return QProcess.startDetached("wt", ["-d", path], path)[0]
+        return QProcess.startDetached("cmd.exe", ["/K"], path)[0]
+    if sys.platform == "darwin":
+        return QProcess.startDetached("open", ["-a", "Terminal", path], path)[0]
+    for term in _LINUX_TERMINALS:
+        if shutil.which(term):
+            return QProcess.startDetached(term, [], path)[0]
+    return False
