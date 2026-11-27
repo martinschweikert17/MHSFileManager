@@ -1,0 +1,139 @@
+"""Einstellungsdialog: Erscheinungsbild, Verlauf, Programme (Öffnen mit, Editor, Terminal)."""
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+                               QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSpinBox,
+                               QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+
+from .openwith import INTERNAL, load_rules, save_rules
+from .theme import THEMES
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        s = win.settings
+        self.setWindowTitle("Einstellungen")
+        self.resize(720, 500)
+        tabs = QTabWidget()
+
+        # -- Allgemein ------------------------------------------------------
+        gen = QWidget()
+        form = QFormLayout(gen)
+        self.theme = QComboBox()
+        for key, title in THEMES.items():
+            self.theme.addItem(title, key)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(s.value("theme", "system"))))
+        form.addRow("Erscheinungsbild:", self.theme)
+        self.fkeys = QCheckBox("Funktionstastenleiste anzeigen (F2 … F9)")
+        self.fkeys.setChecked(not win.fkey_bar.isHidden())
+        form.addRow("", self.fkeys)
+
+        hist = QGroupBox("Verlauf")
+        hl = QFormLayout(hist)
+        self.hist_on = QCheckBox("Besuchte Verzeichnisse und geöffnete Dateien merken")
+        self.hist_on.setChecked(win.history.enabled)
+        self.hist_max = QSpinBox(minimum=5, maximum=500)
+        self.hist_max.setValue(win.history.max)
+        self.hist_on.toggled.connect(self.hist_max.setEnabled)
+        self.hist_max.setEnabled(win.history.enabled)
+        clear = QPushButton("Verlauf jetzt löschen")
+        clear.clicked.connect(lambda: (win.history.clear(), clear.setText("Verlauf gelöscht")))
+        hl.addRow(self.hist_on)
+        hl.addRow("Maximale Einträge:", self.hist_max)
+        hl.addRow("", clear)
+        hl.addRow(QLabel("Ist der Verlauf ausgeschaltet, wird nichts gespeichert und der "
+                         "vorhandene Verlauf gelöscht."))
+        form.addRow(hist)
+        tabs.addTab(gen, "Allgemein")
+
+        # -- Programme ------------------------------------------------------
+        prog = QWidget()
+        pl = QVBoxLayout(prog)
+        f2 = QFormLayout()
+        self.editor = QLineEdit(s.value("editor_cmd", ""))
+        self.editor.setPlaceholderText("leer = System-Standard   (z.B. kate, gedit, notepad++)")
+        self.terminal = QLineEdit(s.value("terminal_cmd", ""))
+        self.terminal.setPlaceholderText("leer = automatisch   (z.B. konsole --workdir {path}, wt -d {path})")
+        f2.addRow("Editor (F4):", self.editor)
+        f2.addRow("Externes Terminal (F9):", self.terminal)
+        pl.addLayout(f2)
+
+        box = QGroupBox("Öffnen mit (Enter / Doppelklick)")
+        bl = QVBoxLayout(box)
+        bl.addWidget(QLabel(
+            "Die erste passende Regel wird verwendet, sonst die System-Standardanwendung.\n"
+            "Muster durch ; trennen (z.B. *.txt;*.md). Befehl: Programm mit optionalem {file};\n"
+            f"„{INTERNAL}“ öffnet den internen Viewer."))
+        self.table = QTableWidget(0, 2)
+        self.table.setHorizontalHeaderLabels(["Dateimuster", "Befehl"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.table.setColumnWidth(0, 180)
+        self.table.verticalHeader().hide()
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        for r in load_rules(s):
+            self._add_row(r["patterns"], r["command"])
+        bl.addWidget(self.table, 1)
+        row = QHBoxLayout()
+        for text, slot in (("Hinzufügen", lambda: self._add_row("*.", "", edit=True)),
+                           ("Entfernen", self._remove_row),
+                           ("▲", lambda: self._move(-1)), ("▼", lambda: self._move(1))):
+            b = QPushButton(text)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+        row.addStretch(1)
+        bl.addLayout(row)
+        pl.addWidget(box, 1)
+        tabs.addTab(prog, "Programme")
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay = QVBoxLayout(self)
+        lay.addWidget(tabs, 1)
+        lay.addWidget(buttons)
+
+    def _add_row(self, patterns, command, edit=False):
+        r = self.table.rowCount()
+        self.table.insertRow(r)
+        self.table.setItem(r, 0, QTableWidgetItem(patterns))
+        self.table.setItem(r, 1, QTableWidgetItem(command))
+        if edit:
+            self.table.setCurrentCell(r, 0)
+            self.table.editItem(self.table.item(r, 0))
+
+    def _remove_row(self):
+        r = self.table.currentRow()
+        if r >= 0:
+            self.table.removeRow(r)
+
+    def _move(self, d):
+        r = self.table.currentRow()
+        t = r + d
+        if r < 0 or not 0 <= t < self.table.rowCount():
+            return
+        a = [self.table.takeItem(r, c) for c in range(2)]
+        b = [self.table.takeItem(t, c) for c in range(2)]
+        for c in range(2):
+            self.table.setItem(r, c, b[c])
+            self.table.setItem(t, c, a[c])
+        self.table.setCurrentCell(t, self.table.currentColumn())
+
+    def rules(self):
+        out = []
+        for r in range(self.table.rowCount()):
+            p = (self.table.item(r, 0).text() if self.table.item(r, 0) else "").strip()
+            c = (self.table.item(r, 1).text() if self.table.item(r, 1) else "").strip()
+            if p and c:
+                out.append({"patterns": p, "command": c})
+        return out
+
+    def accept(self):
+        w, s = self.win, self.win.settings
+        w.set_theme(self.theme.currentData())
+        w.fkey_bar.setVisible(self.fkeys.isChecked())
+        w.history.configure(self.hist_on.isChecked(), self.hist_max.value())
+        s.setValue("editor_cmd", self.editor.text().strip())
+        s.setValue("terminal_cmd", self.terminal.text().strip())
+        save_rules(s, self.rules())
+        super().accept()

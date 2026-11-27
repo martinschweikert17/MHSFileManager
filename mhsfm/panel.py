@@ -4,8 +4,9 @@ import sys
 
 from PySide6.QtCore import QDir, QItemSelectionModel, QMimeData, QModelIndex, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDrag, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QCompleter, QFileSystemModel, QHeaderView, QLabel,
-                               QLineEdit, QSizePolicy, QStackedWidget, QTreeView, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCompleter, QFileSystemModel, QHBoxLayout, QHeaderView, QLabel,
+                               QLineEdit, QMenu, QSizePolicy, QStackedWidget, QToolButton, QTreeView, QVBoxLayout,
+                               QWidget)
 
 IS_WIN = sys.platform.startswith("win")
 
@@ -315,10 +316,23 @@ class FilePanel(QWidget):
         self.model.rowsInserted.connect(lambda *_: self.statusChanged.emit())
         self.model.rowsRemoved.connect(lambda *_: self.statusChanged.emit())
 
+        # Verlaufs-Knopf rechts neben der Pfadzeile (Menü wird vom Hauptfenster gefüllt)
+        self.hist_menu = QMenu(self)
+        self.hist_btn = QToolButton(text="▾", toolTip="Zuletzt besuchte Verzeichnisse")
+        self.hist_btn.setPopupMode(QToolButton.InstantPopup)
+        self.hist_btn.setMenu(self.hist_menu)
+        self.hist_btn.setAutoRaise(True)
+        self.hist_btn.setFocusPolicy(Qt.NoFocus)
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(2)
+        top.addWidget(self.bar, 1)
+        top.addWidget(self.hist_btn)
+
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
-        lay.addWidget(self.bar)
+        lay.addLayout(top)
         lay.addWidget(self.view, 1)
 
     # -- Navigation ---------------------------------------------------------

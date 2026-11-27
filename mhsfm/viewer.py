@@ -1,0 +1,311 @@
+"""Interner Viewer (F3): Text, Hex und Bilder.
+
+Tasten: 1 = Text, 2 = Hex, 3 = Bild, W = Zeilenumbruch, Strg+F = Suchen,
+F3 / Shift+F3 = weitersuchen, N / P = nächste / vorige Datei im Verzeichnis,
++ / - / 0 = Zoom bzw. Bild einpassen, Esc = schließen.
+"""
+import codecs
+import os
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QFontDatabase, QImageReader, QKeySequence, QPixmap, QTextDocument
+from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
+                               QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+
+TEXT_LIMIT = 32 * 1024 * 1024   # Text: höchstens so viel lesen
+HEX_LIMIT = 2 * 1024 * 1024     # Hex: höchstens so viel anzeigen
+IMAGE_EXT = {bytes(f).decode().lower() for f in QImageReader.supportedImageFormats()}
+
+
+def human(n):
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or u == "TB":
+            return f"{n:.0f} {u}" if u == "B" else f"{n:.1f} {u}"
+        n /= 1024
+
+
+def decode(data: bytes, truncated=False):
+    """Liefert (text, kodierung)."""
+    for bom, enc in ((codecs.BOM_UTF8, "utf-8-sig"), (codecs.BOM_UTF16_LE, "utf-16"),
+                     (codecs.BOM_UTF16_BE, "utf-16")):
+        if data.startswith(bom):
+            return data.decode(enc, "replace"), enc.upper()
+    try:
+        return data.decode("utf-8"), "UTF-8"
+    except UnicodeDecodeError as e:
+        if truncated and e.start >= len(data) - 3:  # nur am abgeschnittenen Ende kaputt
+            return data[:e.start].decode("utf-8"), "UTF-8"
+    return data.decode("cp1252", "replace"), "Windows-1252"
+
+
+def hexdump(data: bytes) -> str:
+    lines = []
+    for off in range(0, len(data), 16):
+        chunk = data[off:off + 16]
+        hx = " ".join(f"{b:02x}" for b in chunk)
+        hx = hx[:23] + " " + hx[23:] if len(chunk) > 8 else hx
+        txt = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+        lines.append(f"{off:08x}  {hx:<48}  {txt}")
+    return "\n".join(lines)
+
+
+def looks_binary(data: bytes) -> bool:
+    sample = data[:8192]
+    if not sample:
+        return False
+    if b"\0" in sample and not (sample.startswith(codecs.BOM_UTF16_LE) or sample.startswith(codecs.BOM_UTF16_BE)):
+        return True
+    ctrl = sum(1 for b in sample if b < 32 and b not in (9, 10, 12, 13, 27))
+    return ctrl / len(sample) > 0.1
+
+
+class ImageView(QScrollArea):
+    def __init__(self):
+        super().__init__()
+        self.label = QLabel(alignment=Qt.AlignCenter)
+        self.setWidget(self.label)
+        self.setWidgetResizable(True)
+        self.setAlignment(Qt.AlignCenter)
+        self.pix = QPixmap()
+        self.zoom = None  # None = einpassen
+
+    def set_pixmap(self, pix):
+        self.pix, self.zoom = pix, None
+        self._update()
+
+    def set_zoom(self, z):
+        self.zoom = z
+        self._update()
+
+    def _update(self):
+        if self.pix.isNull():
+            self.label.clear()
+            return
+        if self.zoom is None:
+            area = self.viewport().size()
+            if self.pix.width() <= area.width() and self.pix.height() <= area.height():
+                p = self.pix
+            else:
+                p = self.pix.scaled(area, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        else:
+            p = self.pix.scaled(self.pix.size() * self.zoom, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.label.setPixmap(p)
+
+    def current_zoom(self):
+        if self.zoom is not None:
+            return self.zoom
+        lp = self.label.pixmap()
+        return lp.width() / self.pix.width() if lp and not self.pix.isNull() and self.pix.width() else 1.0
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.zoom is None:
+            self._update()
+
+
+class Viewer(QMainWindow):
+    def __init__(self, path, parent=None, history=None):
+        super().__init__(parent, Qt.Window)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.history = history
+        self.resize(1000, 750)
+        self.path = None
+        self.data = b""
+        self.mode = "text"
+
+        mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        self.text = QPlainTextEdit(readOnly=True)
+        self.text.setFont(mono)
+        self.text.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.text.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
+        self.image = ImageView()
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.text)
+        self.stack.addWidget(self.image)
+
+        # Suchleiste
+        self.find_edit = QLineEdit(placeholderText="Suchen …")
+        self.find_edit.returnPressed.connect(lambda: self.find(False))
+        self.find_case = QCheckBox("Groß/klein")
+        self.find_info = QLabel()
+        close_btn = QToolButton(text="✕")
+        close_btn.clicked.connect(self._hide_find)
+        fb = QHBoxLayout()
+        fb.setContentsMargins(2, 2, 2, 2)
+        fb.addWidget(QLabel("Suchen:"))
+        fb.addWidget(self.find_edit, 1)
+        for text, back in (("▲", True), ("▼", False)):
+            b = QToolButton(text=text)
+            b.clicked.connect(lambda _=False, back=back: self.find(back))
+            fb.addWidget(b)
+        fb.addWidget(self.find_case)
+        fb.addWidget(self.find_info)
+        fb.addWidget(close_btn)
+        self.find_bar = QWidget()
+        self.find_bar.setLayout(fb)
+        self.find_bar.hide()
+
+        central = QWidget()
+        lay = QVBoxLayout(central)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(self.stack, 1)
+        lay.addWidget(self.find_bar)
+        self.setCentralWidget(central)
+        self.info = QLabel()
+        self.statusBar().addWidget(self.info, 1)
+        self._build_menu()
+        self.load(path)
+
+    # -- Menü / Tasten ----------------------------------------------------
+    def _act(self, menu, text, slot, keys=(), checkable=False):
+        a = QAction(text, self, checkable=checkable)
+        a.setShortcuts([QKeySequence(k) for k in keys])
+        a.triggered.connect(slot)
+        menu.addAction(a)
+        self.addAction(a)
+        return a
+
+    def _build_menu(self):
+        mb = self.menuBar()
+        m = mb.addMenu("&Datei")
+        self._act(m, "Nächste Datei", lambda: self.step(1), ["N", "Alt+Right"])
+        self._act(m, "Vorige Datei", lambda: self.step(-1), ["P", "Alt+Left"])
+        m.addSeparator()
+        self._act(m, "Schließen", self._escape, ["Esc", "Q"])
+        m = mb.addMenu("&Ansicht")
+        self.a_text = self._act(m, "Text", lambda: self.set_mode("text"), ["1"], True)
+        self.a_hex = self._act(m, "Hex", lambda: self.set_mode("hex"), ["2"], True)
+        self.a_img = self._act(m, "Bild", lambda: self.set_mode("image"), ["3"], True)
+        m.addSeparator()
+        self.a_wrap = self._act(m, "Zeilenumbruch", self.toggle_wrap, ["W"], True)
+        self._act(m, "Größer", lambda: self.zoom(1), ["+", "Ctrl++", "Ctrl+="])
+        self._act(m, "Kleiner", lambda: self.zoom(-1), ["-", "Ctrl+-"])
+        self._act(m, "Originalgröße / Einpassen", lambda: self.zoom(0), ["0", "Ctrl+0"])
+        m = mb.addMenu("&Suchen")
+        self._act(m, "Suchen …", self._show_find, ["Ctrl+F", "/"])
+        self._act(m, "Weitersuchen", lambda: self.find(False), ["F3"])
+        self._act(m, "Rückwärts suchen", lambda: self.find(True), ["Shift+F3"])
+
+    def _escape(self):
+        if self.find_bar.isVisible():
+            self._hide_find()
+        else:
+            self.close()
+
+    # -- Laden ------------------------------------------------------------
+    def load(self, path):
+        self.path = path
+        size = os.path.getsize(path)
+        try:
+            with open(path, "rb") as f:
+                self.data = f.read(TEXT_LIMIT)
+        except OSError as e:
+            self.data = b""
+            self.text.setPlainText(f"Datei kann nicht gelesen werden:\n{e}")
+            self.set_mode("text", render=False)
+            self.info.setText(path)
+            return
+        self.size = size
+        self.truncated = size > len(self.data)
+        self.pix = QPixmap()
+        ext = os.path.splitext(path)[1][1:].lower()
+        if ext in IMAGE_EXT or QImageReader.imageFormat(path):
+            reader = QImageReader(path)
+            reader.setAutoTransform(True)
+            img = reader.read()
+            if not img.isNull():
+                self.pix = QPixmap.fromImage(img)
+        self.a_img.setEnabled(not self.pix.isNull())
+        if not self.pix.isNull():
+            mode = "image"
+        else:
+            mode = "hex" if looks_binary(self.data) else "text"
+        self.set_mode(mode)
+        if self.history is not None:
+            self.history.add_file(path)
+
+    def set_mode(self, mode, render=True):
+        if mode == "image" and self.pix.isNull():
+            return
+        self.mode = mode
+        for a, m in ((self.a_text, "text"), (self.a_hex, "hex"), (self.a_img, "image")):
+            a.setChecked(m == mode)
+        extra = ""
+        if mode == "image":
+            self.image.set_pixmap(self.pix)
+            self.stack.setCurrentWidget(self.image)
+            extra = f"{self.pix.width()} × {self.pix.height()} Pixel"
+        elif render:
+            self.stack.setCurrentWidget(self.text)
+            if mode == "hex":
+                self.text.setPlainText(hexdump(self.data[:HEX_LIMIT]))
+                extra = "Hex" + (f" – nur die ersten {human(HEX_LIMIT)}" if len(self.data) > HEX_LIMIT
+                                 or self.truncated else "")
+            else:
+                txt, enc = decode(self.data, self.truncated)
+                self.text.setPlainText(txt)
+                extra = enc + (f" – nur die ersten {human(len(self.data))}" if self.truncated else "")
+        self.setWindowTitle(f"{os.path.basename(self.path)} – Viewer")
+        self.info.setText(f"{human(self.size)}   |   {extra}   |   {self.path}")
+
+    def step(self, delta):
+        d = os.path.dirname(self.path)
+        try:
+            files = sorted((e.name for e in os.scandir(d) if e.is_file()), key=str.lower)
+        except OSError:
+            return
+        name = os.path.basename(self.path)
+        if name not in files:
+            return
+        i = files.index(name) + delta
+        if 0 <= i < len(files):
+            self.load(os.path.join(d, files[i]))
+
+    # -- Ansicht ----------------------------------------------------------
+    def toggle_wrap(self, on):
+        self.text.setLineWrapMode(QPlainTextEdit.WidgetWidth if on else QPlainTextEdit.NoWrap)
+
+    def zoom(self, direction):
+        if self.mode == "image":
+            if direction == 0:
+                self.image.set_zoom(None if self.image.zoom is not None else 1.0)
+            else:
+                z = self.image.current_zoom() * (1.25 if direction > 0 else 0.8)
+                self.image.set_zoom(max(0.05, min(z, 20)))
+        elif direction == 0:
+            self.text.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        else:
+            self.text.zoomIn(direction)
+
+    # -- Suchen -----------------------------------------------------------
+    def _show_find(self):
+        if self.mode == "image":
+            return
+        self.find_bar.show()
+        self.find_edit.setFocus()
+        self.find_edit.selectAll()
+
+    def _hide_find(self):
+        self.find_bar.hide()
+        self.text.setFocus()
+
+    def find(self, backward=False):
+        term = self.find_edit.text()
+        if not term or self.mode == "image":
+            if not self.find_bar.isVisible():
+                self._show_find()
+            return
+        flags = QTextDocument.FindFlag(0)
+        if backward:
+            flags |= QTextDocument.FindBackward
+        if self.find_case.isChecked():
+            flags |= QTextDocument.FindCaseSensitively
+        if self.text.find(term, flags):
+            self.find_info.setText("")
+            return
+        # am Ende angekommen: von vorne bzw. hinten weitersuchen
+        cur = self.text.textCursor()
+        cur.movePosition(cur.End if backward else cur.Start)
+        self.text.setTextCursor(cur)
+        self.find_info.setText("nicht gefunden" if not self.text.find(term, flags) else "(umgebrochen)")

@@ -25,6 +25,25 @@ sollte ebenfalls funktionieren).
     überschrieben oder übersprungen werden soll
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
   Dateioperationen (Umbenennen, Papierkorb, Löschen, Neuer Ordner …)
+- **Funktionstastenleiste** unten wie bei Double Commander: F2 Umbenennen, F3 Ansehen, F4 Bearbeiten,
+  F5 Kopieren, F6 Verschieben, F7 Neuer Ordner, F8 Löschen, F9 Terminal (über *Ansicht* ausblendbar)
+- **Interner Viewer** (F3) für Text, Hex und Bilder:
+  - erkennt UTF-8, UTF-16 und Windows-1252
+  - Suche mit Strg+F, weitersuchen mit F3
+  - Zeilenumbruch mit W, Zoom mit + / - / 0
+  - N / P springen zur nächsten / vorigen Datei, Esc schließt
+- **Öffnen mit …**: Enter bzw. Doppelklick benutzt standardmäßig die System-Standardanwendung. Das lässt sich
+  pro Dateityp ändern:
+  - Kontextmenü → *Öffnen mit* → *Als Standard für \*.ext festlegen*
+  - *Anderes Programm …* mit „Immer verwenden“
+  - in den Einstellungen als Regeltabelle (Muster → Befehl, `intern` = interner Viewer)
+
+  Unter Linux listet das Menü die passenden installierten Anwendungen auf. Unter Windows gibt es zusätzlich
+  den Windows-Auswahldialog.
+- **Verlauf** besuchter Verzeichnisse und geöffneter Dateien:
+  - Menü *Verlauf* und der Knopf ▾ neben der Pfadzeile
+  - unter *Optionen → Einstellungen* abschaltbar (dabei wird der gespeicherte Verlauf gelöscht)
+  - die Anzahl der Einträge ist einstellbar
 
 ## Installation
 
@@ -56,8 +75,10 @@ Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links 
 | F5 / F6 | ins andere Fenster kopieren / verschieben |
 | Strg+C / Strg+X / Strg+V | Zwischenablage |
 | F2 | umbenennen |
+| F3 | interner Viewer |
+| F4 | bearbeiten (Editor einstellbar, sonst System-Standard) |
 | F7 | neuer Ordner |
-| Entf / Shift+Entf | Papierkorb / endgültig löschen |
+| Entf, F8 / Shift+Entf | Papierkorb / endgültig löschen |
 | Strg+Shift+N / C / P | Kopiere Name / Name mit Pfad / Pfad |
 | Strg+D, Strg+1…9 | Lesezeichen hinzufügen / öffnen |
 | F9 | externes Terminal |
@@ -66,6 +87,7 @@ Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links 
 | Strg+U | Ansichten tauschen |
 | Strg+= | gleiches Verzeichnis im anderen Fenster |
 | Strg+R | aktualisieren |
+| Strg+, | Einstellungen |
 
 ## Hinweise
 
@@ -74,8 +96,11 @@ Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links 
   echtes Terminal, dafür gibt es F9. Solange ein Befehl läuft, gehen Eingaben an dessen
   Standardeingabe. Strg+C oder „Stopp“ bricht ihn ab.
 - **Externes Terminal:** wird automatisch gesucht (Windows Terminal/cmd, unter Linux z.B. konsole,
-  gnome-terminal, xfce4-terminal, xterm). Unter *Optionen → Externes Terminal festlegen* lässt sich
+  gnome-terminal, xfce4-terminal, xterm). Unter *Optionen → Einstellungen → Programme* lässt sich
   ein eigener Befehl eintragen, z.B. `konsole --workdir {path}`.
+- **Befehle für „Öffnen mit“ und den Editor:** Platzhalter für die Datei ist `{file}`. Fehlt er,
+  wird der Dateipfad angehängt. Beispiel: `kate {file}` oder `"C:\Program Files\Notepad++\notepad++.exe"`.
+- **Viewer:** Bei Textdateien werden höchstens 32 MB geladen, in der Hex-Ansicht höchstens die ersten 2 MB.
 - **Einstellungen** (Lesezeichen, Fenstergröße, Verzeichnisse, Erscheinungsbild) werden per
   `QSettings` gespeichert, unter Linux in `~/.config/MHSFileManager/`, unter Windows in der
   Registry.
@@ -88,5 +113,9 @@ mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Lesezeichen
 mhsfm/panel.py       Dateiansicht, Pfadzeile, Verzeichnisbaum, Drag & Drop
 mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Terminal
 mhsfm/shell.py       eingebettetes Shellfenster
+mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
+mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
+mhsfm/history.py     Verlauf
+mhsfm/settings_dialog.py  Einstellungsdialog
 mhsfm/theme.py       Erscheinungsbild (System / FlatLaf Light / FlatLaf Dark)
 ```

@@ -5,16 +5,22 @@ import sys
 
 from PySide6.QtCore import (QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
                             Qt, Slot)
-from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QIcon, QKeySequence
-from PySide6.QtWidgets import (QApplication, QDockWidget, QInputDialog, QLabel, QListWidget,
-                               QLineEdit, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
-                               QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget, QAbstractItemView)
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
+                               QDockWidget, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                               QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
+                               QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
 from . import APP_NAME, __version__
 from .fileops import FileOpWorker, is_inside, open_terminal, start_worker, unique_name
+from .history import History
+from .openwith import (INTERNAL, desktop_apps_for, load_rules, matching_rules, open_default,
+                       open_system_chooser, run_command, save_rules)
 from .panel import DirTree, FilePanel, clean, native
+from .settings_dialog import SettingsDialog
 from .shell import ShellWidget
 from .theme import THEMES, apply_theme
+from .viewer import Viewer
 
 IS_WIN = sys.platform.startswith("win")
 CUT_MIME_KDE = "application/x-kde-cutselection"
@@ -114,6 +120,7 @@ class MainWindow(QMainWindow):
         self.settings = QSettings(APP_NAME, APP_NAME)
         self.show_hidden = self.settings.value("show_hidden", False, type=bool)
         self.ops = []
+        self.history = History(self.settings, self)
 
         # -- Widgets --------------------------------------------------------
         self.bookmarks = BookmarkList(self)
@@ -138,6 +145,7 @@ class MainWindow(QMainWindow):
             p.view.dropRequested.connect(self.handle_drop)
             p.view.switchPanel.connect(lambda p=p: self._switch_from(p))
             p.view.customContextMenuRequested.connect(lambda pos, p=p: self._file_menu(p, pos))
+            p.hist_menu.aboutToShow.connect(lambda p=p: self._fill_panel_history(p))
 
         self.split = QSplitter(Qt.Horizontal)
         self.split.addWidget(left)
@@ -222,7 +230,10 @@ class MainWindow(QMainWindow):
         self.a_move_to = A("Verschieben ins andere Fenster", lambda: self.op_to_other("move"), "F6", local=True)
         self.a_mkdir = A("Neuer Ordner …", self.mkdir, "F7", S.SP_FileDialogNewFolder, local=True)
         self.a_rename = A("Umbenennen …", self.rename, "F2", local=True)
-        self.a_trash = A("In den Papierkorb", lambda: self.delete(False), "Del", S.SP_TrashIcon, local=True)
+        self.a_trash = A("In den Papierkorb", lambda: self.delete(False), ["Del", "F8"], S.SP_TrashIcon,
+                         local=True)
+        self.a_view = A("Ansehen (interner Viewer)", self.view_selected, "F3", local=True)
+        self.a_edit = A("Bearbeiten", self.edit_selected, "F4", local=True)
         self.a_delete = A("Endgültig löschen", lambda: self.delete(True), "Shift+Del", local=True)
         self.a_cb_copy = A("Kopieren", lambda: self.clipboard_put(False), QKeySequence.Copy, local=True)
         self.a_cb_cut = A("Ausschneiden", lambda: self.clipboard_put(True), QKeySequence.Cut, local=True)
@@ -234,12 +245,14 @@ class MainWindow(QMainWindow):
         self.a_refresh = A("Aktualisieren", self.refresh, "Ctrl+R", S.SP_BrowserReload)
         self.a_bm_add = A("Aktuelles Verzeichnis als Lesezeichen", self.add_bookmark, "Ctrl+D")
         self.a_quit = A("Beenden", self.close, "Ctrl+Q")
+        self.a_settings = A("Einstellungen …", self.show_settings, "Ctrl+,")
         for i in range(9):
             A(f"Lesezeichen {i + 1}", lambda _=False, i=i: self._open_bookmark(i), f"Ctrl+{i + 1}")
 
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
-        for a in (self.a_open, None, self.a_mkdir, self.a_rename, self.a_copy_to, self.a_move_to, None,
+        for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_copy_to,
+                  self.a_move_to, None,
                   self.a_trash, self.a_delete, None, self.a_term, None, self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
@@ -250,20 +263,26 @@ class MainWindow(QMainWindow):
         for a in (self.a_hidden, self.a_tree, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
                   self.a_up, self.a_home, None, self.a_swap, self.a_same, self.a_refresh):
             m.addSeparator() if a is None else m.addAction(a)
+        self.view_menu = m
         self.bm_menu = mb.addMenu("&Lesezeichen")
         self.bm_menu.aboutToShow.connect(self._fill_bm_menu)
+        self.hist_menu = mb.addMenu("&Verlauf")
+        self.hist_menu.aboutToShow.connect(self._fill_history_menu)
 
         m = mb.addMenu("&Optionen")
         look = m.addMenu("Erscheinungsbild")
         grp = QActionGroup(self)
         current = self.settings.value("theme", "system")
+        self.theme_actions = {}
         for key, title in THEMES.items():
             a = QAction(title, self, checkable=True)
             a.setChecked(key == current)
             a.triggered.connect(lambda _=False, k=key: self.set_theme(k))
             grp.addAction(a)
             look.addAction(a)
-        m.addAction("Externes Terminal festlegen …", self.config_terminal)
+            self.theme_actions[key] = a
+        m.addSeparator()
+        m.addAction(self.a_settings)
 
         m = mb.addMenu("&Hilfe")
         m.addAction("Tastenkürzel", self.show_keys)
@@ -283,6 +302,35 @@ class MainWindow(QMainWindow):
         self.a_shell.setIconText("Shell")
         self.a_term.setIconText("Terminal")
         self.addToolBar(tb)
+        self._build_fkey_bar()
+
+    def _build_fkey_bar(self):
+        """Funktionstastenleiste unten (wie Double Commander)."""
+        bar = QToolBar("Funktionstastenleiste")
+        bar.setObjectName("fkeys")
+        bar.setMovable(False)
+        bar.setFloatable(False)
+        w = QWidget()
+        w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        lay = QHBoxLayout(w)
+        lay.setContentsMargins(2, 2, 2, 2)
+        lay.setSpacing(3)
+        for key, text, act in (("F2", "Umbenennen", self.a_rename), ("F3", "Ansehen", self.a_view),
+                               ("F4", "Bearbeiten", self.a_edit), ("F5", "Kopieren", self.a_copy_to),
+                               ("F6", "Verschieben", self.a_move_to), ("F7", "Neuer Ordner", self.a_mkdir),
+                               ("F8", "Löschen", self.a_trash), ("F9", "Terminal", self.a_term)):
+            b = QPushButton(f"{key} {text}")
+            b.setFocusPolicy(Qt.NoFocus)  # Fokus bleibt in der Dateiansicht
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.setToolTip(act.text())
+            b.clicked.connect(act.trigger)
+            lay.addWidget(b)
+        bar.addWidget(w)
+        self.addToolBar(Qt.BottomToolBarArea, bar)
+        self.fkey_bar = bar
+        self.a_fkeys = bar.toggleViewAction()
+        self.a_fkeys.setText("Funktionstastenleiste")
+        self.view_menu.insertAction(self.view_menu.actions()[3], self.a_fkeys)
 
     # -- Panels -------------------------------------------------------------
     def set_active(self, panel):
@@ -303,6 +351,7 @@ class MainWindow(QMainWindow):
         other.view.setFocus()
 
     def _on_path_changed(self, panel, path):
+        self.history.add_dir(path)
         if panel is self.active:
             self.shell.set_cwd(path)
             self.tree.reveal(path)
@@ -347,8 +396,121 @@ class MainWindow(QMainWindow):
 
     # -- Öffnen -------------------------------------------------------------
     def open_file(self, path):
-        if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+        """Enter/Doppelklick: erste passende 'Öffnen mit'-Regel, sonst System-Standard."""
+        rules = matching_rules(load_rules(self.settings), path)
+        if rules:
+            self.open_with(rules[0]["command"], path)
+        else:
+            self.open_default(path)
+
+    def open_default(self, path):
+        self.history.add_file(path)
+        if not open_default(path):
             QMessageBox.warning(self, APP_NAME, f"Keine Anwendung zum Öffnen gefunden:\n{native(path)}")
+
+    def open_with(self, cmd, path):
+        if cmd.strip().lower() == INTERNAL:
+            self.view_file(path)
+            return
+        self.history.add_file(path)
+        if not run_command(cmd, path):
+            QMessageBox.warning(self, APP_NAME, f"Programm konnte nicht gestartet werden:\n{cmd}")
+
+    def view_file(self, path):
+        if os.path.isfile(path):
+            Viewer(path, self, self.history).show()
+
+    def _selected_file(self):
+        path = self.active.current_path()
+        if not path or os.path.isdir(path):
+            self.statusBar().showMessage("Bitte eine Datei auswählen.", 3000)
+            return None
+        return path
+
+    def view_selected(self):
+        path = self._selected_file()
+        if path:
+            self.view_file(path)
+
+    def edit_selected(self):
+        path = self._selected_file()
+        if not path:
+            return
+        cmd = self.settings.value("editor_cmd", "")
+        if cmd:
+            self.open_with(cmd, path)
+        else:
+            self.open_default(path)
+
+    def open_with_dialog(self, path):
+        """Beliebiges Programm wählen, optional als Standard für die Endung merken."""
+        ext = os.path.splitext(path)[1].lower()
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Öffnen mit")
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel(f"Programm für „{os.path.basename(path)}“ (optional mit {{file}}):"))
+        row = QHBoxLayout()
+        edit = QLineEdit()
+        edit.setMinimumWidth(380)
+        browse = QPushButton("Durchsuchen …")
+
+        def pick():
+            f, _ = QFileDialog.getOpenFileName(dlg, "Programm wählen", "C:/Program Files" if IS_WIN else "/usr/bin")
+            if f:
+                edit.setText(f'"{native(f)}"' if " " in f else native(f))
+        browse.clicked.connect(pick)
+        row.addWidget(edit, 1)
+        row.addWidget(browse)
+        lay.addLayout(row)
+        remember = QCheckBox(f"Immer für *{ext}-Dateien verwenden")
+        remember.setVisible(bool(ext))
+        lay.addWidget(remember)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        if dlg.exec() != QDialog.Accepted or not edit.text().strip():
+            return
+        cmd = edit.text().strip()
+        if remember.isChecked() and ext:
+            self.set_default_program(f"*{ext}", cmd)
+        self.open_with(cmd, path)
+
+    def set_default_program(self, pattern, cmd):
+        rules = [r for r in load_rules(self.settings) if r["patterns"].lower() != pattern.lower()]
+        rules.insert(0, {"patterns": pattern, "command": cmd})
+        save_rules(self.settings, rules)
+        self.statusBar().showMessage(f"{pattern} wird jetzt mit „{cmd}“ geöffnet.", 4000)
+
+    def _open_with_menu(self, menu, path):
+        sub = menu.addMenu("Öffnen mit")
+        ext = os.path.splitext(path)[1].lower()
+        sub.addAction("System-Standard", lambda: self.open_default(path))
+        sub.addAction("Interner Viewer\tF3", lambda: self.view_file(path))
+        rules = matching_rules(load_rules(self.settings), path)
+        if rules:
+            sub.addSection("Eigene Regeln")
+            for r in rules:
+                sub.addAction(r["command"], lambda c=r["command"]: self.open_with(c, path))
+        try:
+            apps = desktop_apps_for(path)
+        except Exception:  # defekte .desktop-Dateien sollen das Menü nicht verhindern
+            apps = []
+        if apps:
+            sub.addSection("Anwendungen")
+            for app in apps[:25]:
+                icon = QIcon(app["icon"]) if os.path.isabs(app["icon"]) else QIcon.fromTheme(app["icon"])
+                a = sub.addAction(icon, app["name"], lambda e=app["exec"]: self.open_with(e, path))
+                a.setToolTip(app["exec"])
+            if ext:
+                std = sub.addMenu(f"Als Standard für *{ext} festlegen")
+                for app in apps[:25]:
+                    std.addAction(app["name"], lambda e=app["exec"]: self.set_default_program(f"*{ext}", e))
+                std.addAction("Interner Viewer", lambda: self.set_default_program(f"*{ext}", INTERNAL))
+        sub.addSeparator()
+        sub.addAction("Anderes Programm …", lambda: self.open_with_dialog(path))
+        if IS_WIN:
+            sub.addAction("Windows-Auswahldialog …", lambda: open_system_chooser(path))
 
     def open_selected(self):
         idx = self.active.view.currentIndex()
@@ -360,18 +522,14 @@ class MainWindow(QMainWindow):
         if not open_terminal(path, self.settings.value("terminal_cmd", "")):
             QMessageBox.warning(self, APP_NAME, "Kein Terminal gefunden. Bitte unter Optionen festlegen.")
 
-    def config_terminal(self):
-        cmd, ok = QInputDialog.getText(
-            self, "Externes Terminal",
-            "Befehl (leer = automatisch). Platzhalter {path} = aktuelles Verzeichnis.\n"
-            "Beispiele: konsole --workdir {path}   |   wt -d {path}",
-            text=self.settings.value("terminal_cmd", ""))
-        if ok:
-            self.settings.setValue("terminal_cmd", cmd.strip())
+    def show_settings(self):
+        SettingsDialog(self).exec()
 
     def set_theme(self, key):
         apply_theme(key)
         self.settings.setValue("theme", key)
+        if key in self.theme_actions:
+            self.theme_actions[key].setChecked(True)
         for p in self.panels:
             p.set_active(p is self.active)
 
@@ -536,6 +694,10 @@ class MainWindow(QMainWindow):
         m = QMenu(self)
         if idx.isValid():
             m.addAction(self.a_open)
+            if not panel.model.isDir(idx):
+                m.addAction(self.a_view)
+                m.addAction(self.a_edit)
+                self._open_with_menu(m, panel.model.filePath(idx))
             if panel.model.isDir(idx):
                 path = panel.model.filePath(idx)
                 m.addAction("Im anderen Fenster öffnen", lambda: self.other_panel().set_path(path))
@@ -597,6 +759,52 @@ class MainWindow(QMainWindow):
             if i < 9:
                 a.setShortcut(QKeySequence(f"Ctrl+{i + 1}"))
                 a.setShortcutContext(Qt.WidgetShortcut)  # eigentliche Kürzel: siehe _open_bookmark
+
+    # -- Verlauf ------------------------------------------------------------
+    def _history_off(self, menu):
+        a = menu.addAction("Verlauf ist ausgeschaltet (Optionen → Einstellungen)")
+        a.setEnabled(False)
+
+    def _fill_history_menu(self):
+        m = self.hist_menu
+        m.clear()
+        h = self.history
+        if not h.enabled:
+            self._history_off(m)
+            m.addAction(self.a_settings)
+            return
+        m.addSection("Verzeichnisse")
+        for d in h.dirs[:25]:
+            m.addAction(native(d), lambda d=d: self.navigate(d))
+        m.addSection("Dateien")
+        for f in h.files[:25]:
+            a = m.addAction(os.path.basename(f), lambda f=f: self._open_recent_file(f))
+            a.setToolTip(native(f))
+        m.setToolTipsVisible(True)
+        m.addSeparator()
+        m.addAction("Verlauf löschen", h.clear)
+
+    def _fill_panel_history(self, panel):
+        m = panel.hist_menu
+        m.clear()
+        if not self.history.enabled:
+            self._history_off(m)
+            return
+        for d in self.history.dirs[:25]:
+            if d != panel.path:
+                m.addAction(native(d), lambda d=d: self._goto(panel, d))
+        if m.isEmpty():
+            m.addAction("(noch kein Verlauf)").setEnabled(False)
+
+    def _goto(self, panel, path):
+        if not panel.set_path(path):
+            QMessageBox.warning(self, APP_NAME, f"Verzeichnis nicht gefunden:\n{native(path)}")
+
+    def _open_recent_file(self, path):
+        if not os.path.isfile(path):
+            QMessageBox.warning(self, APP_NAME, f"Datei nicht gefunden:\n{native(path)}")
+            return
+        self.open_file(path)
 
     def _open_bookmark(self, i):
         data = self.bookmarks.items_data()
@@ -672,7 +880,8 @@ Drag & Drop\tkopieren (mit Shift: verschieben)
 Strg+C / Strg+X / Strg+V\tZwischenablage
 F2\tumbenennen
 F7\tneuer Ordner
-Entf / Shift+Entf\tPapierkorb / endgültig löschen
+Entf, F8 / Shift+Entf\tPapierkorb / endgültig löschen
+F3 / F4\tinterner Viewer / Bearbeiten
 Strg+Shift+N / C / P\tKopiere Name / Name mit Pfad / Pfad
 Strg+D\tLesezeichen hinzufügen, Strg+1…9 Lesezeichen öffnen
 F9\texternes Terminal, F12 Shellfenster
