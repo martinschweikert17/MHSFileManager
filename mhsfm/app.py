@@ -77,6 +77,9 @@ class _OpProgress(QObject):
     def __init__(self, win, op, jobs, overwrite):
         super().__init__()  # ohne Qt-Parent: Lebensdauer über win.ops (Python) gesteuert
         self.win, self.title = win, self.TITLES[op]
+        # betroffene Verzeichnisse: Ziel und (bei Verschieben/Löschen) die Quellordner
+        self.dirs = {os.path.dirname(clean(src)) for src, _ in jobs}
+        self.dirs |= {os.path.dirname(clean(dst)) for _, dst in jobs if dst}
         self.dlg = QProgressDialog(f"{self.title} …", "Abbrechen", 0, 100, win)
         self.dlg.setWindowTitle(APP_NAME)
         self.dlg.setWindowModality(Qt.WindowModal)
@@ -104,6 +107,7 @@ class _OpProgress(QObject):
         self.dlg.deleteLater()
         if self in self.win.ops:
             self.win.ops.remove(self)
+        self.win.refresh_dirs(self.dirs)
         if errors:
             msg = "\n".join(errors[:20]) + ("\n…" if len(errors) > 20 else "")
             QMessageBox.warning(self.win, APP_NAME, f"Es sind Fehler aufgetreten:\n{msg}")
@@ -413,6 +417,13 @@ class MainWindow(QMainWindow):
         for p in self.panels:
             p.reload()
 
+    def refresh_dirs(self, dirs):
+        """Ansichten neu einlesen, die eines der Verzeichnisse zeigen (nach einer Dateioperation)."""
+        dirs = {clean(d) for d in dirs if d}
+        for p in self.panels:
+            if p.path and clean(p.path) in dirs:
+                p.reload()
+
     def set_auto_refresh(self, on):
         """Neuanzeige bei geändertem Verzeichnisinhalt ein/aus (für beide Ansichten und den Baum)."""
         self.auto_refresh = on
@@ -638,6 +649,7 @@ class MainWindow(QMainWindow):
                 if IS_WIN and os.path.isdir(src) and make_junction(src, dst):
                     continue
                 errors.append(f"{native(src)}: {getattr(e, 'strerror', None) or e}")
+        self.refresh_dirs([target])
         if errors:
             hint = ("\n\nUnter Windows sind für Verknüpfungen auf Dateien Administratorrechte oder der "
                     "Entwicklermodus nötig.") if IS_WIN else ""
