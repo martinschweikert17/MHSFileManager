@@ -9,8 +9,9 @@ sollte ebenfalls funktionieren).
 - **Baumansicht** (links) mit **Lesezeichen** darüber, daneben **zwei Dateiansichten**
 - **Lesezeichen**: Strg+D fügt das aktuelle Verzeichnis hinzu, Strg+1…9 öffnet sie; in der Liste per
   Drag sortierbar, Kontextmenü zum Umbenennen und Entfernen
-- **Shellfenster** (F12) im aktuellen Verzeichnis. `cd` wechselt auch die aktive Dateiansicht.
-  F9 öffnet ein **externes Terminal** im aktuellen Verzeichnis.
+- **Externes Terminal** (F9) im aktuellen Verzeichnis.
+- **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
+  Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
 - **Versteckte Dateien** mit Strg+H schnell ein- und ausblenden
 - **Automatische Neuanzeige** bei geändertem Verzeichnisinhalt (Standard: ein). Abschaltbar über das
   Kontextmenü, *Ansicht* oder die Einstellungen. Ist sie aus, aktualisiert Strg+R die Anzeige.
@@ -87,7 +88,7 @@ Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links 
 | Strg+Shift+N / C / P | Kopiere Name / Name mit Pfad / Pfad |
 | Strg+D, Strg+1…9 | Lesezeichen hinzufügen / öffnen |
 | F9 | externes Terminal |
-| F12 | Shellfenster ein/aus |
+| F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
 | Strg+B | Baumansicht ein/aus |
 | Strg+U | Ansichten tauschen |
 | Strg+= | gleiches Verzeichnis im anderen Fenster |

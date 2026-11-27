@@ -294,6 +294,7 @@ class MainWindow(QMainWindow):
             self, APP_NAME, f"<b>{APP_NAME}</b> {__version__}<br>Einfacher, schneller Dateimanager."))
 
         tb = QToolBar("Werkzeugleiste")
+        self.toolbar = tb
         tb.setObjectName("toolbar")
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -391,6 +392,21 @@ class MainWindow(QMainWindow):
         self.shell_dock.setVisible(on)
         if on:
             self.shell.focus_input()
+
+    def set_shell_enabled(self, on):
+        """Shellbereich ganz ab- bzw. zuschalten (Standard: aus). Ausgeschaltet verschwinden
+        Dock, Menüpunkt, Werkzeugleisten-Knopf und das Tastenkürzel F12."""
+        self.shell_enabled = on
+        self.settings.setValue("shell_enabled", on)
+        self.a_shell.setVisible(on)
+        self.a_shell.setEnabled(on)
+        self.shell_dock.toggleViewAction().setVisible(on)
+        btn = self.toolbar.widgetForAction(self.a_shell)
+        if btn is not None:  # Qt blendet den Knopf nach Hin- und Herschalten nicht zuverlässig aus
+            btn.setVisible(on)
+        if not on:
+            self.shell.stop()
+            self.shell_dock.hide()
 
     def refresh(self):
         for p in self.panels:
@@ -871,6 +887,7 @@ class MainWindow(QMainWindow):
             self.left_split.restoreState(s.value("left_split"))
         self.a_shell.setChecked(self.shell_dock.isVisible())
         self.shell_dock.visibilityChanged.connect(self.a_shell.setChecked)
+        self.set_shell_enabled(s.value("shell_enabled", False, type=bool))
         tree_visible = s.value("tree_visible", True, type=bool)
         self.a_tree.setChecked(tree_visible)
         self.left_split.setVisible(tree_visible)
@@ -929,7 +946,7 @@ Entf, F8 / Shift+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
 Strg+Shift+N / C / P\tKopiere Name / Name mit Pfad / Pfad
 Strg+D\tLesezeichen hinzufügen, Strg+1…9 Lesezeichen öffnen
-F9\texternes Terminal, F12 Shellfenster
+F9\texternes Terminal, F12 Shellfenster (falls eingeschaltet)
 Strg+B\tBaumansicht ein/aus, Strg+U Ansichten tauschen
 """.strip())
 

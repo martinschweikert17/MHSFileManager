@@ -34,6 +34,9 @@ class SettingsDialog(QDialog):
         self.drop_ask.setToolTip("Ausgeschaltet: Drag && Drop kopiert, mit Shift wird verschoben.")
         self.drop_ask.setChecked(s.value("drop_ask", True, type=bool))
         form.addRow("", self.drop_ask)
+        self.shell_on = QCheckBox("Shellbereich verfügbar machen (F12)")
+        self.shell_on.setChecked(win.shell_enabled)
+        form.addRow("", self.shell_on)
 
         hist = QGroupBox("Verlauf")
         hl = QFormLayout(hist)
@@ -142,6 +145,8 @@ class SettingsDialog(QDialog):
         if self.auto.isChecked() != w.auto_refresh:
             w.set_auto_refresh(self.auto.isChecked())
         s.setValue("drop_ask", self.drop_ask.isChecked())
+        if self.shell_on.isChecked() != w.shell_enabled:
+            w.set_shell_enabled(self.shell_on.isChecked())
         w.history.configure(self.hist_on.isChecked(), self.hist_max.value())
         s.setValue("editor_cmd", self.editor.text().strip())
         s.setValue("terminal_cmd", self.terminal.text().strip())
