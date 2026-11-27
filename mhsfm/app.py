@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
         self.settings = QSettings(APP_NAME, APP_NAME)
         self.show_hidden = self.settings.value("show_hidden", False, type=bool)
         self.ops = []
+        self._fit_pending = []
         self.history = History(self.settings, self)
 
         # -- Widgets --------------------------------------------------------
@@ -915,6 +916,19 @@ class MainWindow(QMainWindow):
             if not path or not os.path.isdir(path):
                 path = home
             p.set_path(path, record=False)
+            if not p.restore_header(s.value(f"header{i}")):
+                # erster Start: Namensspalte füllt die Ansicht, sobald das Fenster steht
+                self._fit_pending.append(p)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if self._fit_pending:
+            QTimer.singleShot(50, self._fit_columns)
+
+    def _fit_columns(self):
+        for p in self._fit_pending:
+            p.fit_name_column()
+        self._fit_pending.clear()
 
     def closeEvent(self, e):
         s = self.settings
@@ -925,6 +939,7 @@ class MainWindow(QMainWindow):
         s.setValue("tree_visible", self.a_tree.isChecked())
         for i, p in enumerate(self.panels):
             s.setValue(f"panel{i}", p.path)
+            s.setValue(f"header{i}", p.header_state())
         for op in list(self.ops):
             op.stop()
         super().closeEvent(e)

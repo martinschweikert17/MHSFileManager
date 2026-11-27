@@ -34,8 +34,20 @@ def base_filter(show_hidden: bool, dirs_only=False) -> QDir.Filter:
 # ---------------------------------------------------------------------------
 # Drag & Drop: Drag = kopieren, Shift+Drag = verschieben
 # ---------------------------------------------------------------------------
+# Läuft gerade ein Drag, der in diesem Programm gestartet wurde? Dann darf ein Drop erst
+# nach dem Ende von QDrag.exec() ausgewertet werden: solange hält der Drag die Maus fest
+# und das Rückfrage-Menü ("Hierher verschieben" …) bekäme keine Klicks.
+_drag_active = False
+_pending_drops = []
+
+
+def _flush_drops():
+    while _pending_drops:
+        _pending_drops.pop(0)()
+
+
 class DropMixin:
-    """Für QAbstractItemView-Unterklassen. Erwartet self.path_at(pos) und Signal dropRequested."""
+    """Für QAbstractItemView-Unterklassen. Erwartet self.drop_dir_at(pos) und Signal dropRequested."""
 
     def _init_dnd(self):
         self.setDragEnabled(True)
@@ -81,7 +93,11 @@ class DropMixin:
         paths = [p for p in paths if clean(p) != target and clean(os.path.dirname(p)) != target]
         if paths:
             # erst nach Ende des Drag-Vorgangs ausführen (Menü/Dialoge sonst blockiert)
-            QTimer.singleShot(0, lambda: self.dropRequested.emit(paths, target, move))
+            job = lambda: self.dropRequested.emit(paths, target, move)  # noqa: E731
+            if _drag_active:
+                _pending_drops.append(job)
+            else:
+                QTimer.singleShot(0, job)
 
     def startDrag(self, _actions):
         paths = self.selected_paths()
@@ -97,7 +113,14 @@ class DropMixin:
             drag.setPixmap(icon.pixmap(32, 32))
         # Bewusst kein super().startDrag(): das würde bei MoveAction Zeilen
         # (= Dateien!) aus dem Modell entfernen.
-        drag.exec(Qt.CopyAction | Qt.MoveAction, Qt.CopyAction)
+        global _drag_active
+        _drag_active = True
+        try:
+            drag.exec(Qt.CopyAction | Qt.MoveAction, Qt.CopyAction)
+        finally:
+            _drag_active = False
+        # Drop aus dem eigenen Programm erst jetzt auswerten (Maus ist wieder frei)
+        QTimer.singleShot(0, _flush_drops)
 
 
 class FileView(DropMixin, QTreeView):
@@ -172,7 +195,9 @@ class DirTree(DropMixin, QTreeView):
         self.sortByColumn(0, Qt.AscendingOrder)
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.header().setStretchLastSection(True)
+        # Spalte so breit wie der Inhalt → bei langen Namen horizontaler Rollbalken
+        self.header().setStretchLastSection(False)
+        self.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self._init_dnd()
 
     def set_show_hidden(self, on):
@@ -304,10 +329,15 @@ class FilePanel(QWidget):
         self._install_model()
         self.view.sortByColumn(0, Qt.AscendingOrder)
         hdr = self.view.header()
+        # Alle Spalten (auch "Name") per Maus verstellbar; passt die Summe nicht in die
+        # Ansicht, erscheint unten ein Rollbalken.
         hdr.setStretchLastSection(False)
-        hdr.setSectionResizeMode(0, QHeaderView.Stretch)
-        for c in (1, 2, 3):
+        hdr.setMinimumSectionSize(40)
+        for c in range(4):
             hdr.setSectionResizeMode(c, QHeaderView.Interactive)
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.view.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+        hdr.resizeSection(0, 300)
         hdr.resizeSection(1, 90)
         hdr.resizeSection(2, 110)
         hdr.resizeSection(3, 140)
@@ -357,6 +387,25 @@ class FilePanel(QWidget):
             if old_sel is not None:
                 old_sel.deleteLater()
         self.view.selectionModel().selectionChanged.connect(lambda *_: self.statusChanged.emit())
+
+    def fit_name_column(self):
+        """Namensspalte so breit machen, dass die Spalten die Ansicht genau füllen."""
+        hdr = self.view.header()
+        others = sum(hdr.sectionSize(c) for c in range(1, hdr.count()) if not hdr.isSectionHidden(c))
+        hdr.resizeSection(0, max(150, self.view.viewport().width() - others))
+
+    def header_state(self):
+        return self.view.header().saveState()
+
+    def restore_header(self, state):
+        hdr = self.view.header()
+        if state and hdr.restoreState(state):
+            for c in range(hdr.count()):  # ältere Zustände hatten "Name" auf Stretch
+                hdr.setSectionResizeMode(c, QHeaderView.Interactive)
+            hdr.setStretchLastSection(False)
+            self.view.sortByColumn(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
+            return True
+        return False
 
     def reload(self):
         """Verzeichnis neu einlesen, aktuelle Datei bleibt ausgewählt."""
