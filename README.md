@@ -12,13 +12,18 @@ sollte ebenfalls funktionieren).
 - **Shellfenster** (F12) im aktuellen Verzeichnis. `cd` wechselt auch die aktive Dateiansicht.
   F9 öffnet ein **externes Terminal** im aktuellen Verzeichnis.
 - **Versteckte Dateien** mit Strg+H schnell ein- und ausblenden
+- **Automatische Neuanzeige** bei geändertem Verzeichnisinhalt (Standard: ein). Abschaltbar über das
+  Kontextmenü, *Ansicht* oder die Einstellungen. Ist sie aus, aktualisiert Strg+R die Anzeige.
 - **Pfadzeile** über jeder Dateiansicht: Ein Klick darauf (oder Strg+L) macht sie editierbar, mit
   Vervollständigung, die auch versteckte Verzeichnisse kennt. So kommt man z.B. von `~` nach `.config`,
   auch wenn versteckte Dateien ausgeblendet sind. `~` und Umgebungsvariablen werden aufgelöst.
 - **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
   Dunkel (FlatLaf Dark)
 - **Kopieren/Verschieben**, auch für mehrere Dateien:
-  - Drag & Drop **kopiert**, **Shift** + Drag & Drop **verschiebt**
+  - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher verknüpfen*
+    (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste ist „Verschieben“ vorausgewählt.
+    Die Rückfrage lässt sich in den Einstellungen abschalten. Dann kopiert Drag & Drop direkt, mit
+    Shift wird verschoben.
   - F5 / F6 kopiert bzw. verschiebt ins andere Fenster
   - Strg+C / Strg+X / Strg+V über die Zwischenablage (kompatibel mit KDE/GNOME-Dateimanagern)
   - Fortschrittsanzeige mit Abbrechen; bei bereits vorhandenen Zielen wird gefragt, ob
@@ -100,6 +105,8 @@ Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links 
   ein eigener Befehl eintragen, z.B. `konsole --workdir {path}`.
 - **Befehle für „Öffnen mit“ und den Editor:** Platzhalter für die Datei ist `{file}`. Fehlt er,
   wird der Dateipfad angehängt. Beispiel: `kate {file}` oder `"C:\Program Files\Notepad++\notepad++.exe"`.
+- **Verknüpfen unter Windows:** Symbolische Links brauchen dort Administratorrechte oder den
+  Entwicklermodus. Für Verzeichnisse wird ersatzweise eine Junction angelegt.
 - **Viewer:** Bei Textdateien werden höchstens 32 MB geladen, in der Hex-Ansicht höchstens die ersten 2 MB.
 - **Einstellungen** (Lesezeichen, Fenstergröße, Verzeichnisse, Erscheinungsbild) werden per
   `QSettings` gespeichert, unter Linux in `~/.config/MHSFileManager/`, unter Windows in der

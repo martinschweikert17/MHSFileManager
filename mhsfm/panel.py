@@ -73,12 +73,14 @@ class DropMixin:
             e.ignore()
             return
         move = self._wants_move(e)
-        e.setDropAction(Qt.MoveAction if move else Qt.CopyAction)
+        # Der Quelle immer "Kopieren" melden: verschoben wird ggf. von uns selbst,
+        # sonst löscht z.B. ein anderer Dateimanager die Quelle, bevor wir gefragt haben.
+        e.setDropAction(Qt.CopyAction)
         e.accept()
         # Ablegen auf sich selbst bzw. im selben Verzeichnis ignorieren
         paths = [p for p in paths if clean(p) != target and clean(os.path.dirname(p)) != target]
         if paths:
-            # erst nach Ende des Drag-Vorgangs ausführen (Dialoge sonst blockiert)
+            # erst nach Ende des Drag-Vorgangs ausführen (Menü/Dialoge sonst blockiert)
             QTimer.singleShot(0, lambda: self.dropRequested.emit(paths, target, move))
 
     def startDrag(self, _actions):
@@ -175,6 +177,9 @@ class DirTree(DropMixin, QTreeView):
 
     def set_show_hidden(self, on):
         self.fs.setFilter(base_filter(on, dirs_only=True))
+
+    def set_auto_refresh(self, on):
+        self.fs.setOption(QFileSystemModel.DontWatchForChanges, not on)
 
     def selected_paths(self):
         return [self.fs.filePath(i) for i in self.selectionModel().selectedRows(0)]
@@ -285,21 +290,18 @@ class FilePanel(QWidget):
     openFile = Signal(str)
     statusChanged = Signal()
 
-    def __init__(self, show_hidden=False, parent=None):
+    def __init__(self, show_hidden=False, auto_refresh=True, parent=None):
         super().__init__(parent)
         self.path = None
         self._back, self._fwd = [], []
         self._select_after_load = None
-
-        self.model = QFileSystemModel(self)
-        self.model.setReadOnly(True)
-        self.model.setFilter(base_filter(show_hidden))
-        self.model.directoryLoaded.connect(self._on_loaded)
+        self.show_hidden = show_hidden
+        self.auto_refresh = auto_refresh
 
         self.bar = PathBar()
         self.bar.pathEntered.connect(self._on_path_entered)
         self.view = FileView(self)
-        self.view.setModel(self.model)
+        self._install_model()
         self.view.sortByColumn(0, Qt.AscendingOrder)
         hdr = self.view.header()
         hdr.setStretchLastSection(False)
@@ -312,9 +314,6 @@ class FilePanel(QWidget):
         self.view.openRequested.connect(self._open_index)
         self.view.upRequested.connect(self.go_up)
         self.view.focused.connect(lambda: self.activated.emit(self))
-        self.view.selectionModel().selectionChanged.connect(lambda *_: self.statusChanged.emit())
-        self.model.rowsInserted.connect(lambda *_: self.statusChanged.emit())
-        self.model.rowsRemoved.connect(lambda *_: self.statusChanged.emit())
 
         # Verlaufs-Knopf rechts neben der Pfadzeile (Menü wird vom Hauptfenster gefüllt)
         self.hist_menu = QMenu(self)
@@ -334,6 +333,42 @@ class FilePanel(QWidget):
         lay.setSpacing(2)
         lay.addLayout(top)
         lay.addWidget(self.view, 1)
+
+    def _install_model(self):
+        """(Neues) Dateisystem-Modell an die Ansicht hängen. Wird auch zum vollständigen
+        Neueinlesen benutzt – ohne Überwachung erkennt QFileSystemModel keine Änderungen."""
+        old = getattr(self, "model", None)
+        m = QFileSystemModel(self)
+        m.setReadOnly(True)
+        m.setOption(QFileSystemModel.DontWatchForChanges, not self.auto_refresh)
+        m.setFilter(base_filter(self.show_hidden))
+        m.directoryLoaded.connect(self._on_loaded)
+        m.rowsInserted.connect(lambda *_: self.statusChanged.emit())
+        m.rowsRemoved.connect(lambda *_: self.statusChanged.emit())
+        self.model = m
+        hdr = self.view.header()
+        state = hdr.saveState() if old is not None else None  # Spaltenbreiten, Sortierung
+        old_sel = self.view.selectionModel()
+        self.view.setModel(m)
+        if old is not None:
+            hdr.restoreState(state)
+            self.view.sortByColumn(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
+            old.deleteLater()
+            if old_sel is not None:
+                old_sel.deleteLater()
+        self.view.selectionModel().selectionChanged.connect(lambda *_: self.statusChanged.emit())
+
+    def reload(self):
+        """Verzeichnis neu einlesen, aktuelle Datei bleibt ausgewählt."""
+        if self.path is None:
+            return
+        cur = self.current_path()
+        self._install_model()
+        self.set_path(self.path, record=False, select=os.path.basename(cur) if cur else None)
+
+    def set_auto_refresh(self, on):
+        self.auto_refresh = on
+        self.reload()
 
     # -- Navigation ---------------------------------------------------------
     def set_path(self, path, record=True, select=None):
@@ -424,6 +459,7 @@ class FilePanel(QWidget):
 
     # -- Sonstiges ----------------------------------------------------------
     def set_show_hidden(self, on):
+        self.show_hidden = on
         self.model.setFilter(base_filter(on))
 
     def set_active(self, on):

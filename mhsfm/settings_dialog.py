@@ -27,6 +27,13 @@ class SettingsDialog(QDialog):
         self.fkeys = QCheckBox("Funktionstastenleiste anzeigen (F2 … F9)")
         self.fkeys.setChecked(not win.fkey_bar.isHidden())
         form.addRow("", self.fkeys)
+        self.auto = QCheckBox("Bei geändertem Verzeichnisinhalt automatisch neu anzeigen")
+        self.auto.setChecked(win.auto_refresh)
+        form.addRow("", self.auto)
+        self.drop_ask = QCheckBox("Bei Drag && Drop nachfragen (verschieben / kopieren / verknüpfen)")
+        self.drop_ask.setToolTip("Ausgeschaltet: Drag && Drop kopiert, mit Shift wird verschoben.")
+        self.drop_ask.setChecked(s.value("drop_ask", True, type=bool))
+        form.addRow("", self.drop_ask)
 
         hist = QGroupBox("Verlauf")
         hl = QFormLayout(hist)
@@ -132,6 +139,9 @@ class SettingsDialog(QDialog):
         w, s = self.win, self.win.settings
         w.set_theme(self.theme.currentData())
         w.fkey_bar.setVisible(self.fkeys.isChecked())
+        if self.auto.isChecked() != w.auto_refresh:
+            w.set_auto_refresh(self.auto.isChecked())
+        s.setValue("drop_ask", self.drop_ask.isChecked())
         w.history.configure(self.hist_on.isChecked(), self.hist_max.value())
         s.setValue("editor_cmd", self.editor.text().strip())
         s.setValue("terminal_cmd", self.terminal.text().strip())

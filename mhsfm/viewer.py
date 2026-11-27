@@ -8,7 +8,7 @@ import codecs
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QFontDatabase, QImageReader, QKeySequence, QPixmap, QTextDocument
+from PySide6.QtGui import QAction, QFontDatabase, QImageReader, QKeySequence, QPixmap, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
                                QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
@@ -306,6 +306,6 @@ class Viewer(QMainWindow):
             return
         # am Ende angekommen: von vorne bzw. hinten weitersuchen
         cur = self.text.textCursor()
-        cur.movePosition(cur.End if backward else cur.Start)
+        cur.movePosition(QTextCursor.End if backward else QTextCursor.Start)
         self.text.setTextCursor(cur)
         self.find_info.setText("nicht gefunden" if not self.text.find(term, flags) else "(umgebrochen)")

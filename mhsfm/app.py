@@ -5,14 +5,14 @@ import sys
 
 from PySide6.QtCore import (QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
                             Qt, Slot)
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QCursor, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
                                QDockWidget, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
 from . import APP_NAME, __version__
-from .fileops import FileOpWorker, is_inside, open_terminal, start_worker, unique_name
+from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import History
 from .openwith import (INTERNAL, desktop_apps_for, load_rules, matching_rules, open_default,
                        open_system_chooser, run_command, save_rules)
@@ -136,7 +136,9 @@ class MainWindow(QMainWindow):
         left.setStretchFactor(1, 3)
         self.left_split = left
 
-        self.panels = [FilePanel(self.show_hidden), FilePanel(self.show_hidden)]
+        self.auto_refresh = self.settings.value("auto_refresh", True, type=bool)
+        self.tree.set_auto_refresh(self.auto_refresh)
+        self.panels = [FilePanel(self.show_hidden, self.auto_refresh) for _ in range(2)]
         for p in self.panels:
             p.activated.connect(self.set_active)
             p.pathChanged.connect(lambda path, p=p: self._on_path_changed(p, path))
@@ -243,6 +245,8 @@ class MainWindow(QMainWindow):
         self.a_full = A("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C", local=True)
         self.a_dir = A("Kopiere Pfad", lambda: self.copy_text("dir"), "Ctrl+Shift+P", local=True)
         self.a_refresh = A("Aktualisieren", self.refresh, "Ctrl+R", S.SP_BrowserReload)
+        self.a_auto = A("Bei Änderungen automatisch neu anzeigen", self.set_auto_refresh, None, checkable=True)
+        self.a_auto.setChecked(self.auto_refresh)
         self.a_bm_add = A("Aktuelles Verzeichnis als Lesezeichen", self.add_bookmark, "Ctrl+D")
         self.a_quit = A("Beenden", self.close, "Ctrl+Q")
         self.a_settings = A("Einstellungen …", self.show_settings, "Ctrl+,")
@@ -261,7 +265,7 @@ class MainWindow(QMainWindow):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Ansicht")
         for a in (self.a_hidden, self.a_tree, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
-                  self.a_up, self.a_home, None, self.a_swap, self.a_same, self.a_refresh):
+                  self.a_up, self.a_home, None, self.a_swap, self.a_same, self.a_refresh, self.a_auto):
             m.addSeparator() if a is None else m.addAction(a)
         self.view_menu = m
         self.bm_menu = mb.addMenu("&Lesezeichen")
@@ -390,9 +394,18 @@ class MainWindow(QMainWindow):
 
     def refresh(self):
         for p in self.panels:
-            path = p.path
-            p.model.setRootPath("")
-            p.set_path(path, record=False)
+            p.reload()
+
+    def set_auto_refresh(self, on):
+        """Neuanzeige bei geändertem Verzeichnisinhalt ein/aus (für beide Ansichten und den Baum)."""
+        self.auto_refresh = on
+        self.settings.setValue("auto_refresh", on)
+        self.a_auto.setChecked(on)
+        self.tree.set_auto_refresh(on)
+        for p in self.panels:
+            p.set_auto_refresh(on)
+        self.statusBar().showMessage(
+            "Automatische Neuanzeige ein" if on else "Automatische Neuanzeige aus – aktualisieren mit Strg+R", 4000)
 
     # -- Öffnen -------------------------------------------------------------
     def open_file(self, path):
@@ -580,8 +593,38 @@ class MainWindow(QMainWindow):
             QGuiApplication.clipboard().clear()
 
     # -- Dateioperationen ---------------------------------------------------
-    def handle_drop(self, paths, target, move):
-        self.run_op("move" if move else "copy", paths, target)
+    def handle_drop(self, paths, target, shift):
+        """Drag & Drop: nachfragen (Standard) oder direkt kopieren bzw. mit Shift verschieben."""
+        if not self.settings.value("drop_ask", True, type=bool):
+            self.run_op("move" if shift else "copy", paths, target)
+            return
+        m = QMenu(self)
+        a_move = m.addAction("Hierher verschieben", lambda: self.run_op("move", paths, target))
+        a_copy = m.addAction("Hierher kopieren", lambda: self.run_op("copy", paths, target))
+        m.addAction("Hierher verknüpfen", lambda: self.link(paths, target))
+        m.addSeparator()
+        m.addAction("Abbrechen")
+        m.setActiveAction(a_move if shift else a_copy)
+        m.exec(QCursor.pos(), a_move if shift else a_copy)
+
+    def link(self, paths, target):
+        """Symbolische Verknüpfungen im Zielverzeichnis anlegen."""
+        errors = []
+        for src in paths:
+            name = os.path.basename(src.rstrip("/\\")) or src
+            dst = os.path.join(target, name)
+            if os.path.lexists(dst):
+                dst = os.path.join(target, unique_name(target, name, "Verknüpfung", os.path.isdir(src)))
+            try:
+                os.symlink(src, dst, target_is_directory=os.path.isdir(src))
+            except (OSError, NotImplementedError) as e:
+                if IS_WIN and os.path.isdir(src) and make_junction(src, dst):
+                    continue
+                errors.append(f"{native(src)}: {getattr(e, 'strerror', None) or e}")
+        if errors:
+            hint = ("\n\nUnter Windows sind für Verknüpfungen auf Dateien Administratorrechte oder der "
+                    "Entwicklermodus nötig.") if IS_WIN else ""
+            QMessageBox.warning(self, APP_NAME, "Verknüpfung fehlgeschlagen:\n" + "\n".join(errors) + hint)
 
     def op_to_other(self, op):
         paths = self._focused_paths()
@@ -715,6 +758,8 @@ class MainWindow(QMainWindow):
             m.addAction(self.a_cb_paste)
             m.addAction(self.a_bm_add)
         m.addSeparator()
+        m.addAction(self.a_refresh)
+        m.addAction(self.a_auto)
         m.addAction(self.a_mkdir)
         m.addAction(self.a_term)
         m.exec(panel.view.viewport().mapToGlobal(pos))

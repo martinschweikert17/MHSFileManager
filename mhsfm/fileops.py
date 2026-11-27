@@ -22,14 +22,14 @@ def is_inside(child: str, parent: str) -> bool:
         return False
 
 
-def unique_name(dest_dir: str, name: str) -> str:
+def unique_name(dest_dir: str, name: str, label: str = "Kopie", is_dir=None) -> str:
     """Liefert einen freien Namen im Zielverzeichnis: 'datei (Kopie).txt', 'datei (Kopie 2).txt' ..."""
     base, ext = os.path.splitext(name)
-    if os.path.isdir(os.path.join(dest_dir, name)):
+    if is_dir if is_dir is not None else os.path.isdir(os.path.join(dest_dir, name)):
         base, ext = name, ""
-    candidate, n = f"{base} (Kopie){ext}", 2
+    candidate, n = f"{base} ({label}){ext}", 2
     while os.path.lexists(os.path.join(dest_dir, candidate)):
-        candidate = f"{base} (Kopie {n}){ext}"
+        candidate = f"{base} ({label} {n}){ext}"
         n += 1
     return candidate
 
@@ -225,6 +225,17 @@ def start_worker(worker: FileOpWorker) -> threading.Thread:
     thread = threading.Thread(target=worker.run, daemon=True)
     thread.start()
     return thread
+
+
+def make_junction(src: str, dst: str) -> bool:
+    """Windows: Verzeichnis-Junction anlegen (braucht keine Administratorrechte)."""
+    import subprocess
+    try:
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", dst, src], capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return r.returncode == 0
+    except OSError:
+        return False
 
 
 # -- Externes Terminal ------------------------------------------------------
