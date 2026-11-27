@@ -105,6 +105,18 @@ Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links 
   `QSettings` gespeichert, unter Linux in `~/.config/MHSFileManager/`, unter Windows in der
   Registry.
 
+## Bekanntes Problem: PySide6 6.12.0
+
+PySide6 **6.12.0** hat einen Fehler, der zu Abstürzen führt (`free(): invalid pointer`): Wird ein
+Python-Signal ausgelöst, während `QFileSystemModel` Änderungen im angezeigten Verzeichnis meldet,
+wird der Speicher beschädigt. Die Versionen 6.9, 6.10 und 6.11 sind nicht betroffen.
+`requirements.txt` beschränkt PySide6 deshalb auf `<6.12`. Wer schon 6.12 installiert hat:
+
+```bash
+pip uninstall -y PySide6 PySide6_Addons PySide6_Essentials shiboken6
+pip install -r requirements.txt
+```
+
 ## Projektstruktur
 
 ```
