@@ -797,7 +797,8 @@ class MainWindow(QMainWindow):
                       None, self.a_rename, self.a_trash, self.a_delete):
                 m.addSeparator() if a is None else m.addAction(a)
         else:
-            panel.view.clearSelection()
+            if not panel.mark_mode:  # im Markierungsmodus bleiben die Markierungen stehen
+                panel.view.clearSelection()
             m.addAction(self.a_dir)
             m.addAction(self.a_cb_paste)
             m.addAction(self.a_bm_add)

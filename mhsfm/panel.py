@@ -2,9 +2,10 @@
 import os
 import sys
 
-from PySide6.QtCore import (QDir, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QStorageInfo, QTimer, QUrl,
-                            Qt, Signal)
-from PySide6.QtGui import QDrag, QGuiApplication, QIcon
+from PySide6.QtCore import (QDir, QEvent, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPointF, QRectF,
+                            QStorageInfo, QTimer, QUrl, Qt, Signal)
+from PySide6.QtGui import (QDrag, QGuiApplication, QIcon, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPalette,
+                           QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMenu, QSizePolicy, QStackedWidget, QStyle,
                                QToolButton, QTreeView, QVBoxLayout, QWidget)
@@ -145,6 +146,31 @@ class FileView(DropMixin, QTreeView):
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self._init_dnd()
         self.doubleClicked.connect(self.openRequested.emit)
+        self.mark_mode = False
+
+    _NAV_KEYS = {Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp,
+                 Qt.Key_PageDown}
+
+    def selectionCommand(self, index, event=None):
+        """Markierungsmodus: Mausklicks wirken wie mit gedrückter Strg-Taste (einzeln umschalten,
+        Shift+Klick fügt einen Bereich hinzu), Pfeiltasten bewegen nur den Cursor, Leertaste markiert."""
+        if not self.mark_mode or event is None:
+            return super().selectionCommand(index, event)
+        t = event.type()
+        sm = self.selectionModel()
+        if t in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseMove):
+            if event.button() == Qt.RightButton or event.buttons() & Qt.RightButton:
+                # Rechtsklick: Eintrag dazunehmen, die übrigen Markierungen bleiben
+                if t == QEvent.MouseButtonPress and index.isValid() and not sm.isSelected(index):
+                    return QItemSelectionModel.Select | QItemSelectionModel.Rows
+                return QItemSelectionModel.NoUpdate
+            event = QMouseEvent(t, event.position(), event.globalPosition(), event.button(), event.buttons(),
+                                event.modifiers() | Qt.ControlModifier)
+        elif t == QEvent.KeyPress:
+            k, mods = event.key(), event.modifiers()
+            if k == Qt.Key_Space or (k in self._NAV_KEYS and not mods & Qt.ShiftModifier):
+                event = QKeyEvent(t, k, mods | Qt.ControlModifier, event.text())
+        return super().selectionCommand(index, event)
 
     def selected_paths(self):
         m = self.model()
@@ -464,6 +490,60 @@ class DriveButton(QToolButton):
             m.addAction("(keine gefunden)").setEnabled(False)
 
 
+def mark_mode_icon(palette: QPalette) -> QIcon:
+    """Kästchen mit Mauszeiger: hohl = normale Auswahl, ausgefüllt = Markierungsmodus."""
+    icon = QIcon()
+    for size in (16, 20, 24, 32, 48):
+        for state, filled in ((QIcon.Off, False), (QIcon.On, True)):
+            pm = QPixmap(size, size)
+            pm.fill(Qt.transparent)
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.scale(size / 16, size / 16)
+            fg = palette.color(QPalette.WindowText)
+            box = QRectF(1.5, 1.5, 13, 13)
+            if filled:
+                hl = palette.color(QPalette.Highlight)
+                p.setPen(QPen(hl, 1.2))
+                p.setBrush(hl)
+                arrow_fill, arrow_pen = palette.color(QPalette.HighlightedText), hl
+            else:
+                p.setPen(QPen(fg, 1.2))
+                p.setBrush(Qt.NoBrush)
+                arrow_fill, arrow_pen = palette.color(QPalette.Window), fg
+            p.drawRoundedRect(box, 2.5, 2.5)
+            arrow = QPolygonF([QPointF(x, y) for x, y in
+                               ((5, 3.5), (5, 12), (7.1, 10), (8.6, 13.2), (10, 12.6), (8.6, 9.5), (11.4, 9.4))])
+            path = QPainterPath()
+            path.addPolygon(arrow)
+            path.closeSubpath()
+            p.setPen(QPen(arrow_pen, 0.9, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.setBrush(arrow_fill)
+            p.drawPath(path)
+            p.end()
+            icon.addPixmap(pm, QIcon.Normal, state)
+    return icon
+
+
+class MarkButton(QToolButton):
+    """Schalter für den Markierungsmodus; das Symbol folgt dem Erscheinungsbild."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setAutoRaise(True)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setIcon(mark_mode_icon(self.palette()))
+        self.setToolTip("<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung "
+                        "auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, "
+                        "die Leertaste den Eintrag unter dem Cursor.")
+
+    def changeEvent(self, e):
+        if e.type() == QEvent.PaletteChange:
+            self.setIcon(mark_mode_icon(self.palette()))
+        super().changeEvent(e)
+
+
 # ---------------------------------------------------------------------------
 class FilePanel(QWidget):
     pathChanged = Signal(str)
@@ -519,7 +599,14 @@ class FilePanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
-        lay.addWidget(self.drive)
+        self.mark_btn = MarkButton()
+        self.mark_btn.toggled.connect(self.set_mark_mode)
+        drive_row = QHBoxLayout()
+        drive_row.setContentsMargins(0, 0, 0, 0)
+        drive_row.setSpacing(2)
+        drive_row.addWidget(self.drive, 1)
+        drive_row.addWidget(self.mark_btn)
+        lay.addLayout(drive_row)
         lay.addLayout(top)
         lay.addWidget(self.view, 1)
 
@@ -577,6 +664,16 @@ class FilePanel(QWidget):
     def set_auto_refresh(self, on):
         self.auto_refresh = on
         self.reload()
+
+    @property
+    def mark_mode(self):
+        return self.view.mark_mode
+
+    def set_mark_mode(self, on):
+        """Markierungsmodus ein/aus; vorhandene Markierungen bleiben erhalten."""
+        self.view.mark_mode = on
+        if self.mark_btn.isChecked() != on:
+            self.mark_btn.setChecked(on)
 
     # -- Navigation ---------------------------------------------------------
     def set_path(self, path, record=True, select=None):

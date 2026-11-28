@@ -19,6 +19,11 @@ sollte ebenfalls funktionieren).
   freiem und gesamtem Platz. Ein Klick öffnet die Liste aller Dateisysteme (unter Windows: Laufwerke)
   und wechselt dorthin. Unter Linux erscheinen echte Datenträger sowie Netz- und FUSE-Laufwerke,
   Systemeinträge wie tmpfs oder Snap-Images werden ausgeblendet.
+- **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, ausgefüllt
+  = an) gilt pro Dateiansicht. Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf,
+  ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
+  zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
+  Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
 - **Pfadzeile** über jeder Dateiansicht: Ein Klick darauf (oder Strg+L) macht sie editierbar, mit
   Vervollständigung, die auch versteckte Verzeichnisse kennt. So kommt man z.B. von `~` nach `.config`,
   auch wenn versteckte Dateien ausgeblendet sind. `~` und Umgebungsvariablen werden aufgelöst.
