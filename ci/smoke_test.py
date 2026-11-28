@@ -212,6 +212,33 @@ def _multirename():
     assert "FOTO2.jpg" in os.listdir(d), os.listdir(d)
 
 
+@check("Beschreibungen: Attribut/Datenstrom, descript.ion, Kopieren, Umbenennen")
+def _descriptions():
+    from mhsfm import descriptions as D
+    from mhsfm.fileops import FileOpWorker
+    d = os.path.join(tmp, "desc")
+    os.makedirs(os.path.join(d, "ziel"))
+    a, b = os.path.join(d, "a.txt"), os.path.join(d, "mit leer.txt")
+    for p in (a, b):
+        with open(p, "w") as f:
+            f.write("x")
+    where = D.put(a, "Version 2.1  Entwurf")
+    print(f"      am Objekt gespeichert als: {where}")
+    assert D.get(a) == "Version 2.1 Entwurf"
+    assert D.put(b, "über descript.ion", how="descript") == "descript" and D.get(b) == "über descript.ion"
+    w = FileOpWorker("copy", [(a, os.path.join(d, "ziel", "a.txt")), (b, os.path.join(d, "ziel", "b.txt"))])
+    w.run()
+    assert not w.errors, w.errors
+    assert D.get(os.path.join(d, "ziel", "a.txt")) == "Version 2.1 Entwurf"
+    assert D.get(os.path.join(d, "ziel", "b.txt")) == "über descript.ion"
+    c = os.path.join(d, "c.txt")
+    os.rename(b, c)
+    D.renamed([(b, c)])
+    assert D.get(c) == "über descript.ion"
+    assert D.put(c, "") == "" and D.put(a, "") == "" and not D.get(a)
+    assert not os.path.exists(os.path.join(d, "descript.ion"))
+
+
 @check("Schlüsselbund")
 def _keyring():
     import keyring

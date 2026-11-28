@@ -7,6 +7,8 @@ import threading
 from PySide6.QtCore import QObject, QProcess, Signal
 from PySide6.QtCore import QFile
 
+from . import descriptions
+
 CHUNK = 1024 * 1024
 
 
@@ -88,6 +90,10 @@ class FileOpWorker(QObject):
             for src, dst in self.jobs:
                 self._check()
                 try:
+                    # Beschreibung vorher lesen (beim Verschieben ist die Quelle danach weg); übernommen wird
+                    # sie nur, wenn das Ziel nicht übersprungen wurde
+                    desc = descriptions.get(src) if self.op in ("copy", "move") else ""
+                    carry = self.op in ("copy", "move") and (self.overwrite or not os.path.lexists(dst))
                     if self.op == "copy":
                         self._copy(src, dst)
                     elif self.op == "move":
@@ -97,6 +103,10 @@ class FileOpWorker(QObject):
                     elif self.op == "delete":
                         self._remove(src)
                         self._advance(1, src)
+                    if self.op in ("move", "trash", "delete"):
+                        descriptions.removed([src])  # Zeile in der descript.ion der Quelle
+                    if carry and os.path.lexists(dst):
+                        descriptions.carry(desc, dst)
                 except Cancelled:
                     raise
                 except OSError as e:
@@ -171,9 +181,10 @@ class FileOpWorker(QObject):
                 pass
             raise Cancelled()
         try:
-            shutil.copystat(src, dst)
+            shutil.copystat(src, dst)  # kopiert unter Linux auch die Dateiattribute (Beschreibung)
         except OSError:
             pass
+        _carry_attr(src, dst)
 
     def _move(self, src, dst):
         self._check()
@@ -217,6 +228,17 @@ class FileOpWorker(QObject):
             shutil.rmtree(path)
         else:
             os.remove(path)
+
+
+def _carry_attr(src, dst):
+    """Beschreibung am Objekt, die beim Kopieren nicht mitgekommen ist (Ziel ohne Dateiattribute, z.B.
+    USB-Stick, oder Windows), am Ziel ablegen – dort notfalls in descript.ion."""
+    text = descriptions.attr_get(src)
+    if text and descriptions.attr_get(dst) != text:
+        try:
+            descriptions.put(dst, text)
+        except OSError:
+            pass
 
 
 def start_worker(worker: FileOpWorker) -> threading.Thread:

@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QSpinBox,
                                QStyle, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from . import descriptions
+
 IS_WIN = sys.platform == "win32"
 _WIN_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$", re.I)
@@ -174,19 +176,21 @@ def rename_all(paths, names):
                     errors.append(f"{os.path.basename(s)} liegt noch als {os.path.basename(t)} vor: {e2.strerror}")
             return 0, errors
         staged.append((src, dst, tmp))
-    done = 0
+    done, moved = 0, []
     for src, dst, tmp in staged:
         try:
             if os.path.lexists(dst):  # inzwischen entstanden – nicht überschreiben
                 raise FileExistsError(17, "Ziel existiert bereits")
             os.rename(tmp, dst)
             done += 1
+            moved.append((src, dst))
         except OSError as e:
             errors.append(f"{os.path.basename(src)} → {os.path.basename(dst)}: {e.strerror or e}")
             try:
                 os.rename(tmp, src)
             except OSError as e2:
                 errors.append(f"{os.path.basename(src)} liegt noch als {os.path.basename(tmp)} vor: {e2.strerror}")
+    descriptions.renamed(moved)  # Beschreibungen in descript.ion mitnehmen (Attribute wandern von selbst)
     return done, errors
 
 

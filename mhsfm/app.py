@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
-from . import APP_NAME, archive, desktop_entry, remote
+from . import APP_NAME, archive, descriptions, desktop_entry, remote
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -281,6 +281,10 @@ class MainWindow(QMainWindow):
         self.auto_refresh = self.settings.value("auto_refresh", True, type=bool)
         self.tree.set_auto_refresh(self.auto_refresh)
         self.panels = [FilePanel(self.show_hidden, self.auto_refresh) for _ in range(2)]
+        descriptions.mode = self.settings.value("desc_mode", "auto")
+        show_desc = self.settings.value("show_descriptions", False, type=bool)
+        for p in self.panels:
+            p.set_show_descriptions(show_desc, fit=False)
         for p in self.panels:
             p.activated.connect(self.set_active)
             p.pathChanged.connect(lambda path, p=p: self._on_path_changed(p, path))
@@ -365,6 +369,9 @@ class MainWindow(QMainWindow):
         self.a_home = A("Persönlicher Ordner", lambda: self.navigate(os.path.expanduser("~")), "Alt+Home",
                         S.SP_DirHomeIcon)
         self.a_edit_path = A("Pfad bearbeiten", lambda: self.active.bar.start_edit(), "Ctrl+L")
+        self.a_desc_col = A("Spalte Beschreibung", self.set_show_descriptions, checkable=True)
+        self.a_desc_col.setChecked(self.settings.value("show_descriptions", False, type=bool))
+        self.a_desc = A("Beschreibung …", self.edit_description, "Ctrl+Z", local=True)
         self.a_hidden = A("Versteckte Dateien anzeigen", self.toggle_hidden, ["Ctrl+H", "Ctrl+."],
                           checkable=True)
         self.a_hidden.setChecked(self.show_hidden)
@@ -413,7 +420,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
         for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_multi_rename,
-                  self.a_copy_to, self.a_move_to, None, self.a_pack, self.a_unpack, None,
+                  self.a_desc, self.a_copy_to, self.a_move_to, None, self.a_pack, self.a_unpack, None,
                   self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, None, self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
@@ -421,7 +428,7 @@ class MainWindow(QMainWindow):
                   self.a_dir, None, self.a_sel_all, self.a_clear_marks):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Ansicht")
-        for a in (self.a_hidden, self.a_tree, self.a_bm_panel, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
+        for a in (self.a_hidden, self.a_desc_col, self.a_tree, self.a_bm_panel, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
                   self.a_up, self.a_home, None, self.a_swap, self.a_same, self.a_refresh, self.a_auto):
             m.addSeparator() if a is None else m.addAction(a)
         self.view_menu = m
@@ -699,7 +706,10 @@ class MainWindow(QMainWindow):
             self.refresh_dirs([os.path.dirname(target)])
             if self.active.path and clean(self.active.path) == clean(os.path.dirname(target)):
                 self.active.select_name(os.path.basename(target))
-            self.statusBar().showMessage(f"Archiv erstellt: {native(target)}", 5000)
+            note = ""
+            if any(descriptions.get(p) for p in paths):
+                note = " – Hinweis: Beschreibungen werden nicht ins Archiv übernommen"
+            self.statusBar().showMessage(f"Archiv erstellt: {native(target)}{note}", 8000)
         run_archive(self, "Archiv erstellen", lambda job, _pw: archive.create(target, fmt, paths, job, level, password), done)
 
     def unpack_selected(self, paths=None, here=False):
@@ -1023,9 +1033,58 @@ class MainWindow(QMainWindow):
             return
         try:
             os.rename(path, target)
+            descriptions.renamed([(path, target)])
             self.active.select_name(new)
         except OSError as e:
             QMessageBox.warning(self, APP_NAME, f"Umbenennen fehlgeschlagen:\n{e}")
+
+    def set_show_descriptions(self, on):
+        self.settings.setValue("show_descriptions", on)
+        self.a_desc_col.setChecked(on)
+        for p in self.panels:
+            p.set_show_descriptions(on)
+
+    def edit_description(self):
+        """Beschreibung der markierten Einträge (bzw. des Eintrags unter dem Cursor) bearbeiten."""
+        paths = self._focused_paths()
+        if not paths and not self.tree.hasFocus() and self.active.current_path():
+            paths = [self.active.current_path()]
+        if not paths:
+            return
+        texts = {descriptions.get(p) for p in paths}
+        if len(paths) == 1:
+            label = f"Beschreibung für „{os.path.basename(paths[0].rstrip('/')) or paths[0]}“:"
+        else:
+            label = f"Beschreibung für {len(paths)} Einträge" + (" (bisher unterschiedlich):" if len(texts) > 1
+                                                                  else ":")
+        dlg = QInputDialog(self)
+        dlg.setWindowTitle("Beschreibung")
+        dlg.setLabelText(label + "\n(leer lassen = Beschreibung entfernen)")
+        dlg.setTextValue(texts.pop() if len(texts) == 1 else "")
+        dlg.resize(520, dlg.sizeHint().height())
+        if not run_modal(dlg):
+            return
+        text = dlg.textValue()
+        errors, where = [], set()
+        for p in paths:
+            try:
+                where.add(descriptions.put(p, text))
+            except OSError as e:
+                errors.append(f"{os.path.basename(p)}: {e.strerror or e}")
+        for panel in self.panels:
+            panel.model.refresh_descriptions(paths)
+        if errors:
+            QMessageBox.warning(self, APP_NAME, "Beschreibung konnte nicht gespeichert werden:\n\n"
+                                + "\n".join(errors[:20]))
+            return
+        place = {"xattr": "am Objekt (Dateiattribut)", "descript": "in descript.ion", "": ""}
+        if where == {""}:
+            msg = "Beschreibung entfernt"
+        else:
+            msg = "Beschreibung gespeichert " + " und ".join(place[w] for w in sorted(where) if w)
+            if not self.a_desc_col.isChecked():
+                msg += " – sichtbar über Ansicht → Spalte Beschreibung oder als Tooltip"
+        self.statusBar().showMessage(msg, 6000)
 
     def multi_rename(self):
         """Markierte Einträge der aktiven Ansicht gemeinsam umbenennen (Reihenfolge wie angezeigt)."""
@@ -1103,6 +1162,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.a_term)
         m.addSeparator()
         if idx.isValid():
+            m.addAction(self.a_desc)
             m.addAction(self.a_props)
         elif panel.path:
             m.addAction("Eigenschaften dieses Ordners", lambda: self.show_properties([panel.path]))
@@ -1536,6 +1596,7 @@ Backspace / Alt+↑\tübergeordnetes Verzeichnis
 Alt+← / Alt+→\tzurück / vor
 Strg+L oder Klick auf Pfad\tPfad bearbeiten (z.B. ~/.config)
 Strg+H\tversteckte Dateien ein/aus
+Strg+Z\tBeschreibung der markierten Einträge bearbeiten
 Strg+Shift+A\talle Markierungen löschen
 Strg+Shift+O\tAusgabebereich ein/aus
 F5 / F6\tins andere Fenster kopieren / verschieben

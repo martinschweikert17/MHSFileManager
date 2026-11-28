@@ -3,6 +3,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSpinBox,
                                QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
+from . import descriptions
 from .openwith import INTERNAL, load_rules, save_rules
 from .theme import THEMES
 
@@ -41,6 +42,15 @@ class SettingsDialog(QDialog):
         self.shell_on = QCheckBox("Shellbereich verfügbar machen (F12)")
         self.shell_on.setChecked(win.shell_enabled)
         form.addRow("", self.shell_on)
+        self.desc_mode = QComboBox()
+        for key, title in descriptions.MODES:
+            self.desc_mode.addItem(title, key)
+        self.desc_mode.setCurrentIndex(max(0, self.desc_mode.findData(s.value("desc_mode", "auto"))))
+        self.desc_mode.setToolTip("Dateiattribut: wandert mit der Datei, auch wenn andere Programme sie verschieben; "
+                                  "geht nicht auf FAT/exFAT und manchen Netzlaufwerken.\n"
+                                  "descript.ion: Textdatei im Ordner, geht überall, kompatibel mit Total "
+                                  "Commander und Double Commander.")
+        form.addRow("Beschreibungen speichern:", self.desc_mode)
 
         hist = QGroupBox("Verlauf")
         hl = QFormLayout(hist)
@@ -150,6 +160,8 @@ class SettingsDialog(QDialog):
             w.set_auto_refresh(self.auto.isChecked())
         s.setValue("drop_ask", self.drop_ask.isChecked())
         s.setValue("restore_dirs", self.restore_dirs.isChecked())
+        s.setValue("desc_mode", self.desc_mode.currentData())
+        descriptions.mode = self.desc_mode.currentData()
         if self.shell_on.isChecked() != w.shell_enabled:
             w.set_shell_enabled(self.shell_on.isChecked())
         w.history.configure(self.hist_on.isChecked(), self.hist_max.value())

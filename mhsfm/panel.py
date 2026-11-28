@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFil
                                QHeaderView, QLabel, QLineEdit, QMenu, QSizePolicy, QStackedWidget, QStyle,
                                QToolButton, QTreeView, QVBoxLayout, QWidget)
 
-from . import remote
+from . import descriptions, remote
 from .theme import style_popup
 from .qtutil import run_modal
 
@@ -737,6 +737,61 @@ class MarkButton(BoxButton):
             super().mouseReleaseEvent(e)
 
 
+DESC_COL = 4  # Spalte „Beschreibung“ hinter Name, Größe, Typ, Datum
+
+
+class DescFileModel(QFileSystemModel):
+    """QFileSystemModel mit einer zusätzlichen Spalte „Beschreibung“ (siehe descriptions.py).
+
+    Gelesen wird nur für tatsächlich angezeigte Zeilen und nur, solange die Spalte eingeblendet ist; der
+    Tooltip über dem Namen zeigt eine Beschreibung immer. Nach der Spalte lässt sich nicht sortieren – die
+    Sortierung macht QFileSystemModel intern."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.show_desc = False
+        self._desc = {}
+
+    def columnCount(self, parent=QModelIndex()):
+        return super().columnCount(parent) + 1
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if section == DESC_COL and orientation == Qt.Horizontal:
+            return "Beschreibung" if role == Qt.DisplayRole else None
+        return super().headerData(section, orientation, role)
+
+    def description(self, index):
+        path = self.filePath(index.siblingAtColumn(0))
+        if path not in self._desc:
+            self._desc[path] = descriptions.get(path)
+        return self._desc[path]
+
+    def data(self, index, role=Qt.DisplayRole):
+        if index.column() == DESC_COL:
+            if role in (Qt.DisplayRole, Qt.ToolTipRole) and self.show_desc:
+                return self.description(index) or None
+            return None
+        if role == Qt.ToolTipRole and index.column() == 0:
+            d = self.description(index)
+            if d:
+                return f"{self.fileName(index)}\n{d}"
+        return super().data(index, role)
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        if column != DESC_COL:
+            super().sort(column, order)
+
+    def refresh_descriptions(self, paths=None):
+        """Nach dem Bearbeiten: Zwischenspeicher leeren und neu anzeigen lassen."""
+        if paths is None:
+            self._desc.clear()
+        for p in paths or []:
+            self._desc.pop(p, None)
+            idx = self.index(p)
+            if idx.isValid():
+                self.dataChanged.emit(idx.siblingAtColumn(0), idx.siblingAtColumn(DESC_COL))
+
+
 # ---------------------------------------------------------------------------
 class FilePanel(QWidget):
     pathChanged = Signal(str)
@@ -746,6 +801,7 @@ class FilePanel(QWidget):
 
     def __init__(self, show_hidden=False, auto_refresh=True, parent=None):
         super().__init__(parent)
+        self.show_desc = False
         self.path = None
         self._back, self._fwd = [], []
         self._select_after_load = None
@@ -815,7 +871,8 @@ class FilePanel(QWidget):
         """(Neues) Dateisystem-Modell an die Ansicht hängen. Wird auch zum vollständigen
         Neueinlesen benutzt – ohne Überwachung erkennt QFileSystemModel keine Änderungen."""
         old = getattr(self, "model", None)
-        m = QFileSystemModel(self)
+        m = DescFileModel(self)
+        m.show_desc = self.show_desc
         m.setReadOnly(True)
         m.setOption(QFileSystemModel.DontWatchForChanges, not self.auto_refresh)
         m.setFilter(base_filter(self.show_hidden))
@@ -834,6 +891,36 @@ class FilePanel(QWidget):
             if old_sel is not None:
                 old_sel.deleteLater()
         self.view.selectionModel().selectionChanged.connect(lambda *_: self.statusChanged.emit())
+        hdr.setSectionHidden(DESC_COL, not self.show_desc)
+        if old is None:
+            hdr.resizeSection(DESC_COL, 260)
+            self._sort_guard = (0, Qt.AscendingOrder)
+            hdr.sortIndicatorChanged.connect(self._sort_changed)
+
+    def _sort_changed(self, section, order):
+        """Nach der Beschreibung lässt sich nicht sortieren: Anzeige auf die bisherige Sortierung zurück."""
+        hdr = self.view.header()
+        if section == DESC_COL:
+            col, o = self._sort_guard
+            hdr.blockSignals(True)
+            hdr.setSortIndicator(col, o)
+            hdr.blockSignals(False)
+        else:
+            self._sort_guard = (section, order)
+
+    def set_show_descriptions(self, on, fit=True):
+        """Spalte „Beschreibung“ ein-/ausblenden; fit: Namensspalte an die neue Breite anpassen (nicht beim
+        Start, da gilt die gespeicherte Spaltenanordnung)."""
+        self.show_desc = on
+        self.model.show_desc = on
+        hdr = self.view.header()
+        hdr.setSectionHidden(DESC_COL, not on)
+        if on and hdr.sectionSize(DESC_COL) < 40:
+            hdr.resizeSection(DESC_COL, 260)
+        self.model.refresh_descriptions()
+        self.view.viewport().update()
+        if fit:
+            QTimer.singleShot(0, self.fit_name_column)
 
     def fit_name_column(self):
         """Namensspalte so breit machen, dass die Spalten die Ansicht genau füllen."""
@@ -850,7 +937,13 @@ class FilePanel(QWidget):
             for c in range(hdr.count()):  # ältere Zustände hatten "Name" auf Stretch
                 hdr.setSectionResizeMode(c, QHeaderView.Interactive)
             hdr.setStretchLastSection(False)
+            if hdr.sortIndicatorSection() == DESC_COL:
+                hdr.setSortIndicator(0, Qt.AscendingOrder)
+            self._sort_guard = (hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
             self.view.sortByColumn(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
+            hdr.setSectionHidden(DESC_COL, not self.show_desc)  # gilt die Ansicht-Einstellung
+            if hdr.sectionSize(DESC_COL) < 40:
+                hdr.resizeSection(DESC_COL, 260)
             return True
         return False
 

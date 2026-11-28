@@ -32,6 +32,45 @@ sollte ebenfalls funktionieren).
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
+- **Beschreibungen** zu Dateien und Ordnern (wie früher bei 4DOS), ohne Datenbank:
+  - *Beschreibung …* (Strg+Z, Kontextmenü, *Datei*) bearbeitet die Beschreibung der markierten Einträge
+    bzw. des Eintrags unter dem Cursor; bei mehreren bekommen alle dieselbe. Leer lassen entfernt sie.
+  - *Ansicht → Spalte Beschreibung* blendet eine Spalte dafür ein (Standard: aus). Unabhängig davon zeigt
+    der Tooltip über dem Namen eine vorhandene Beschreibung, ebenso der Eigenschaften-Dialog.
+  - Gespeichert wird **am Objekt selbst**: unter Linux als erweitertes Attribut `user.xdg.comment`
+    (Freedesktop-Standard, zeigt z.B. auch Dolphin), unter Windows als NTFS-Datenstrom `datei:comment`.
+    So wandert die Beschreibung mit, auch wenn ein anderes Programm die Datei verschiebt oder umbenennt.
+  - Kann das Dateisystem das nicht (FAT/exFAT-USB-Sticks, SFTP und manche Netzlaufwerke, symbolische
+    Links), landet sie in **`descript.ion`** im selben Ordner – dem Format von 4DOS, Total Commander und
+    Double Commander, die diese Beschreibungen ebenfalls anzeigen. Gelesen werden beide; das Attribut hat
+    Vorrang. Wird an einem Ort gespeichert, wird der andere für diesen Eintrag geleert.
+  - Einstellbar unter *Optionen → Einstellungen → Beschreibungen speichern*: automatisch (Standard), nur am
+    Objekt, nur `descript.ion`.
+  - Kopieren, Verschieben, Umbenennen (auch *Markierte umbenennen*), Löschen und Papierkorb nehmen die
+    Beschreibungen mit bzw. räumen `descript.ion` auf – auch zwischen den Speicherarten, z.B. von der
+    Festplatte (Attribut) auf einen USB-Stick (`descript.ion`). Wird ein vorhandenes Ziel übersprungen,
+    behält es seine eigene Beschreibung.
+  - Benennt ein *anderes* Programm eine Datei um, deren Beschreibung in `descript.ion` steht, fehlt sie
+    danach nur; verwaiste Zeilen werden beim nächsten Speichern in diesem Ordner entfernt.
+  - Archive, E-Mail-Anhänge und Cloud-Uploads nehmen Beschreibungen nicht mit; beim Packen weist die
+    Statuszeile darauf hin. `cp -a` und `rsync -X` behalten Attribute, ein einfaches `cp` nicht.
+  - Nach der Spalte „Beschreibung“ lässt sich nicht sortieren.
+  - Beispiele:
+
+    ```
+    Projekt-v2.zip     Version 2.1, an Kunde geschickt 14.03.
+    Angebot.pdf        Entwurf – Preise noch prüfen
+    Fotos-Rom/         Urlaub 2025, noch nicht aussortiert
+    ```
+
+    Auf der Kommandozeile (Linux):
+
+    ```bash
+    getfattr -n user.xdg.comment --only-values Angebot.pdf     # lesen
+    setfattr -n user.xdg.comment -v "Entwurf" Angebot.pdf       # setzen
+    cat descript.ion                                           # Ausweichdatei (falls vorhanden)
+    ```
+
 - **Markierte umbenennen** (Shift+F2, Kontextmenü bei mindestens zwei markierten Einträgen, *Datei*):
   - Liste mit altem und neuem Namen; ein grünes Häkchen heißt „wird umbenannt“, ein rotes Symbol zeigt
     einen Konflikt (Name doppelt, Datei existiert schon, unzulässige Zeichen) – dann ist *Umbenennen*
@@ -428,6 +467,7 @@ lässt er sich mit Strg+Shift+C.
 | F9 | externes Terminal |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
 | Strg+Shift+A | alle Markierungen löschen |
+| Strg+Z | Beschreibung bearbeiten |
 | Strg+Shift+O | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |
 | Strg+U | Ansichten tauschen |
@@ -478,6 +518,7 @@ mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Term
 mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
+mhsfm/descriptions.py  Beschreibungen: Dateiattribut/NTFS-Datenstrom, descript.ion
 mhsfm/desktop_entry.py  Startmenü-Eintrag (Linux .desktop, Windows .lnk), Standard-Dateimanager
 mhsfm/multirename.py Markierte umbenennen: Dialog, Namensbildung, Umbenennen in zwei Schritten
 mhsfm/output.py      Ausgabebereich: Ausgaben gestarteter Programme und von Netzwerkverbindungen

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileIconPr
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QTabWidget, QVBoxLayout,
                                QWidget)
 
-from . import APP_NAME
+from . import APP_NAME, descriptions
 from .panel import human_size, native
 
 IS_WIN = sys.platform.startswith("win")
@@ -188,6 +188,9 @@ class PropertiesDialog(QDialog):
             form.addRow("Typ:", sel(f"{n_dirs} Ordner, {len(paths) - n_dirs} Dateien"))
         parents = {os.path.dirname(p.rstrip("/\\")) for p in paths}
         form.addRow("Ort:", sel(native(parents.pop()) if len(parents) == 1 else "verschiedene Orte"))
+        if len(paths) == 1 and descriptions.get(first):
+            where = {"xattr": "Dateiattribut", "descript": "descript.ion"}.get(descriptions.where(first), "")
+            form.addRow("Beschreibung:", sel(f"{descriptions.get(first)}  ({where}; ändern mit Strg+Z)"))
 
         self.size_label = sel("wird berechnet …")
         form.addRow("Größe:", self.size_label)
