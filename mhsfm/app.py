@@ -20,6 +20,7 @@ from .archive_ui import stop_all as stop_archive_ops
 from .connections import ConnectionsDialog, fetch_shares
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import History
+from .license_dialog import LicensesDialog
 from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
                        open_system_chooser, run_command, run_executable, save_rules)
@@ -477,6 +478,8 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu("&Hilfe")
         m.addAction("Tastenkürzel", self.show_keys)
+        m.addAction("Lizenzen …", self.show_licenses)
+        m.addAction("Über Qt", lambda: QMessageBox.aboutQt(self, "Über Qt"))
         m.addAction(f"Über {APP_NAME}", self.show_about)
 
         tb = QToolBar("Werkzeugleiste")
@@ -1597,10 +1600,16 @@ class MainWindow(QMainWindow):
             f"<b>{APP_NAME}</b> {VERSION}<br>Einfacher, schneller Dateimanager.<br><br>"
             f"Von {AUTHOR}<br>"
             f'<a href="mailto:{AUTHOR_MAIL}">{AUTHOR_MAIL}</a><br>'
-            f'<a href="{HOMEPAGE}">{HOMEPAGE.split("//", 1)[1]}</a>')
+            f'<a href="{HOMEPAGE}">{HOMEPAGE.split("//", 1)[1]}</a><br><br>'
+            "Freie Software unter der MIT-Lizenz.<br>"
+            "Verwendet Qt und Qt for Python (PySide6) unter der LGPL-3.0.<br>"
+            "Details: <i>Hilfe → Lizenzen</i>, <i>Hilfe → Über Qt</i>")
         box.setTextInteractionFlags(Qt.TextBrowserInteraction)
         box.setStandardButtons(QMessageBox.Ok)
         run_modal(box)
+
+    def show_licenses(self):
+        run_modal(LicensesDialog(self))
 
     def show_keys(self):
         QMessageBox.information(self, "Tastenkürzel", """

@@ -239,6 +239,21 @@ def _descriptions():
     assert not os.path.exists(os.path.join(d, "descript.ion"))
 
 
+@check("Lizenzen (MIT, Qt/LGPL, Bibliotheken)")
+def _licenses():
+    from mhsfm import licenses as L
+    from mhsfm.license_dialog import LicensesDialog
+    assert "MIT License" in L.own_license()
+    assert "LGPL" in L.qt_notice() and "LESSER GENERAL PUBLIC LICENSE" in L.lgpl()
+    assert "GNU GENERAL PUBLIC LICENSE" in L.gpl()
+    t = L.third_party()
+    for name in ("Python", "keyring", "PySide6", "shiboken6"):
+        assert name in t, name
+    dlg = LicensesDialog()
+    assert dlg.tabs.count() == 4
+    dlg.deleteLater()
+
+
 @check("Schlüsselbund")
 def _keyring():
     import keyring

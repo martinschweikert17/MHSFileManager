@@ -393,9 +393,9 @@ Wann er läuft und wo die `.exe` landet:
 
 | Auslöser | Ergebnis |
 |---|---|
-| Push auf `main` (nicht bei reinen README-Änderungen), Pull Request | *Actions* → Lauf anklicken → unten unter *Artifacts* `MHSFileManager-windows-<commit>` (ZIP mit der .exe, 30 Tage) |
+| Push auf `main` (nicht bei reinen README-Änderungen), Pull Request | *Actions* → Lauf anklicken → unten unter *Artifacts* `MHSFileManager-windows-<commit>` (ZIP mit der .exe und `licenses/`, 30 Tage) |
 | von Hand: *Actions → Windows-Build → Run workflow* | wie oben |
-| Tag `v…` pushen | zusätzlich ein Release mit der .exe unter *Releases* |
+| Tag `v…` pushen | zusätzlich ein Release mit der .exe und den Lizenztexten unter *Releases* |
 
 Beispiel Release:
 
@@ -506,6 +506,37 @@ pip uninstall -y PySide6 PySide6_Addons PySide6_Essentials shiboken6
 pip install -r requirements.txt
 ```
 
+## Lizenz
+
+MHSFileManager ist freie Software unter der **MIT-Lizenz** (siehe [LICENSE](LICENSE)): Jeder darf das
+Programm und den Quellcode verwenden, kopieren, verändern, weitergeben und verkaufen, auch in eigenen
+(geschlossenen) Programmen. Einzige Bedingung: der Copyright- und Lizenzhinweis bleibt dabei. Gewährleistung
+gibt es keine.
+
+Verwendete Software:
+
+| Teil | Lizenz | Hinweis |
+|---|---|---|
+| Qt und Qt for Python (PySide6, Shiboken6) | LGPL-3.0 | unverändert benutzt; siehe [licenses/QT-NOTICE.txt](licenses/QT-NOTICE.txt) |
+| Python | PSF-Lizenz | steckt in der Programmdatei |
+| keyring und Abhängigkeiten | MIT / BSD / Apache-2.0 | |
+| PyInstaller (nur zum Bauen) | GPL-2.0+ mit Ausnahme | die Ausnahme erlaubt die Weitergabe gebauter Programme |
+| 7-Zip, gio, xdg-mime | eigene | nur aufgerufen, nicht mitgeliefert |
+
+Qt steht unter der LGPL-3.0. Wer eine Programmdatei weitergibt, muss deshalb den Lizenzhinweis mitgeben und
+das Austauschen von Qt ermöglichen. Beides ist erfüllt:
+
+- **Hinweis:** Die Programmdatei enthält alle Lizenztexte. Man sieht sie unter *Hilfe → Lizenzen*
+  (Reiter: MHSFileManager, Qt/PySide6 mit LGPL-3.0, GPL-3.0, weitere Bibliotheken), dazu *Hilfe → Über Qt*.
+  `build.py` legt sie außerdem als Dateien nach `dist/licenses/`; der GitHub-Build hängt sie an Artefakt
+  und Release.
+- **Qt austauschen:** Der Quellcode ist vollständig öffentlich. Man kann mit beliebigem PySide6 direkt aus
+  dem Quellcode starten (`python main.py`) oder neu bauen (`python build.py`). Mit `python build.py --dir`
+  liegen die Qt-Bibliotheken als einzelne Dateien im Programmordner.
+
+Wer eine selbst gebaute Programmdatei weitergibt, legt einfach `dist/licenses/` dazu (oder verweist auf
+*Hilfe → Lizenzen*).
+
 ## Projektstruktur
 
 ```
@@ -519,6 +550,10 @@ mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Term
 mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
+mhsfm/licenses.py    Lizenztexte: eigene, Qt-Hinweis, mitgelieferte Bibliotheken (aus den Paketdaten)
+mhsfm/license_dialog.py  Hilfe → Lizenzen
+LICENSE              MIT-Lizenz
+licenses/            Qt-Hinweis (QT-NOTICE.txt), LGPL-3.0, GPL-3.0
 mhsfm/descriptions.py  Beschreibungen: Dateiattribut/NTFS-Datenstrom, descript.ion
 mhsfm/desktop_entry.py  Startmenü-Eintrag (Linux .desktop, Windows .lnk), Standard-Dateimanager
 mhsfm/multirename.py Markierte umbenennen: Dialog, Namensbildung, Umbenennen in zwei Schritten

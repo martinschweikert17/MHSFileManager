@@ -60,11 +60,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: MHSFileManager-windows-${{ github.sha }}
-          path: dist/MHSFileManager.exe
+          path: |
+            dist/MHSFileManager.exe
+            dist/licenses/
           retention-days: 30
 
       - name: Release (nur bei Tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/MHSFileManager.exe --title "${{ github.ref_name }}" --generate-notes
+        run: gh release create "${{ github.ref_name }}" dist/MHSFileManager.exe (Get-ChildItem dist/licenses/*.txt).FullName --title "${{ github.ref_name }}" --generate-notes

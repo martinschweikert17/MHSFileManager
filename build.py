@@ -39,6 +39,19 @@ def _make_ico():
     return path
 
 
+def _license_files():
+    """Lizenztexte für die Programmdatei: eigene (MIT), Qt-Hinweis, LGPL/GPL und die der mitgelieferten
+    Bibliotheken (aus den Paket-Metadaten erzeugt – in der Programmdatei gibt es die nicht mehr)."""
+    from mhsfm import licenses
+    d = tempfile.mkdtemp(prefix="mhsfm-licenses-")
+    with open(os.path.join(d, licenses.THIRD_PARTY), "w", encoding="utf-8") as f:
+        f.write(licenses.third_party_text())
+    files = [os.path.join(ROOT, "LICENSE"), os.path.join(d, licenses.THIRD_PARTY)]
+    lic = os.path.join(ROOT, "licenses")
+    files += [os.path.join(lic, n) for n in sorted(os.listdir(lic)) if n.endswith(".txt")]
+    return files
+
+
 def install_dir():
     if os.name == "nt":
         return os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", NAME)
@@ -87,6 +100,9 @@ def main():
         args += ["--icon", _make_ico()]
     for m in EXCLUDE:
         args += ["--exclude-module", m]
+    lic_files = _license_files()
+    for f in lic_files:  # im Programm unter Hilfe → Lizenzen
+        args += ["--add-data", f + os.pathsep + "licenses"]
     # Git-ID ins Programm schreiben (dort gibt es kein git); danach wieder entfernen
     from mhsfm.version import git_id
     info = os.path.join(ROOT, "mhsfm", "_build_info.py")
@@ -98,6 +114,12 @@ def main():
     finally:
         os.remove(info)
     out = os.path.join(ROOT, "dist", NAME if onedir else NAME + (".exe" if os.name == "nt" else ""))
+    # zum Weitergeben neben die Programmdatei: dist/licenses/
+    lic_out = os.path.join(ROOT, "dist", "licenses")
+    shutil.rmtree(lic_out, ignore_errors=True)
+    os.makedirs(lic_out)
+    for f in lic_files:
+        shutil.copy2(f, os.path.join(lic_out, os.path.basename(f) + ("" if f.endswith(".txt") else ".txt")))
     print(f"\nFertig: {out}  (Version {gid or '?'})")
     if "--install" in sys.argv[1:]:
         install(out)

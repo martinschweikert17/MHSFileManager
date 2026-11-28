@@ -1,0 +1,38 @@
+Qt und Qt for Python (PySide6) – Lizenzhinweis
+=============================================
+
+MHSFileManager verwendet Qt for Python (PySide6, Shiboken6) und die Qt-Bibliotheken.
+
+  Copyright (C) The Qt Company Ltd. and other contributors.
+  Qt und PySide6 werden hier unter der GNU Lesser General Public License Version 3
+  (LGPL-3.0) verwendet. Der Lizenztext steht in LGPL-3.0.txt, die darin in Bezug
+  genommene GNU General Public License Version 3 in GPL-3.0.txt.
+  Qt ist eine Marke der The Qt Company Ltd.
+
+Die Qt-Bibliotheken werden unverändert verwendet (offizielle Pakete von PyPI:
+PySide6-Essentials, shiboken6). Die verwendete Version zeigt Hilfe → Über Qt.
+
+Quellcode von Qt und PySide6:
+  https://download.qt.io/official_releases/
+  https://code.qt.io/cgit/pyside/pyside-setup.git/
+  https://pypi.org/project/PySide6-Essentials/#files
+
+Qt durch eine eigene/andere Version ersetzen (LGPL-3.0, Abschnitt 4):
+  Der vollständige Quellcode von MHSFileManager ist öffentlich:
+    https://github.com/martinschweikert17/MHSFileManager
+  - Direkt aus dem Quellcode starten, mit beliebigem (auch selbst gebautem) PySide6:
+      pip install PySide6-Essentials keyring
+      python main.py
+  - Die Programmdatei mit einer anderen Qt/PySide6-Version neu bauen:
+      pip install -r requirements-dev.txt   (bzw. eigenes PySide6 installieren)
+      python build.py
+  - Mit `python build.py --dir` liegen die Qt-Bibliotheken als einzelne Dateien im
+    Programmordner und lassen sich dort direkt austauschen.
+
+---------------------------------------------------------------------------------
+English summary: This program uses Qt for Python (PySide6) and Qt, (C) The Qt
+Company Ltd. and other contributors, under the GNU LGPL version 3 (see
+LGPL-3.0.txt and GPL-3.0.txt). Qt is used unmodified. Its source code is available
+at https://download.qt.io/ and https://code.qt.io/. The complete source code of
+MHSFileManager is public, so the program can be rebuilt or run with any other
+(modified) version of Qt/PySide6 as described above.
