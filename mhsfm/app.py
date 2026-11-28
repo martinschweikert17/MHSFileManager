@@ -20,6 +20,7 @@ from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, 
                        open_system_chooser, run_command, run_executable, save_rules)
 from .panel import DirTree, FilePanel, clean, native, net_icon
 from .properties import PropertiesDialog
+from .qtutil import run_modal
 from .settings_dialog import SettingsDialog
 from .shell import ShellWidget
 from .theme import THEMES, apply_theme, style_popup, tint
@@ -79,7 +80,7 @@ class BookmarkList(QListWidget):
             m.addAction("Entfernen", lambda: (self.takeItem(self.row(it)), self.win.save_bookmarks()))
             m.addSeparator()
         m.addAction("Aktuelles Verzeichnis hinzufügen", self.win.add_bookmark)
-        m.exec(self.mapToGlobal(pos))
+        run_modal(m, self.mapToGlobal(pos))
 
     def _rename(self, it):
         name, ok = QInputDialog.getText(self, "Lesezeichen umbenennen", "Name:", text=it.text())
@@ -583,7 +584,7 @@ class MainWindow(QMainWindow):
             b_open = box.addButton("Öffnen", QMessageBox.ActionRole)
             box.addButton(QMessageBox.Cancel)
             box.setDefaultButton(b_open)
-            box.exec()
+            run_modal(box)
             if box.clickedButton() is b_run:
                 kind = "binary"
             elif box.clickedButton() is not b_open:
@@ -664,7 +665,7 @@ class MainWindow(QMainWindow):
         bb.accepted.connect(dlg.accept)
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)
-        if dlg.exec() != QDialog.Accepted or not edit.text().strip():
+        if run_modal(dlg) != QDialog.Accepted or not edit.text().strip():
             return
         cmd = edit.text().strip()
         if remember.isChecked() and ext:
@@ -718,7 +719,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, "Kein Terminal gefunden. Bitte unter Optionen festlegen.")
 
     def show_settings(self):
-        SettingsDialog(self).exec()
+        run_modal(SettingsDialog(self))
 
     def set_theme(self, key):
         apply_theme(key)
@@ -787,7 +788,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction("Abbrechen")
         m.setActiveAction(a_move if shift else a_copy)
-        m.exec(QCursor.pos(), a_move if shift else a_copy)
+        run_modal(m, QCursor.pos(), a_move if shift else a_copy)
 
     def link(self, paths, target):
         """Symbolische Verknüpfungen im Zielverzeichnis anlegen."""
@@ -848,7 +849,7 @@ class MainWindow(QMainWindow):
             b_over = box.addButton("Überschreiben", QMessageBox.DestructiveRole)
             b_skip = box.addButton("Vorhandene überspringen", QMessageBox.AcceptRole)
             box.addButton("Abbrechen", QMessageBox.RejectRole)
-            box.exec()
+            run_modal(box)
             if box.clickedButton() is b_over:
                 overwrite = True
             elif box.clickedButton() is not b_skip:
@@ -897,7 +898,7 @@ class MainWindow(QMainWindow):
         if le is not None:  # Namen ohne Endung vorauswählen
             stem = os.path.splitext(old)[0] if not os.path.isdir(path) else old
             QTimer.singleShot(0, lambda: le.setSelection(0, len(stem or old)))
-        if not dlg.exec():
+        if not run_modal(dlg):
             return
         new = dlg.textValue().strip()
         if not new or new == old:
@@ -960,7 +961,7 @@ class MainWindow(QMainWindow):
             m.addAction(self.a_props)
         elif panel.path:
             m.addAction("Eigenschaften dieses Ordners", lambda: self.show_properties([panel.path]))
-        m.exec(panel.view.viewport().mapToGlobal(pos))
+        run_modal(m, panel.view.viewport().mapToGlobal(pos))
 
     def _tree_menu(self, pos):
         idx = self.tree.indexAt(pos)
@@ -977,7 +978,7 @@ class MainWindow(QMainWindow):
         m.addAction("Kopiere Pfad", lambda: QGuiApplication.clipboard().setText(native(os.path.dirname(path))))
         m.addSeparator()
         m.addAction("Eigenschaften", lambda: self.show_properties([path]))
-        m.exec(self.tree.viewport().mapToGlobal(pos))
+        run_modal(m, self.tree.viewport().mapToGlobal(pos))
 
     # -- Lesezeichen --------------------------------------------------------
     def add_bookmark(self, path=None):
@@ -1011,7 +1012,7 @@ class MainWindow(QMainWindow):
 
     def edit_bookmarks(self):
         dlg = BookmarkEditor(self.bookmarks.items_data(), self)
-        if dlg.exec():
+        if run_modal(dlg):
             self.bookmarks.clear()
             for bm in dlg.bookmarks():
                 self.bookmarks.add(bm["name"], bm["path"])
@@ -1036,7 +1037,7 @@ class MainWindow(QMainWindow):
         if data:
             m.setActiveAction(m.actions()[0])
         view = self.active.view
-        m.exec(view.viewport().mapToGlobal(view.viewport().rect().topLeft()))
+        run_modal(m, view.viewport().mapToGlobal(view.viewport().rect().topLeft()))
 
     def _fill_bm_menu(self):
         m = self.bm_menu
@@ -1080,7 +1081,7 @@ class MainWindow(QMainWindow):
 
     def edit_connections(self, select=None):
         dlg = ConnectionsDialog(self._connections(), self, select)
-        if dlg.exec():
+        if run_modal(dlg):
             self.settings.setValue("connections", json.dumps(dlg.connections()))
             if dlg.result_connect:
                 self.connect_remote(dlg.result_connect)
@@ -1120,7 +1121,7 @@ class MainWindow(QMainWindow):
             box = QMessageBox(QMessageBox.Question, conn.get("name", APP_NAME), text or "Bitte auswählen:",
                               parent=self)
             buttons = [box.addButton(c, QMessageBox.ActionRole) for c in choices]
-            box.exec()
+            run_modal(box)
             return buttons.index(box.clickedButton()) if box.clickedButton() in buttons else None
 
         target = self.active

@@ -73,7 +73,8 @@ class _SizeCounter(QObject):
 
     Bewusst ohne Qt-Elternobjekt: Das Objekt muss weiterleben, bis der Thread endet, auch wenn
     der Dialog vorher geschlossen wird."""
-    progress = Signal(object, int, int, bool)  # Bytes (kann > 2^31 sein), Dateien, Ordner, fertig
+    # Bytes als float (exakt bis 2^53 = 8 PiB): int liefe über 2^31 hinaus über
+    progress = Signal(float, int, int, bool)  # Bytes, Dateien, Ordner, fertig
 
     def __init__(self, paths):
         super().__init__()
@@ -221,6 +222,7 @@ class PropertiesDialog(QDialog):
         return w
 
     def _on_size(self, total, files, dirs, done):
+        total = int(total)
         more = "" if done else " …"
         self.size_label.setText(f"{human_size(total)} ({total:,} Bytes){more}".replace(",", "."))
         if self.content_label is not None:

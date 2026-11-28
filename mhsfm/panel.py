@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFil
 
 from . import remote
 from .theme import style_popup
+from .qtutil import run_modal
 
 IS_WIN = sys.platform.startswith("win")
 
@@ -121,7 +122,7 @@ class DropMixin:
         global _drag_active
         _drag_active = True
         try:
-            drag.exec(Qt.CopyAction | Qt.MoveAction, Qt.CopyAction)
+            run_modal(drag, Qt.CopyAction | Qt.MoveAction, Qt.CopyAction)
         finally:
             _drag_active = False
         # Drop aus dem eigenen Programm erst jetzt auswerten (Maus ist wieder frei)
