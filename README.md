@@ -32,9 +32,13 @@ sollte ebenfalls funktionieren).
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
-- **Pfadzeile** über jeder Dateiansicht: Ein Klick darauf (oder Strg+L) macht sie editierbar, mit
-  Vervollständigung, die auch versteckte Verzeichnisse kennt. So kommt man z.B. von `~` nach `.config`,
-  auch wenn versteckte Dateien ausgeblendet sind. `~` und Umgebungsvariablen werden aufgelöst.
+- **Pfadzeile** über jeder Dateiansicht: Ein Klick darauf (oder Strg+L) macht sie editierbar.
+  - Beim Tippen wird der erste passende Ordner markiert ergänzt (`~/dow` → `~/Downloads`), darunter
+    erscheint die Liste aller passenden. Groß-/Kleinschreibung muss nicht stimmen.
+  - Tab oder → übernimmt den Vorschlag samt `/` und zeigt die Unterordner, Enter wechselt hin.
+  - Versteckte Ordner erscheinen, sobald man mit `.` beginnt, auch wenn versteckte Dateien
+    ausgeblendet sind (z.B. `~/.co` → `~/.config`).
+  - `~` und Umgebungsvariablen werden aufgelöst.
 - **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
   Dunkel (FlatLaf Dark)
 - **Netzwerk** (Linux): Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk*:

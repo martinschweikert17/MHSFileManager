@@ -3,7 +3,7 @@ import os
 import sys
 
 from PySide6.QtCore import (QDir, QEvent, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPointF, QRectF,
-                            QStorageInfo, QTimer, QUrl, Qt, Signal)
+                            QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
 from PySide6.QtGui import (QDrag, QGuiApplication, QIcon, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPalette,
                            QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
@@ -295,12 +295,136 @@ class DirTree(DropMixin, QTreeView):
 # ---------------------------------------------------------------------------
 # Pfadzeile: Anzeige, per Klick editierbar (auch für versteckte Verzeichnisse)
 # ---------------------------------------------------------------------------
+def _split_dir(text):
+    """'~/Doku' → ('~/', 'Doku'): Verzeichnisteil (wie getippt) und angefangener Name."""
+    i = max(text.rfind("/"), text.rfind(os.sep))
+    return text[:i + 1], text[i + 1:]
+
+
+def _expand(path):
+    return os.path.expandvars(os.path.expanduser(path))
+
+
+def dir_candidates(text, limit=200):
+    """Unterverzeichnisse, die zum angefangenen Namen passen (Groß-/Kleinschreibung wie im System,
+    sonst ersatzweise ohne). Versteckte nur, wenn der Name mit '.' beginnt."""
+    head, prefix = _split_dir(text)
+    if not head:
+        return head, []
+    base = _expand(head)
+    try:
+        with os.scandir(base) as it:
+            names = [e.name for e in it if e.is_dir()]
+    except OSError:
+        return head, []
+    if not prefix.startswith("."):
+        names = [n for n in names if not n.startswith(".")]
+    hits = [n for n in names if n.startswith(prefix)] if not IS_WIN else []
+    if not hits:
+        low = prefix.lower()
+        hits = [n for n in names if n.lower().startswith(low)]
+    return head, sorted(hits, key=str.lower)[:limit]
+
+
 class PathEdit(QLineEdit):
+    """Pfadzeile mit Vervollständigung beim Tippen: der Rest des ersten passenden Ordners wird markiert
+    eingefüllt, darunter erscheint die Liste aller passenden. Tab/→ übernimmt den Vorschlag."""
     cancelled = Signal()
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._model = QStringListModel(self)
+        self._comp = QCompleter(self._model, self)
+        self._comp.setWidget(self)
+        self._comp.setCompletionMode(QCompleter.UnfilteredPopupCompletion)
+        self._comp.setMaxVisibleItems(12)
+        self._comp.activated.connect(self._chosen)
+        self.textEdited.connect(self._edited)
+        self._last = ""
+
+    def reset(self, text):
+        self.setText(text)
+        self._last = text
+        self._comp.popup().hide()
+
+    def _edited(self, text):
+        grew = len(text) > len(self._last)  # beim Löschen nicht wieder auffüllen
+        self._last = text
+        self._update(text, inline=grew and self.cursorPosition() == len(text))
+
+    def _show_list(self, typed):
+        """Liste der passenden Ordner für den getippten Teil; Rückgabe: (Verzeichnisteil, Namen)."""
+        head, hits = dir_candidates(typed)
+        if not hits:
+            self._comp.popup().hide()
+            return head, hits
+        self._model.setStringList([head + n + "/" for n in hits])
+        self._comp.complete()
+        return head, hits
+
+    def _update(self, text, inline):
+        head, hits = self._show_list(text)
+        if not hits:
+            return
+        _h, prefix = _split_dir(text)
+        if inline and prefix:
+            rest = hits[0][len(prefix):]
+            if rest:
+                # Namen in seiner echten Schreibweise einsetzen (bei 'dow' → 'Downloads'), den Rest
+                # markieren; Weitertippen überschreibt ihn
+                self.setText(head + hits[0])
+                self.setSelection(len(head + prefix), len(rest))
+                self._last = head + prefix  # nur der getippte Teil zählt (sonst wirkt das nächste Zeichen wie Löschen)
+
+    def _accept_inline(self):
+        """Markierten Vorschlag übernehmen, '/' anhängen und Unterordner zeigen."""
+        text = self.text()
+        if not text:
+            return False
+        if not self.hasSelectedText() and self._comp.popup().isVisible():
+            cur = self._comp.popup().currentIndex()  # in der Liste ausgewählter Eintrag
+            if cur.isValid():
+                text = cur.data()
+        if self.hasSelectedText():
+            self.deselect()
+        if os.path.isdir(_expand(text)) and not text.endswith(("/", os.sep)):
+            text += "/" if "/" in text or not IS_WIN else os.sep
+        self.setText(text)
+        self.setCursorPosition(len(text))
+        self._last = text
+        self._update(text, inline=False)
+        return True
+
+    def _chosen(self, text):
+        self.setText(text)
+        self._last = text
+        self.setCursorPosition(len(text))
+        QTimer.singleShot(0, lambda: self._update(text, inline=False))
+
+    def event(self, e):
+        # Tab gehört hier der Vervollständigung, nicht dem Fokuswechsel
+        if e.type() == QEvent.KeyPress and e.key() == Qt.Key_Tab and not e.modifiers() & Qt.ControlModifier:
+            self._accept_inline()
+            return True
+        return super().event(e)
+
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Escape:
+        k, text = e.key(), e.text()
+        if k == Qt.Key_Escape:
             self.cancelled.emit()
+            return
+        at_end = (self.selectionEnd() if self.hasSelectedText() else self.cursorPosition()) == len(self.text())
+        if k in (Qt.Key_Right, Qt.Key_End) and at_end and not e.modifiers() & Qt.ShiftModifier:
+            self._accept_inline()
+            return
+        sel = self.selectedText()
+        if text and sel and self.selectionEnd() == len(self.text()) and sel.lower().startswith(text.lower()) \
+                and text.isprintable():
+            # getipptes Zeichen stimmt mit dem Vorschlag überein: übernehmen statt überschreiben
+            start = self.selectionStart() + 1
+            self.setSelection(start, len(self.text()) - start)
+            self._last = self.text()[:start]
+            self._show_list(self._last)
             return
         super().keyPressEvent(e)
 
@@ -334,14 +458,6 @@ class PathBar(QStackedWidget):
         self.edit.returnPressed.connect(self._commit)
         self.edit.cancelled.connect(self._cancel)
 
-        # Vervollständigung zeigt immer auch versteckte Verzeichnisse
-        comp_model = QFileSystemModel(self)
-        comp_model.setFilter(QDir.AllDirs | QDir.NoDotAndDotDot | QDir.Hidden | QDir.Drives)
-        comp_model.setRootPath("")
-        comp = QCompleter(comp_model, self)
-        comp.setCaseSensitivity(Qt.CaseInsensitive if IS_WIN else Qt.CaseSensitive)
-        self.edit.setCompleter(comp)
-
         self.addWidget(self.label)
         self.addWidget(self.edit)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -365,7 +481,7 @@ class PathBar(QStackedWidget):
         text = native(self._path) if self._path else ""
         if text and not text.endswith(os.sep):
             text += os.sep
-        self.edit.setText(text)
+        self.edit.reset(text)
         self.setCurrentWidget(self.edit)
         self.edit.setFocus(Qt.ShortcutFocusReason)
         self.edit.end(False)
