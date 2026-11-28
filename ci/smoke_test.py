@@ -158,9 +158,13 @@ def _bad_names():
 @check("Startmenü-Eintrag anlegen und entfernen")
 def _menu_entry():
     from mhsfm import desktop_entry as D
-    # in den Testordner umleiten, nicht ins echte Startmenü
-    for var in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME"):
+    # in den Testordner umleiten, nicht ins echte Startmenü – auch XDG_CONFIG_HOME: dort steht in
+    # mimeapps.list der Standard-Dateimanager, den uninstall() sonst zurücksetzen würde
+    for var in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME"):
         os.environ[var] = os.path.join(tmp, "menu", var)
+        os.makedirs(os.environ[var], exist_ok=True)
+    real_mimeapps = os.path.expanduser("~/.config/mimeapps.list")
+    before = os.path.getmtime(real_mimeapps) if os.path.exists(real_mimeapps) else None
     path = D.install()
     print("      " + path + "\n      startet: " + D.describe())
     assert os.path.isfile(path) and D.installed()
@@ -173,8 +177,15 @@ def _menu_entry():
     else:
         with open(path, encoding="utf-8") as f:
             assert "Exec=" in f.read()
+    if not IS_WIN:  # Standard-Dateimanager setzen und zurücksetzen – nur im Testordner
+        D.set_default()
+        assert D.is_default()
+        D.uninstall()  # stellt den vorherigen Standard wieder her
+        assert not D.is_default()
     D.uninstall()
     assert not D.installed()
+    if before is not None:
+        assert os.path.getmtime(real_mimeapps) == before, "echte mimeapps.list verändert"
 
 
 @check("Schlüsselbund")
