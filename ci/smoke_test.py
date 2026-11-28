@@ -188,6 +188,30 @@ def _menu_entry():
         assert os.path.getmtime(real_mimeapps) == before, "echte mimeapps.list verändert"
 
 
+@check("Markierte umbenennen: Namen, Konflikte, Tausch")
+def _multirename():
+    from mhsfm.multirename import conflicts, ext_change, new_names, rename_all
+    d = os.path.join(tmp, "mr")
+    os.makedirs(d)
+    paths = []
+    for n in ("b.txt", "a.txt", "Foto10.JPG", "Foto2.jpg"):
+        with open(os.path.join(d, n), "w") as f:
+            f.write(n)
+        paths.append(os.path.join(d, n))
+    names = new_names(paths, {"mode": "number", "prefix": "x_", "start": 1, "step": 1, "digits": 2})
+    assert names == ["x_01.txt", "x_02.txt", "x_03.JPG", "x_04.jpg"], names
+    assert conflicts(paths[:2], ["gleich", "gleich"]) == ["Name kommt mehrfach vor"] * 2
+    assert ext_change(paths[2], "x.png") and ext_change(paths[2], "x") and not ext_change(paths[2], "y.jpg")
+    assert conflicts(paths[2:], ["neu.jpg", "NEU.jpg"])[0] == ("Name kommt mehrfach vor" if IS_WIN else "")
+    if IS_WIN:
+        assert conflicts(paths[:1], ["a:b"])[0], "Doppelpunkt unter Windows erlaubt?"
+    assert rename_all(paths[:2], ["a.txt", "b.txt"]) == (2, [])  # Tausch
+    with open(os.path.join(d, "a.txt")) as f:
+        assert f.read() == "b.txt"
+    assert rename_all(paths[3:], ["FOTO2.jpg"]) == (1, [])  # nur Schreibweise
+    assert "FOTO2.jpg" in os.listdir(d), os.listdir(d)
+
+
 @check("Schlüsselbund")
 def _keyring():
     import keyring

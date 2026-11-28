@@ -32,6 +32,36 @@ sollte ebenfalls funktionieren).
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
+- **Markierte umbenennen** (Shift+F2, Kontextmenü bei mindestens zwei markierten Einträgen, *Datei*):
+  - Liste mit altem und neuem Namen; ein grünes Häkchen heißt „wird umbenannt“, ein rotes Symbol zeigt
+    einen Konflikt (Name doppelt, Datei existiert schon, unzulässige Zeichen) – dann ist *Umbenennen*
+    gesperrt, der Grund steht im Tooltip und unter der Vorschau.
+  - **Warnung bei geänderter Dateiendung**: Würde sich die Endung ändern (`.jpg` → `.png`, Endung fällt
+    weg, Datei ohne Endung bekommt eine), steht ein gelbes Warnsymbol davor, der neue Name ist orange
+    und unten steht, bei wie vielen. Umbenennen bleibt möglich, falls es Absicht ist. Nur die
+    Schreibweise (`.JPG` → `.jpg`) gilt nicht als Änderung.
+  - Rechts eine **Vorschau** des gewählten Eintrags: bei Bildern ein Vorschaubild (richtig gedreht nach
+    EXIF), dazu Datum, Größe und Pixelmaße.
+  - *Reihenfolge*: wie in der Ansicht (also z.B. nach Datum sortiert), Name (`Bild2` vor `Bild10`),
+    Änderungsdatum oder Größe – bestimmt die Nummerierung.
+  - Reiter *Nummerieren*: Textanfang, Start, Schritt, Stellen (auto = so viele wie nötig), Textende;
+    Endung beibehalten oder eine neue setzen.
+  - Reiter *Suchen & Ersetzen*: Text oder regulärer Ausdruck, wahlweise mit Groß-/Kleinschreibung und
+    mit Endung; dazu die Schreibweise (klein, GROSS, Erster Buchstabe groß).
+  - Die Einstellungen werden gemerkt. Danach sind die umbenannten Einträge markiert.
+  - Tauschen geht auch (`a.txt` ↔ `b.txt`): umbenannt wird in zwei Schritten über temporäre Namen; bei
+    einem Fehler wird zurückgenommen.
+  - Beispiele:
+
+    | Ziel | Einstellung | Ergebnis |
+    |---|---|---|
+    | Urlaubsfotos durchnummerieren | Nummerieren, Reihenfolge *Änderungsdatum*, Textanfang `Rom_2025_`, Stellen 3 | `Rom_2025_001.jpg`, `Rom_2025_002.jpg`, … |
+    | Kamera-Präfix ersetzen | Suchen `IMG_`, Ersetzen `Rom_` | `IMG_4711.JPG` → `Rom_4711.JPG` |
+    | Zusätze entfernen | Suchen `_.*`, regulärer Ausdruck, Ersetzen leer | `Aby05_Sewande.jpg` → `Aby05.jpg` |
+    | Teile vertauschen | Suchen `(\d+)-(\d+)-(\d+)`, regulärer Ausdruck, Ersetzen `\3.\2.\1` | `2025-03-14 Notiz.txt` → `14.03.2025 Notiz.txt` |
+    | Endungen vereinheitlichen | Suchen `.JPEG`, *Auch die Endung ändern*, Ersetzen `.jpg` | `a.JPEG` → `a.jpg` |
+    | alles klein | Suchen leer, Schreibweise *klein* | `Bericht FINAL.PDF` → `bericht final.PDF` |
+
 - **Alle Markierungen löschen** (Strg+Shift+A): im Kontextmenü der Dateiansicht und unter *Bearbeiten*; bei
   eingeschaltetem Markierungsmodus auch Strg+Klick auf dessen Schalter (der Modus bleibt dabei an).
   Beispiel: im Markierungsmodus verstreut Dateien markiert, F5 kopiert → Strg+Klick auf den Schalter,
@@ -384,6 +414,7 @@ lässt er sich mit Strg+Shift+C.
 | F5 / F6 | ins andere Fenster kopieren / verschieben |
 | Strg+C / Strg+X / Strg+V | Zwischenablage |
 | F2 | umbenennen |
+| Shift+F2 | markierte umbenennen |
 | Alt+Enter | Eigenschaften |
 | Alt+P (Alt+F5) | Archiv aus der Auswahl erstellen |
 | Alt+E (Alt+F9) | Archiv entpacken |
@@ -448,6 +479,7 @@ mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
 mhsfm/desktop_entry.py  Startmenü-Eintrag (Linux .desktop, Windows .lnk), Standard-Dateimanager
+mhsfm/multirename.py Markierte umbenennen: Dialog, Namensbildung, Umbenennen in zwei Schritten
 mhsfm/output.py      Ausgabebereich: Ausgaben gestarteter Programme und von Netzwerkverbindungen
 mhsfm/history.py     Verlauf
 mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten

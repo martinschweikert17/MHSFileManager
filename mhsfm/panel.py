@@ -944,6 +944,25 @@ class FilePanel(QWidget):
             self.view.scrollTo(idx)
             self._select_after_load = None
 
+    def select_names(self, names, tries=20):
+        """Mehrere Einträge markieren (z.B. nach dem Umbenennen); wartet kurz, bis das Verzeichnis neu
+        eingelesen ist."""
+        if self.path is None:
+            return
+        idxs = [self.model.index(os.path.join(self.path, n)) for n in names]
+        idxs = [i for i in idxs if i.isValid() and i.parent() == self.view.rootIndex()]
+        if len(idxs) < len(names) and tries > 0:
+            QTimer.singleShot(100, lambda: self.select_names(names, tries - 1))
+            return
+        sm = self.view.selectionModel()
+        sm.clearSelection()
+        for i in idxs:
+            sm.select(i, QItemSelectionModel.Select | QItemSelectionModel.Rows)
+        if idxs:
+            first = min(idxs, key=lambda i: i.row())
+            sm.setCurrentIndex(first, QItemSelectionModel.NoUpdate)
+            self.view.scrollTo(first)
+
     def _up_clicked(self):
         self.go_up()
         self.view.setFocus()  # macht diese Ansicht zur aktiven
