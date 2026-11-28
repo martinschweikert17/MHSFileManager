@@ -389,7 +389,7 @@ class MainWindow(QMainWindow):
         self.a_cb_cut = A("Ausschneiden", lambda: self.clipboard_put(True), QKeySequence.Cut, local=True)
         self.a_cb_paste = A("Einfügen", self.clipboard_paste, QKeySequence.Paste, local=True)
         self.a_sel_all = A("Alles auswählen", lambda: self.active.view.selectAll(), "Ctrl+A", local=True)
-        self.a_clear_marks = A("Alle Markierungen löschen", lambda: self.active.clear_marks())
+        self.a_clear_marks = A("Alle Markierungen löschen", lambda: self.active.clear_marks(), "Ctrl+Shift+A")
         self.a_name = A("Kopiere Name", lambda: self.copy_text("name"), "Ctrl+Shift+N", local=True)
         self.a_full = A("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C", local=True)
         self.a_dir = A("Kopiere Pfad", lambda: self.copy_text("dir"), "Ctrl+Shift+P", local=True)
@@ -516,7 +516,7 @@ class MainWindow(QMainWindow):
         self.view_menu.insertAction(self.a_shell, self.a_fkeys)
         self.a_output = self.output_dock.toggleViewAction()
         self.a_output.setText("Ausgabebereich")
-        self.a_output.setShortcut("Ctrl+Shift+A")
+        self.a_output.setShortcut("Ctrl+Shift+O")
         self.addAction(self.a_output)
         self.view_menu.insertAction(self.a_shell, self.a_output)
 
@@ -1512,7 +1512,8 @@ Backspace / Alt+↑\tübergeordnetes Verzeichnis
 Alt+← / Alt+→\tzurück / vor
 Strg+L oder Klick auf Pfad\tPfad bearbeiten (z.B. ~/.config)
 Strg+H\tversteckte Dateien ein/aus
-Strg+Shift+A\tAusgabebereich ein/aus
+Strg+Shift+A\talle Markierungen löschen
+Strg+Shift+O\tAusgabebereich ein/aus
 F5 / F6\tins andere Fenster kopieren / verschieben
 Drag & Drop\tkopieren (mit Shift: verschieben)
 Strg+C / Strg+X / Strg+V\tZwischenablage

@@ -32,7 +32,7 @@ sollte ebenfalls funktionieren).
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
-- **Alle Markierungen löschen**: im Kontextmenü der Dateiansicht und unter *Bearbeiten*; bei
+- **Alle Markierungen löschen** (Strg+Shift+A): im Kontextmenü der Dateiansicht und unter *Bearbeiten*; bei
   eingeschaltetem Markierungsmodus auch Strg+Klick auf dessen Schalter (der Modus bleibt dabei an).
   Beispiel: im Markierungsmodus verstreut Dateien markiert, F5 kopiert → Strg+Klick auf den Schalter,
   nächste Auswahl beginnen.
@@ -110,7 +110,7 @@ sollte ebenfalls funktionieren).
 - **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
   gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten
   wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
-- **Ausgabebereich** am unteren Rand (*Ansicht → Ausgabebereich*, Strg+Shift+A), mit Rollbalken:
+- **Ausgabebereich** am unteren Rand (*Ansicht → Ausgabebereich*, Strg+Shift+O), mit Rollbalken:
   - zeigt, was gestartete Programme ausgeben (Doppelklick auf ein Programm oder Skript, *Öffnen mit*),
     Fehlerausgaben eingeschlossen, dazu „beendet mit Code …“, wenn ein Programm mit Fehler endet, und
     Startfehler
@@ -396,7 +396,8 @@ lässt er sich mit Strg+Shift+C.
 | Strg+1…9 | Lesezeichen direkt öffnen |
 | F9 | externes Terminal |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
-| Strg+Shift+A | Ausgabebereich ein/aus |
+| Strg+Shift+A | alle Markierungen löschen |
+| Strg+Shift+O | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |
 | Strg+U | Ansichten tauschen |
 | Strg+= | gleiches Verzeichnis im anderen Fenster |
