@@ -106,6 +106,19 @@ sollte ebenfalls funktionieren).
 - **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
   gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten
   wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
+- **Ausgabebereich** am unteren Rand (*Ansicht → Ausgabebereich*, Strg+Shift+A), mit Rollbalken:
+  - zeigt, was gestartete Programme ausgeben (Doppelklick auf ein Programm oder Skript, *Öffnen mit*),
+    Fehlerausgaben eingeschlossen, dazu „beendet mit Code …“, wenn ein Programm mit Fehler endet, und
+    Startfehler
+  - zeigt den Verbindungsaufbau zu Netzlaufwerken: den `gio mount`-Befehl und seine Meldungen (unter
+    Windows den API-Aufruf und das Ergebnis), *Verbunden* bzw. den Fehler, ebenso das Trennen.
+    Passwörter erscheinen nie.
+  - Jede Zeile hat Uhrzeit und Herkunft, z.B. `14:02:11 [NAS] gio mount smb://admin@diskstation/home`.
+  - Er blendet sich bei neuer Ausgabe von selbst ein. Abschalten lässt sich das im Kontextmenü des
+    Bereichs (*Bei neuen Ausgaben automatisch einblenden*), dort auch *Leeren*. Höhe und Position
+    (unten oder oben, auch als eigenes Fenster) werden gespeichert. Es bleiben die letzten 5000 Zeilen.
+  - Gestartete Programme laufen weiter, wenn der Dateimanager beendet wird; ihre Ausgabe wird dann
+    nicht mehr angezeigt.
 - **Startverzeichnisse**: Standardmäßig starten beide Ansichten im persönlichen Ordner. Unter
   *Optionen → Einstellungen* lässt sich einschalten, dass die zuletzt angezeigten Verzeichnisse wieder
   geöffnet werden.
@@ -342,6 +355,7 @@ lässt er sich mit Strg+Shift+C.
 | Strg+1…9 | Lesezeichen direkt öffnen |
 | F9 | externes Terminal |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
+| Strg+Shift+A | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |
 | Strg+U | Ansichten tauschen |
 | Strg+= | gleiches Verzeichnis im anderen Fenster |
@@ -391,6 +405,7 @@ mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Term
 mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
+mhsfm/output.py      Ausgabebereich: Ausgaben gestarteter Programme und von Netzwerkverbindungen
 mhsfm/history.py     Verlauf
 mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten
 mhsfm/remote.py      Netzwerkverbindungen: Linux über gio/gvfs, wählt unter Windows remote_win

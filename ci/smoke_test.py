@@ -77,6 +77,25 @@ def _window():
         wait(100)
 
 
+@check("Ausgabebereich: Ausgabe gestarteter Programme")
+def _output():
+    from mhsfm.output import OutputDock, OutputLog
+    log = OutputLog()
+    dock = OutputDock(log)
+    code = "import sys; print('hallo äöü'); print('fehler', file=sys.stderr); sys.exit(3)"
+    assert log.start(sys.executable, ["-c", code], tmp)
+    assert not log.start(os.path.join(tmp, "gibt-es-nicht.exe"), [], None)
+    for _ in range(50):
+        wait(100)
+        if not log._watched:
+            break
+    text = dock.edit.toPlainText()
+    print("      " + text.replace("\n", "\n      "))
+    for want in ("hallo äöü", "fehler", "beendet mit Code 3", "Start fehlgeschlagen"):
+        assert want in text, want
+    assert not log._watched
+
+
 @check("Archive: erstellen, auflisten, entpacken, ändern")
 def _archives():
     from mhsfm import archive as A

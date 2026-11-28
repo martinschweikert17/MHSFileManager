@@ -48,7 +48,15 @@ def split_command(cmd):
     return parts
 
 
-def run_command(cmd, path):
+def _start(start, program, args, cwd):
+    """start(program, args, cwd) – z.B. OutputLog.start, das die Ausgabe mitliest – sonst einfach losgelöst."""
+    if start:
+        return start(program, args, cwd)
+    ok = QProcess.startDetached(program, args, cwd)
+    return ok[0] if isinstance(ok, tuple) else bool(ok)
+
+
+def run_command(cmd, path, start=None):
     """Startet `cmd` mit der Datei `path`. Platzhalter: {file}, %f, %F, %u, %U;
     ohne Platzhalter wird der Pfad angehängt."""
     parts = split_command(cmd)
@@ -65,8 +73,7 @@ def run_command(cmd, path):
         out.append(p.replace("%%", "%"))
     if not used:
         out.append(path)
-    ok = QProcess.startDetached(out[0], out[1:], os.path.dirname(path) or None)
-    return ok[0] if isinstance(ok, tuple) else bool(ok)
+    return _start(start, out[0], out[1:], os.path.dirname(path) or None)
 
 
 def executable_kind(path):
@@ -82,10 +89,9 @@ def executable_kind(path):
     return "binary" if head == b"\x7fELF" else "script"
 
 
-def run_executable(path):
+def run_executable(path, start=None):
     """Startet eine ausführbare Datei im eigenen Verzeichnis."""
-    ok = QProcess.startDetached(path, [], os.path.dirname(path))
-    return ok[0] if isinstance(ok, tuple) else bool(ok)
+    return _start(start, path, [], os.path.dirname(path))
 
 
 def open_default(path):

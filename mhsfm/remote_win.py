@@ -176,6 +176,7 @@ class Mounter(QObject):
     ask_password(retry) wird im GUI-Thread gefragt, wenn ein Benutzer eingetragen ist oder Windows eine
     Anmeldung verlangt. finished(ok, meldung) am Ende."""
     finished = Signal(bool, str)
+    output = Signal(str)
     _attempted = Signal(int)  # nur ein int über die Thread-Grenze
 
     def __init__(self, url, conn, ask_password, ask_choice=None, parent=None):
@@ -209,6 +210,7 @@ class Mounter(QObject):
     def _try(self, password):
         if password is not None:
             self._pw_tries += 1
+        self.output.emit(f"WNetAddConnection2 {self.root}" + (f" als {self.user}" if self.user else ""))
         root, user = self.root, self.user or None
 
         def work():
@@ -224,6 +226,7 @@ class Mounter(QObject):
 
     @Slot(int)
     def _on_attempt(self, rc):
+        self.output.emit("OK" if rc == 0 else f"{error_text(rc)} (Fehler {rc})")
         if self._cancelled:
             self.finished.emit(False, "")
         elif rc == 0:

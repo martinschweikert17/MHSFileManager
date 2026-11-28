@@ -35,8 +35,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Funktionstest (Fenster, Archive, Schlüsselbund, Netzwerk-API)
+      - name: Funktionstest (Fenster, Ausgabe, Archive, Schlüsselbund, Netzwerk-API)
         run: python ci/smoke_test.py
+        env:
+          PYTHONIOENCODING: ""  # gestartete Programme sollen wie beim Anwender in der Systemcodepage schreiben
+          PYTHONUTF8: "0"
 
       - name: Programmdatei bauen
         run: python build.py

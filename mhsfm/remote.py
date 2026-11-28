@@ -281,8 +281,9 @@ class Mounter(QObject):
     gio fragt auf der Standardeingabe nach Benutzer, Domäne, Passwort oder einer Auswahl (z.B. beim
     unbekannten Host-Schlüssel). Dafür ruft der Mounter die übergebenen Funktionen auf:
       ask_password(retry: bool) -> str | None, ask_choice(text, choices) -> int | None
-    finished(ok, meldung) wird am Ende gesendet."""
+    finished(ok, meldung) wird am Ende gesendet, output(text) mit allem, was gio ausgibt."""
     finished = Signal(bool, str)
+    output = Signal(str)
 
     _PROMPT = re.compile(r"(User|Domain|Password|Choice)(?: \[([^\]]*)\])?: $")
 
@@ -310,6 +311,7 @@ class Mounter(QObject):
         args = ["mount"]
         if self.conn.get("anonymous"):
             args.append("-a")
+        self.output.emit("gio " + " ".join(args + [self.url]))
         self.proc.start("gio", args + [self.url])
 
     def cancel(self):
@@ -323,6 +325,7 @@ class Mounter(QObject):
         chunk = bytes(self.proc.readAllStandardOutput()).decode(errors="replace")
         self._buf += chunk
         self._log += chunk
+        self.output.emit(chunk)  # Eingaben (Passwort) gehen nicht durch die Ausgabe von gio
         m = self._PROMPT.search(self._buf)
         if not m:
             return
@@ -350,6 +353,8 @@ class Mounter(QObject):
                 self._send(choices[n][0])
 
     def _done(self, code, _status):
+        if code:
+            self.output.emit(f"gio beendet mit Code {code}")
         if self._cancelled:
             self.finished.emit(False, "")
             return

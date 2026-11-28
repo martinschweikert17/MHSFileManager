@@ -22,6 +22,7 @@ from .history import History
 from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
                        open_system_chooser, run_command, run_executable, save_rules)
+from .output import OutputDock, OutputLog
 from .panel import DirTree, FilePanel, clean, native, net_icon
 from .properties import PropertiesDialog
 from .qtutil import run_modal
@@ -305,6 +306,14 @@ class MainWindow(QMainWindow):
         self.shell_dock.setAllowedAreas(Qt.BottomDockWidgetArea | Qt.TopDockWidgetArea)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.shell_dock)
 
+        # Ausgaben gestarteter Programme und von Netzwerkverbindungen
+        self.output = OutputLog(self)
+        self.output_dock = OutputDock(self.output, self,
+                                      auto_show=self.settings.value("output_auto_show", True, type=bool))
+        self.output_dock.autoShowChanged.connect(lambda on: self.settings.setValue("output_auto_show", on))
+        self.addDockWidget(Qt.BottomDockWidgetArea, self.output_dock)
+        self.output_dock.hide()  # erscheint bei der ersten Ausgabe (oder über Ansicht → Ausgabebereich)
+
         self.status = QLabel()
         self.statusBar().addWidget(self.status, 1)
 
@@ -485,6 +494,11 @@ class MainWindow(QMainWindow):
         self.a_fkeys = bar.toggleViewAction()
         self.a_fkeys.setText("Funktionstastenleiste")
         self.view_menu.insertAction(self.a_shell, self.a_fkeys)
+        self.a_output = self.output_dock.toggleViewAction()
+        self.a_output.setText("Ausgabebereich")
+        self.a_output.setShortcut("Ctrl+Shift+A")
+        self.addAction(self.a_output)
+        self.view_menu.insertAction(self.a_shell, self.a_output)
 
     # -- Panels -------------------------------------------------------------
     def set_active(self, panel):
@@ -601,7 +615,7 @@ class MainWindow(QMainWindow):
             elif box.clickedButton() is not b_open:
                 return
         if kind == "binary":
-            if not run_executable(path):
+            if not run_executable(path, self.output.start):
                 QMessageBox.warning(self, APP_NAME, f"Programm konnte nicht gestartet werden:\n{native(path)}")
             return
         rules = matching_rules(load_rules(self.settings), path)
@@ -622,7 +636,7 @@ class MainWindow(QMainWindow):
             self.view_file(path)
             return
         self.history.add_file(path)
-        if not run_command(cmd, path):
+        if not run_command(cmd, path, self.output.start):
             QMessageBox.warning(self, APP_NAME, f"Programm konnte nicht gestartet werden:\n{cmd}")
 
     def view_file(self, path):
@@ -1239,6 +1253,7 @@ class MainWindow(QMainWindow):
                 open_when_ready(30)
                 return
             set_busy(False)
+            self.output.write(src, f"Verbindung fehlgeschlagen: {msg}" if msg else "Abgebrochen")
             if msg:
                 QMessageBox.warning(self, APP_NAME, f"Verbindung zu {url} fehlgeschlagen:\n\n{msg}")
 
@@ -1246,6 +1261,7 @@ class MainWindow(QMainWindow):
             """gio meldet Erfolg, kurz bevor das Verzeichnis unter gvfs erscheint – bis zu 3 s warten."""
             p = remote.local_path(url)
             if p:
+                self.output.write(src, f"Verbunden: {native(p)}")
                 try:
                     target.set_path(p)  # das erste Einlesen über das Netz dauert auch noch etwas
                     target.view.setFocus()
@@ -1258,6 +1274,8 @@ class MainWindow(QMainWindow):
                 why = "" if IS_WIN else " (läuft gvfsd-fuse?)"
                 QMessageBox.warning(self, APP_NAME, f"Verbunden mit {url}, aber das Verzeichnis dazu ist nicht "
                                     f"erschienen{why}.")
+        src = conn.get("name") or conn.get("host") or "Netzwerk"
+        mounter.output.connect(lambda text: self.output.write(src, text))
         mounter.finished.connect(done)
         set_busy(True)
         mounter.start()
@@ -1287,6 +1305,7 @@ class MainWindow(QMainWindow):
             if p.path and (p.path == root or p.path.startswith(root + "/")):
                 p.set_path(os.path.expanduser("~"))
         err = remote.unmount(url) if url else "Adresse unbekannt"
+        self.output.write(title, f"Trennen fehlgeschlagen: {err}" if err else "Getrennt")
         if err:
             QMessageBox.warning(self, APP_NAME, f"{title} konnte nicht getrennt werden:\n\n{err}")
         else:
@@ -1418,6 +1437,7 @@ class MainWindow(QMainWindow):
         for op in list(self.ops):
             op.stop()
         stop_archive_ops()
+        self.output.stop()
         super().closeEvent(e)
 
     def show_keys(self):
@@ -1428,6 +1448,7 @@ Backspace / Alt+↑\tübergeordnetes Verzeichnis
 Alt+← / Alt+→\tzurück / vor
 Strg+L oder Klick auf Pfad\tPfad bearbeiten (z.B. ~/.config)
 Strg+H\tversteckte Dateien ein/aus
+Strg+Shift+A\tAusgabebereich ein/aus
 F5 / F6\tins andere Fenster kopieren / verschieben
 Drag & Drop\tkopieren (mit Shift: verschieben)
 Strg+C / Strg+X / Strg+V\tZwischenablage
