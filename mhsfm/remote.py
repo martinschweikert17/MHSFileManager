@@ -1,0 +1,286 @@
+"""Netzwerkverbindungen (NAS, Webserver) über gvfs/gio (Linux).
+
+gio hängt SMB-, SFTP-, FTP(S)-, WebDAV- und NFS-Freigaben ein; gvfsd-fuse stellt sie unter
+$XDG_RUNTIME_DIR/gvfs/ als gewöhnliche Verzeichnisse bereit. Dadurch funktionieren Anzeige, Kopieren,
+Verschieben usw. dort genauso wie lokal – Hoch- und Herunterladen ist einfach Kopieren zwischen den Ansichten.
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+from urllib.parse import quote, unquote
+
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
+
+IS_WIN = sys.platform.startswith("win")
+
+# (Schema, Bezeichnung, Standardport)
+SCHEMES = (
+    ("smb", "SMB / Windows-Freigabe (z.B. Synology)", 445),
+    ("sftp", "SFTP (SSH)", 22),
+    ("ftp", "FTP", 21),
+    ("ftps", "FTPS (FTP mit TLS)", 21),
+    ("davs", "WebDAV über HTTPS", 443),
+    ("dav", "WebDAV (unverschlüsselt)", 80),
+    ("nfs", "NFS", 2049),
+)
+SCHEME_NAMES = {"smb": "SMB", "smb-share": "SMB", "sftp": "SFTP", "ftp": "FTP", "ftps": "FTPS", "dav": "WebDAV",
+                "davs": "WebDAV", "nfs": "NFS", "afp-volume": "AFP"}
+
+
+def available() -> bool:
+    return not IS_WIN and shutil.which("gio") is not None
+
+
+def gvfs_dir() -> str:
+    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return os.path.join(run, "gvfs")
+
+
+def build_url(conn: dict) -> str:
+    """Verbindung → gio-URL, z.B. smb://<benutzer>@diskstation/home/Fotos."""
+    scheme = conn.get("scheme", "smb")
+    user = conn.get("user", "").strip()
+    domain = conn.get("domain", "").strip()
+    auth = ""
+    if user and not conn.get("anonymous"):
+        auth = quote(f"{domain};{user}" if domain and scheme == "smb" else user, safe=";") + "@"
+    host = conn.get("host", "").strip()
+    port = int(conn.get("port") or 0)
+    default = {s: p for s, _t, p in SCHEMES}.get(scheme)
+    hostport = f"{host}:{port}" if port and port != default else host
+    path = conn.get("path", "").strip().strip("/")
+    return f"{scheme}://{auth}{hostport}/{quote(path)}" if path else f"{scheme}://{auth}{hostport}/"
+
+
+# gio selbst antwortet damit englisch (z.B. „local path:“), Meldungen der gvfs-Dienste kommen trotzdem in
+# der Systemsprache – UTF-8, damit deren Umlaute lesbar bleiben.
+_ENV = {"LC_ALL": "C.UTF-8", "LANGUAGE": ""}
+
+
+def _gio(*args, timeout=10):
+    return subprocess.run(["gio", *args], capture_output=True, text=True, timeout=timeout,
+                          env=dict(os.environ, **_ENV), stdin=subprocess.DEVNULL)
+
+
+def local_path(url: str):
+    """Lokaler Pfad (unter gvfs) einer eingehängten URL, sonst None."""
+    try:
+        r = _gio("info", "-a", "standard::name", url, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"^local path: (.+)$", r.stdout, re.M)
+    return m.group(1) if r.returncode == 0 and m and os.path.isdir(m.group(1)) else None
+
+
+def _shares_via_gio(host):
+    url = f"smb://{host}/"
+    try:
+        _gio("mount", url, timeout=20)  # Server-Übersicht einhängen; „schon eingehängt“ ist kein Fehler
+        r = _gio("list", url, timeout=20)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [], str(e)
+    if r.returncode != 0:
+        return [], (r.stderr or r.stdout).strip()
+    return [ln.strip() for ln in r.stdout.splitlines() if ln.strip()], ""
+
+
+def _shares_via_smbclient(host, user, password):
+    """smbclient -L; das Passwort geht über die Umgebung (PASSWD), nicht über die Befehlszeile."""
+    args = ["smbclient", "-L", host, "-g"]
+    env = dict(os.environ, **_ENV)
+    if password is None:
+        args.append("-N")
+    else:
+        args += ["-U", user or "guest"]
+        env["PASSWD"] = password
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=20, env=env, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [], str(e), False
+    out = r.stdout + r.stderr
+    shares = [ln.split("|")[1] for ln in r.stdout.splitlines() if ln.startswith("Disk|")]
+    auth = any(k in out for k in ("LOGON_FAILURE", "ACCESS_DENIED", "WRONG_PASSWORD"))
+    return shares, ("" if shares else out.strip().splitlines()[-1] if out.strip() else ""), auth
+
+
+def list_shares(host: str, user: str = "", password=None):
+    """Freigaben eines SMB-Servers: (Liste, Fehlermeldung, Anmeldung nötig).
+
+    Erst über gvfs (ohne Anmeldung). Das liefert manchmal eine leere Liste – etwa wenn die
+    Server-Übersicht noch von früher eingehängt ist –, dann über smbclient, falls installiert;
+    verlangt der Server dort eine Anmeldung, ist der dritte Wert True und der Aufrufer kann mit
+    Passwort erneut fragen."""
+    shares, err = ([], "") if password is not None else _shares_via_gio(host)
+    auth = False
+    if not shares and shutil.which("smbclient"):
+        shares, err2, auth = _shares_via_smbclient(host, user, password)
+        err = err2 or err
+    shares = [s for s in shares if not s.endswith("$")]  # versteckte/administrative Freigaben
+    if not shares and not err:
+        err = "Der Server hat keine Freigaben gemeldet."
+    return sorted(set(shares), key=str.lower), err, auth and not shares
+
+
+def _parse_entry(name: str):
+    """'sftp:host=x,port=22,user=u' → ('sftp', {'host': 'x', ...})."""
+    if ":" not in name:
+        return None, {}
+    kind, rest = name.split(":", 1)
+    fields = {}
+    for part in rest.split(","):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            fields[k] = unquote(v)
+    return kind, fields
+
+
+def entry_title(name: str) -> str:
+    """Lesbarer Name für einen gvfs-Eintrag, z.B. 'home auf diskstation (SMB)'."""
+    kind, f = _parse_entry(name)
+    if kind is None:
+        return name
+    label = SCHEME_NAMES.get(kind, kind.upper())
+    if kind == "dav" and f.get("ssl") == "true":
+        label = "WebDAV/HTTPS"
+    host = f.get("server") or f.get("host") or "?"
+    if f.get("port"):
+        host += f":{f['port']}"
+    if f.get("share"):
+        return f"{f['share']} auf {host} ({label})"
+    return f"{f['user'] + '@' if f.get('user') else ''}{host} ({label})"
+
+
+def entry_url(name: str):
+    """URL zum gvfs-Eintrag (zum Trennen)."""
+    kind, f = _parse_entry(name)
+    if kind is None:
+        return None
+    scheme = {"smb-share": "smb", "dav": "davs" if f.get("ssl") == "true" else "dav"}.get(kind, kind)
+    host = f.get("server") or f.get("host") or ""
+    user = f.get("user")
+    if f.get("domain") and user:
+        user = f"{f['domain']};{user}"
+    auth = quote(user, safe=";") + "@" if user else ""
+    port = f":{f['port']}" if f.get("port") else ""
+    share = quote(f["share"]) if f.get("share") else ""
+    return f"{scheme}://{auth}{host}{port}/{share}"
+
+
+def mounted():
+    """Eingehängte Netzlaufwerke: Liste von (lokaler Pfad, Titel, URL)."""
+    base = gvfs_dir()
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return []
+    return [(os.path.join(base, n), entry_title(n), entry_url(n)) for n in names]
+
+
+def entry_for(path: str):
+    """(Wurzelpfad, Titel) des Netzlaufwerks, in dem path liegt, sonst None."""
+    base = gvfs_dir()
+    if not path or not path.startswith(base + "/"):
+        return None
+    name = path[len(base) + 1:].split("/", 1)[0]
+    return os.path.join(base, name), entry_title(name)
+
+
+def unmount(url: str):
+    """Trennt eine Verbindung. Rückgabe: Fehlermeldung oder ''."""
+    try:
+        r = _gio("mount", "-u", url, timeout=20)
+    except (OSError, subprocess.SubprocessError) as e:
+        return str(e)
+    return "" if r.returncode == 0 else (r.stderr or r.stdout).strip()
+
+
+class Mounter(QObject):
+    """Hängt eine URL mit `gio mount` ein und beantwortet dessen Rückfragen.
+
+    gio fragt auf der Standardeingabe nach Benutzer, Domäne, Passwort oder einer Auswahl (z.B. beim
+    unbekannten Host-Schlüssel). Dafür ruft der Mounter die übergebenen Funktionen auf:
+      ask_password(retry: bool) -> str | None, ask_choice(text, choices) -> int | None
+    finished(ok, meldung) wird am Ende gesendet."""
+    finished = Signal(bool, str)
+
+    _PROMPT = re.compile(r"(User|Domain|Password|Choice)(?: \[([^\]]*)\])?: $")
+
+    def __init__(self, url, conn, ask_password, ask_choice, parent=None):
+        super().__init__(parent)
+        self.url, self.conn = url, conn
+        self.ask_password, self.ask_choice = ask_password, ask_choice
+        self._buf = ""
+        self._log = ""
+        self._passwords = 0
+        self._cancelled = False
+        p = QProcess(self)
+        env = QProcessEnvironment.systemEnvironment()
+        for k, v in _ENV.items():
+            env.insert(k, v)
+        p.setProcessEnvironment(env)
+        p.setProcessChannelMode(QProcess.MergedChannels)
+        p.readyReadStandardOutput.connect(self._read)
+        p.finished.connect(self._done)
+        p.errorOccurred.connect(lambda e: self._fail(f"gio konnte nicht gestartet werden ({e})")
+                                if e == QProcess.FailedToStart else None)
+        self.proc = p
+
+    def start(self):
+        args = ["mount"]
+        if self.conn.get("anonymous"):
+            args.append("-a")
+        self.proc.start("gio", args + [self.url])
+
+    def cancel(self):
+        self._cancelled = True
+        self.proc.kill()
+
+    def _send(self, text):
+        self.proc.write((text + "\n").encode())
+
+    def _read(self):
+        chunk = bytes(self.proc.readAllStandardOutput()).decode(errors="replace")
+        self._buf += chunk
+        self._log += chunk
+        m = self._PROMPT.search(self._buf)
+        if not m:
+            return
+        what, default = m.group(1), m.group(2)
+        before = self._buf[:m.start()]
+        self._buf = ""
+        if what == "Password":
+            self._passwords += 1
+            pw = self.ask_password(self._passwords > 1)
+            if pw is None:
+                self.cancel()
+            else:
+                self._send(pw)
+        elif what == "User":
+            self._send(self.conn.get("user", "") or default or "")
+        elif what == "Domain":
+            self._send(self.conn.get("domain", "") or default or "")
+        else:  # Choice: Zeilen "[1] Text" davor
+            choices = re.findall(r"^\[(\d+)\] (.+)$", before, re.M)
+            text = "\n".join(line for line in before.splitlines() if line and not re.match(r"^\[\d+\] ", line))
+            n = self.ask_choice(text.strip(), [c[1] for c in choices])
+            if n is None:
+                self.cancel()
+            else:
+                self._send(choices[n][0])
+
+    def _done(self, code, _status):
+        if self._cancelled:
+            self.finished.emit(False, "")
+            return
+        log = self._log.strip()
+        # „Bereits eingehängt“ meldet der gvfs-Dienst in der Systemsprache – deshalb nachsehen statt Text prüfen
+        if code == 0 or local_path(self.url):
+            self.finished.emit(True, "")
+        else:
+            lines = [ln for ln in log.splitlines() if ln.strip() and not self._PROMPT.search(ln + " ")]
+            self.finished.emit(False, "\n".join(lines[-4:]) or f"gio mount beendet mit Code {code}")
+
+    def _fail(self, msg):
+        self.finished.emit(False, msg)

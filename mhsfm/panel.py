@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFil
                                QHeaderView, QLabel, QLineEdit, QMenu, QSizePolicy, QStackedWidget, QStyle,
                                QToolButton, QTreeView, QVBoxLayout, QWidget)
 
+from . import remote
+
 IS_WIN = sys.platform.startswith("win")
 
 
@@ -427,6 +429,10 @@ def volume_icon(v):
     return QIcon.fromTheme("drive-harddisk", st.standardIcon(QStyle.SP_DriveHDIcon))
 
 
+def net_icon():
+    return QIcon.fromTheme("folder-remote", QApplication.style().standardIcon(QStyle.SP_DriveNetIcon))
+
+
 def volume_title(v) -> str:
     """Windows: 'Daten (D:)'; sonst Einhängepunkt, ggf. mit Bezeichnung: '/boot/efi [SYSTEM]'."""
     root = QDir.toNativeSeparators(v.rootPath())
@@ -460,6 +466,12 @@ class DriveButton(QToolButton):
             self.setIcon(QApplication.style().standardIcon(QStyle.SP_ComputerIcon))
             self.setText("Dieser PC")
             return
+        net = remote.entry_for(path)
+        if net:  # Netzlaufwerk (gvfs): keine Größenabfrage, die ginge jedes Mal übers Netz
+            self._root, title = net
+            self.setIcon(net_icon())
+            self.setText(title)
+            return
         v = QStorageInfo(path)
         if not v.isValid():
             self._root = None
@@ -482,6 +494,14 @@ class DriveButton(QToolButton):
             a.setCheckable(True)
             a.setChecked(v.rootPath() == self._root)
             a.triggered.connect(lambda _=False, r=v.rootPath(): self.driveSelected.emit(r))
+        net = remote.mounted() if remote.available() else []
+        if net:
+            m.addSection("Netzwerk")
+            for root, title, _url in net:
+                a = m.addAction(net_icon(), title)
+                a.setCheckable(True)
+                a.setChecked(root == self._root)
+                a.triggered.connect(lambda _=False, r=root: self.driveSelected.emit(r))
         if IS_WIN:
             m.addSeparator()
             m.addAction(QApplication.style().standardIcon(QStyle.SP_ComputerIcon), "Dieser PC",

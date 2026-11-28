@@ -11,13 +11,14 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
-from . import APP_NAME
+from . import APP_NAME, remote
+from .connections import ConnectionsDialog, fetch_shares
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import History
 from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
                        open_system_chooser, run_command, run_executable, save_rules)
-from .panel import DirTree, FilePanel, clean, native
+from .panel import DirTree, FilePanel, clean, native, net_icon
 from .properties import PropertiesDialog
 from .settings_dialog import SettingsDialog
 from .shell import ShellWidget
@@ -411,6 +412,10 @@ class MainWindow(QMainWindow):
         self.view_menu = m
         self.bm_menu = mb.addMenu("&Lesezeichen")
         self.bm_menu.aboutToShow.connect(self._fill_bm_menu)
+        if remote.available():
+            self.net_menu = mb.addMenu("&Netzwerk")
+            self.net_menu.aboutToShow.connect(self._fill_net_menu)
+            self.net_menu.setToolTipsVisible(True)
         self.hist_menu = mb.addMenu("&Verlauf")
         self.hist_menu.aboutToShow.connect(self._fill_history_menu)
 
@@ -1066,6 +1071,127 @@ class MainWindow(QMainWindow):
             if i < 9:
                 a.setShortcut(QKeySequence(f"Ctrl+{i + 1}"))
                 a.setShortcutContext(Qt.WidgetShortcut)  # eigentliche Kürzel: siehe _open_bookmark
+
+    # -- Netzwerk -----------------------------------------------------------
+    def _connections(self):
+        try:
+            return json.loads(self.settings.value("connections", "[]")) or []
+        except (TypeError, ValueError):
+            return []
+
+    def _fill_net_menu(self):
+        m = self.net_menu
+        m.clear()
+        m.addAction("Verbindungen …", self.edit_connections)
+        conns = self._connections()
+        if conns:
+            m.addSection("Verbinden und öffnen")
+            for c in conns:
+                a = m.addAction(net_icon(), c["name"], lambda c=c: self.connect_remote(c))
+                a.setToolTip(remote.build_url(c))
+        net = remote.mounted()
+        if net:
+            m.addSection("Verbunden")
+            for root, title, _url in net:
+                m.addAction(net_icon(), title, lambda r=root: self.navigate(r))
+            sub = m.addMenu("Trennen")
+            for root, title, url in net:
+                sub.addAction(title, lambda r=root, u=url, t=title: self.disconnect_remote(r, u, t))
+
+    def edit_connections(self, select=None):
+        dlg = ConnectionsDialog(self._connections(), self, select)
+        if dlg.exec():
+            self.settings.setValue("connections", json.dumps(dlg.connections()))
+            if dlg.result_connect:
+                self.connect_remote(dlg.result_connect)
+
+    def connect_remote(self, conn):
+        """Verbindung herstellen (gio mount) und in der aktiven Ansicht öffnen."""
+        known_pw = None  # Passwort vom Abrufen der Freigaben, wird fürs Verbinden weiterverwendet
+        if conn.get("scheme") == "smb" and not conn.get("path", "").strip("/"):
+            conn, known_pw = self._choose_share(conn)
+            if conn is None:
+                return
+        url = remote.build_url(conn)
+        path = remote.local_path(url)
+        if path:  # schon verbunden
+            self.navigate(path)
+            return
+        who = f"{conn.get('user')}@{conn.get('host')}" if conn.get("user") else conn.get("host", "")
+
+        def ask_password(retry):
+            nonlocal known_pw
+            if known_pw is not None and not retry:
+                pw, known_pw = known_pw, None
+                return pw
+            text = (f"Anmeldung fehlgeschlagen. Passwort für {who} erneut eingeben:" if retry
+                    else f"Passwort für {who}:")
+            pw, ok = QInputDialog.getText(self, conn.get("name", APP_NAME), text, QLineEdit.Password)
+            return pw if ok else None
+
+        def ask_choice(text, choices):
+            if not choices:
+                return None
+            box = QMessageBox(QMessageBox.Question, conn.get("name", APP_NAME), text or "Bitte auswählen:",
+                              parent=self)
+            buttons = [box.addButton(c, QMessageBox.ActionRole) for c in choices]
+            box.exec()
+            return buttons.index(box.clickedButton()) if box.clickedButton() in buttons else None
+
+        target = self.active
+        progress = QProgressDialog(f"Verbinde mit {conn.get('name') or url} …", "Abbrechen", 0, 0, self)
+        progress.setWindowTitle(APP_NAME)
+        progress.setMinimumDuration(400)
+        mounter = remote.Mounter(url, conn, ask_password, ask_choice, self)
+        progress.canceled.connect(mounter.cancel)
+
+        def done(ok, msg):
+            progress.reset()
+            progress.deleteLater()
+            mounter.deleteLater()
+            if ok:
+                p = remote.local_path(url)
+                if p:
+                    target.set_path(p)
+                    target.view.setFocus()
+                    return
+                msg = "Verbunden, aber der lokale Pfad wurde nicht gefunden (läuft gvfsd-fuse?)."
+            if msg:
+                QMessageBox.warning(self, APP_NAME, f"Verbindung zu {url} fehlgeschlagen:\n\n{msg}")
+        mounter.finished.connect(done)
+        mounter.start()
+
+    def _choose_share(self, conn):
+        """SMB ohne Freigabe: Freigaben des Servers abrufen und eine wählen lassen (wird gespeichert).
+        Rückgabe: (Verbindung mit Freigabe, beim Abrufen eingegebenes Passwort) oder (None, None)."""
+        shares, password = fetch_shares(self, conn)
+        if not shares:
+            return None, None
+        share, ok = QInputDialog.getItem(self, conn.get("name", APP_NAME),
+                                         f"Freigabe auf {conn.get('host')} wählen:", shares, 0, False)
+        if not ok:
+            return None, None
+        conns = self._connections()
+        conn = dict(conn, path=share)
+        for c in conns:  # in der gespeicherten Verbindung merken
+            if c.get("name") == conn.get("name") and c.get("host") == conn.get("host") and not c.get("path"):
+                c["path"] = share
+                self.settings.setValue("connections", json.dumps(conns))
+                self.statusBar().showMessage(f"Freigabe „{share}“ in „{c['name']}“ gespeichert", 5000)
+                break
+        return conn, password
+
+    def disconnect_remote(self, root, url, title):
+        for p in self.panels:  # Ansichten, die im Netzlaufwerk stehen, nach Hause schicken
+            if p.path and (p.path == root or p.path.startswith(root + "/")):
+                p.set_path(os.path.expanduser("~"))
+        err = remote.unmount(url) if url else "Adresse unbekannt"
+        if err:
+            QMessageBox.warning(self, APP_NAME, f"{title} konnte nicht getrennt werden:\n\n{err}")
+        else:
+            self.statusBar().showMessage(f"{title} getrennt", 4000)
+        for p in self.panels:
+            p.drive.set_path(p.path)
 
     # -- Verlauf ------------------------------------------------------------
     def _history_off(self, menu):

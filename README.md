@@ -37,6 +37,19 @@ sollte ebenfalls funktionieren).
   auch wenn versteckte Dateien ausgeblendet sind. `~` und Umgebungsvariablen werden aufgelöst.
 - **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
   Dunkel (FlatLaf Dark)
+- **Netzwerk** (Linux): Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk*:
+  - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
+    und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer
+  - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Das
+    Passwort wird bei Bedarf abgefragt und nicht gespeichert, die Verbindung bleibt bis zum Trennen oder
+    Abmelden bestehen.
+  - Verbundene Netzlaufwerke stehen auch in der Laufwerksauswahl, *Netzwerk → Trennen* trennt sie.
+  - Hoch- und Herunterladen = Kopieren/Verschieben zwischen den Ansichten (F5/F6, Drag & Drop)
+
+  Technisch hängt `gio` (gvfs) die Verbindung ein, die Dateien erscheinen dann unter
+  `/run/user/<uid>/gvfs/`. Änderungen, die andere auf dem Server machen, zeigt Strg+R an, weil sie
+  dort nicht automatisch gemeldet werden. Unter Windows lassen sich SMB-Freigaben direkt als Pfad
+  eingeben, z.B. `\\diskstation\home`.
 - **Kopieren/Verschieben**, auch für mehrere Dateien:
   - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher verknüpfen*
     (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste ist „Verschieben“ vorausgewählt.
@@ -185,6 +198,8 @@ mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
 mhsfm/history.py     Verlauf
 mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten
+mhsfm/remote.py      Netzwerkverbindungen über gio/gvfs (Einhängen, Trennen, Rückfragen)
+mhsfm/connections.py Dialog für Netzwerkverbindungen
 mhsfm/icon.py        Programmsymbol (wird zur Laufzeit gezeichnet)
 mhsfm/settings_dialog.py  Einstellungsdialog
 mhsfm/theme.py       Erscheinungsbild (System / FlatLaf Light / FlatLaf Dark)

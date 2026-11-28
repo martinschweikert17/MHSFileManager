@@ -1,0 +1,226 @@
+"""Dialog zum Anlegen und Bearbeiten von Netzwerkverbindungen (NAS, Webserver)."""
+import copy
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
+                               QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+                               QPushButton, QSpinBox, QVBoxLayout, QWidget)
+
+from .remote import SCHEMES, build_url, list_shares
+
+_HINTS = {
+    "smb": "Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
+           "Freigabe z.B. „home“ oder „photo“, Benutzer = DSM-Benutzer.",
+    "sftp": "Server mit SSH-Zugang (z.B. Webserver). Pfad = Startverzeichnis, z.B. „var/www“; leer = /. "
+            "Bei Synology SFTP erst unter Systemsteuerung → Dateidienste → FTP einschalten.",
+    "ftp": "Unverschlüsselt – Passwort und Daten gehen im Klartext übers Netz. Wenn möglich FTPS oder SFTP nehmen.",
+    "ftps": "FTP mit TLS-Verschlüsselung (explizit, Port 21).",
+    "davs": "WebDAV über HTTPS, z.B. Nextcloud: Pfad „remote.php/dav/files/BENUTZER“.",
+    "dav": "Unverschlüsselt – nur im eigenen Netz verwenden.",
+    "nfs": "NFS-Export, Pfad = exportiertes Verzeichnis (z.B. volume1/daten). Kein Passwort, Zugriff per IP-Freigabe.",
+}
+
+
+def fetch_shares(parent, conn):
+    """Freigaben eines SMB-Servers abrufen, bei Bedarf mit Passwortabfrage.
+    Rückgabe: (Freigaben, Passwort oder None); bei Fehler oder Abbruch ([], None) nach einer Meldung."""
+    host, user = conn.get("host", ""), conn.get("user", "")
+    password = None
+    while True:
+        QGuiApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            shares, err, auth = list_shares(host, user, password)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if shares:
+            return shares, password
+        if not auth:
+            QMessageBox.warning(parent, conn.get("name") or "Freigaben",
+                                f"Die Freigaben von {host} konnten nicht abgerufen werden.\n\n{err}")
+            return [], None
+        who = f"{user}@{host}" if user else host
+        text = (f"Anmeldung fehlgeschlagen. Passwort für {who} erneut eingeben:" if password is not None
+                else f"{host} zeigt die Freigaben nur nach Anmeldung.\nPasswort für {who}:")
+        pw, ok = QInputDialog.getText(parent, conn.get("name") or "Freigaben", text, QLineEdit.Password)
+        if not ok:
+            return [], None
+        password = pw
+
+
+def new_connection():
+    return {"name": "Neue Verbindung", "scheme": "smb", "host": "", "port": 0, "path": "", "user": "",
+            "domain": "", "anonymous": False}
+
+
+class ConnectionsDialog(QDialog):
+    """Liste gespeicherter Verbindungen links, Formular rechts. result_connect: zu verbindender Eintrag."""
+
+    def __init__(self, connections, parent=None, select=None):
+        super().__init__(parent)
+        self.setWindowTitle("Netzwerkverbindungen")
+        self.conns = copy.deepcopy(connections)
+        self.result_connect = None
+        self._loading = False
+
+        self.list = QListWidget()
+        self.list.currentRowChanged.connect(self._load)
+        b_new = QPushButton("Neu")
+        b_new.clicked.connect(self._new)
+        b_del = QPushButton("Löschen")
+        b_del.clicked.connect(self._delete)
+        left = QVBoxLayout()
+        left.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        row.addWidget(b_new)
+        row.addWidget(b_del)
+        left.addLayout(row)
+
+        self.form_w = QWidget()
+        form = QFormLayout(self.form_w)
+        self.name = QLineEdit()
+        self.scheme = QComboBox()
+        for s, title, _port in SCHEMES:
+            self.scheme.addItem(title, s)
+        self.host = QLineEdit()
+        self.host.setPlaceholderText("z.B. diskstation, 192.168.1.20 oder www.example.com")
+        self.port = QSpinBox(minimum=0, maximum=65535)
+        self.port.setSpecialValueText("Standard")
+        self.path_label = QLabel("Freigabe/Pfad:")
+        self.path = QLineEdit()
+        self.user = QLineEdit()
+        self.domain = QLineEdit()
+        self.domain.setPlaceholderText("meist leer")
+        self.domain_label = QLabel("Domäne:")
+        self.anonymous = QCheckBox("Anonym anmelden (ohne Benutzer und Passwort)")
+        self.url = QLabel()
+        self.url.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        form.addRow("Name:", self.name)
+        form.addRow("Art:", self.scheme)
+        form.addRow("Server:", self.host)
+        form.addRow("Port:", self.port)
+        self.b_shares = QPushButton("Freigaben abrufen …")
+        self.b_shares.clicked.connect(self._fetch_shares)
+        path_row = QHBoxLayout()
+        path_row.addWidget(self.path, 1)
+        path_row.addWidget(self.b_shares)
+        form.addRow(self.path_label, path_row)
+        form.addRow("Benutzer:", self.user)
+        form.addRow(self.domain_label, self.domain)
+        form.addRow("", self.anonymous)
+        form.addRow("Adresse:", self.url)
+        form.addRow(self.hint)
+        for w in (self.name, self.host, self.path, self.user, self.domain):
+            w.textChanged.connect(self._store)
+        self.port.valueChanged.connect(self._store)
+        self.scheme.currentIndexChanged.connect(self._store)
+        self.anonymous.toggled.connect(self._store)
+
+        top = QHBoxLayout()
+        top.addLayout(left, 1)
+        top.addWidget(self.form_w, 2)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.b_connect = bb.addButton("Verbinden", QDialogButtonBox.AcceptRole)
+        self.b_connect.clicked.connect(self._connect)
+        bb.button(QDialogButtonBox.Ok).setText("Speichern")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay = QVBoxLayout(self)
+        lay.addLayout(top, 1)
+        lay.addWidget(bb)
+        self.resize(780, 420)
+
+        for c in self.conns:
+            self.list.addItem(QListWidgetItem(c["name"]))
+        if not self.conns:
+            self._new()
+        else:
+            self.list.setCurrentRow(select if isinstance(select, int) and 0 <= select < len(self.conns) else 0)
+        self._update_enabled()
+
+    def _current(self):
+        r = self.list.currentRow()
+        return self.conns[r] if 0 <= r < len(self.conns) else None
+
+    def _load(self, row):
+        c = self._current()
+        self._update_enabled()
+        if c is None:
+            return
+        self._loading = True
+        self.name.setText(c["name"])
+        self.scheme.setCurrentIndex(max(0, self.scheme.findData(c.get("scheme", "smb"))))
+        self.host.setText(c.get("host", ""))
+        self.port.setValue(int(c.get("port") or 0))
+        self.path.setText(c.get("path", ""))
+        self.user.setText(c.get("user", ""))
+        self.domain.setText(c.get("domain", ""))
+        self.anonymous.setChecked(bool(c.get("anonymous")))
+        self._loading = False
+        self._refresh_labels()
+
+    def _store(self, *_):
+        c = self._current()
+        if c is None or self._loading:
+            return
+        c.update(name=self.name.text().strip() or "Verbindung", scheme=self.scheme.currentData(),
+                 host=self.host.text().strip(), port=self.port.value(), path=self.path.text().strip(),
+                 user=self.user.text().strip(), domain=self.domain.text().strip(),
+                 anonymous=self.anonymous.isChecked())
+        self.list.currentItem().setText(c["name"])
+        self._refresh_labels()
+
+    def _refresh_labels(self):
+        c = self._current()
+        scheme = c.get("scheme", "smb")
+        self.path_label.setText("Freigabe/Pfad:" if scheme == "smb" else "Pfad:")
+        self.path.setPlaceholderText("z.B. home oder home/Fotos" if scheme == "smb" else "leer = Wurzel /")
+        smb = scheme == "smb"
+        self.b_shares.setVisible(smb)
+        self.b_shares.setEnabled(bool(c.get("host")))
+        self.domain.setVisible(smb)
+        self.domain_label.setVisible(smb)
+        self.anonymous.setVisible(scheme in ("ftp", "ftps", "smb", "dav", "davs"))
+        self.user.setEnabled(not c.get("anonymous") and scheme != "nfs")
+        self.url.setText(build_url(c) if c.get("host") else "–")
+        self.hint.setText(_HINTS.get(scheme, ""))
+        self.b_connect.setEnabled(bool(c.get("host")))
+
+    def _fetch_shares(self):
+        c = self._current()
+        if not c or not c.get("host"):
+            return
+        shares, _pw = fetch_shares(self, c)
+        if not shares:
+            return
+        cur = c.get("path", "").split("/")[0]
+        share, ok = QInputDialog.getItem(self, self.windowTitle(), f"Freigabe auf {c['host']}:", shares,
+                                         shares.index(cur) if cur in shares else 0, False)
+        if ok:
+            self.path.setText(share)
+
+    def _update_enabled(self):
+        self.form_w.setEnabled(self._current() is not None)
+
+    def _new(self):
+        self.conns.append(new_connection())
+        self.list.addItem(QListWidgetItem(self.conns[-1]["name"]))
+        self.list.setCurrentRow(len(self.conns) - 1)
+        self.name.setFocus()
+        self.name.selectAll()
+
+    def _delete(self):
+        r = self.list.currentRow()
+        if r >= 0:
+            del self.conns[r]
+            self.list.takeItem(r)
+        self._update_enabled()
+
+    def _connect(self):
+        self.result_connect = self._current()
+        self.accept()
+
+    def connections(self):
+        return self.conns
