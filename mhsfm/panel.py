@@ -710,6 +710,33 @@ class BoxButton(QToolButton):
         super().changeEvent(e)
 
 
+class MarkButton(BoxButton):
+    """Schalter für den Markierungsmodus. Strg+Klick bei eingeschaltetem Modus schaltet nicht um, sondern
+    meldet ctrlClicked (hebt alle Markierungen auf)."""
+    ctrlClicked = Signal()
+
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self._ctrl_press = False
+
+    def mousePressEvent(self, e):
+        self._ctrl_press = (e.button() == Qt.LeftButton and e.modifiers() & Qt.ControlModifier
+                            and self.isChecked())
+        if self._ctrl_press:
+            e.accept()
+        else:
+            super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if self._ctrl_press:
+            self._ctrl_press = False
+            e.accept()
+            if self.rect().contains(e.position().toPoint()):
+                self.ctrlClicked.emit()
+        else:
+            super().mouseReleaseEvent(e)
+
+
 # ---------------------------------------------------------------------------
 class FilePanel(QWidget):
     pathChanged = Signal(str)
@@ -767,11 +794,13 @@ class FilePanel(QWidget):
         lay.setSpacing(2)
         self.up_btn = BoxButton(up_icon, "Eine Ebene höher (Alt+↑, Rücktaste)")
         self.up_btn.clicked.connect(self._up_clicked)
-        self.mark_btn = BoxButton(
+        self.mark_btn = MarkButton(
             mark_mode_icon, "<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung "
             "auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, die Leertaste den "
-            "Eintrag unter dem Cursor.", checkable=True)
+            "Eintrag unter dem Cursor.<br>Strg+Klick auf diesen Knopf (bei eingeschaltetem Modus): alle "
+            "Markierungen löschen.", checkable=True)
         self.mark_btn.toggled.connect(self.set_mark_mode)
+        self.mark_btn.ctrlClicked.connect(self.clear_marks)
         drive_row = QHBoxLayout()
         drive_row.setContentsMargins(0, 0, 0, 0)
         drive_row.setSpacing(2)
@@ -846,6 +875,10 @@ class FilePanel(QWidget):
         self.view.mark_mode = on
         if self.mark_btn.isChecked() != on:
             self.mark_btn.setChecked(on)
+
+    def clear_marks(self):
+        """Alle Markierungen aufheben (der Cursor bleibt, wo er ist)."""
+        self.view.clearSelection()
 
     # -- Navigation ---------------------------------------------------------
     def set_path(self, path, record=True, select=None):

@@ -313,7 +313,6 @@ class MainWindow(QMainWindow):
                                       auto_show=self.settings.value("output_auto_show", True, type=bool))
         self.output_dock.autoShowChanged.connect(lambda on: self.settings.setValue("output_auto_show", on))
         self.addDockWidget(Qt.BottomDockWidgetArea, self.output_dock)
-        self.output_dock.hide()  # erscheint bei der ersten Ausgabe (oder über Ansicht → Ausgabebereich)
 
         self.status = QLabel()
         self.statusBar().addWidget(self.status, 1)
@@ -390,6 +389,7 @@ class MainWindow(QMainWindow):
         self.a_cb_cut = A("Ausschneiden", lambda: self.clipboard_put(True), QKeySequence.Cut, local=True)
         self.a_cb_paste = A("Einfügen", self.clipboard_paste, QKeySequence.Paste, local=True)
         self.a_sel_all = A("Alles auswählen", lambda: self.active.view.selectAll(), "Ctrl+A", local=True)
+        self.a_clear_marks = A("Alle Markierungen löschen", lambda: self.active.clear_marks())
         self.a_name = A("Kopiere Name", lambda: self.copy_text("name"), "Ctrl+Shift+N", local=True)
         self.a_full = A("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C", local=True)
         self.a_dir = A("Kopiere Pfad", lambda: self.copy_text("dir"), "Ctrl+Shift+P", local=True)
@@ -416,7 +416,7 @@ class MainWindow(QMainWindow):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
         for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, None, self.a_name, self.a_full,
-                  self.a_dir, None, self.a_sel_all):
+                  self.a_dir, None, self.a_sel_all, self.a_clear_marks):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Ansicht")
         for a in (self.a_hidden, self.a_tree, self.a_bm_panel, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
@@ -1070,6 +1070,9 @@ class MainWindow(QMainWindow):
             m.addAction(self.a_cb_paste)
             m.addAction(self.a_bm_add)
         m.addSeparator()
+        self.a_clear_marks.setEnabled(panel.view.selectionModel().hasSelection())
+        m.addAction(self.a_clear_marks)
+        m.addSeparator()
         m.addAction(self.a_refresh)
         m.addAction(self.a_auto)
         m.addAction(self.a_mkdir)
@@ -1080,6 +1083,7 @@ class MainWindow(QMainWindow):
         elif panel.path:
             m.addAction("Eigenschaften dieses Ordners", lambda: self.show_properties([panel.path]))
         run_modal(m, panel.view.viewport().mapToGlobal(pos))
+        self.a_clear_marks.setEnabled(True)  # im Menü Bearbeiten immer verfügbar
 
     def _tree_menu(self, pos):
         idx = self.tree.indexAt(pos)
@@ -1393,6 +1397,7 @@ class MainWindow(QMainWindow):
             self.resize(1300, 800)
         if s.value("state"):
             self.restoreState(s.value("state"))
+        self.output_dock.hide()  # Ausgabebereich beim Start immer zu (Höhe/Position bleiben); öffnet bei Ausgabe
         if s.value("split"):
             self.split.restoreState(s.value("split"))
         if s.value("left_split"):

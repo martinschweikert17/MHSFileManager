@@ -32,6 +32,10 @@ sollte ebenfalls funktionieren).
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
+- **Alle Markierungen löschen**: im Kontextmenü der Dateiansicht und unter *Bearbeiten*; bei
+  eingeschaltetem Markierungsmodus auch Strg+Klick auf dessen Schalter (der Modus bleibt dabei an).
+  Beispiel: im Markierungsmodus verstreut Dateien markiert, F5 kopiert → Strg+Klick auf den Schalter,
+  nächste Auswahl beginnen.
 - **Pfadzeile** über jeder Dateiansicht: Ein Klick darauf (oder Strg+L) macht sie editierbar.
   - Beim Tippen wird der erste passende Ordner markiert ergänzt (`~/dow` → `~/Downloads`), darunter
     erscheint die Liste aller passenden. Groß-/Kleinschreibung muss nicht stimmen.
@@ -114,9 +118,10 @@ sollte ebenfalls funktionieren).
     Windows den API-Aufruf und das Ergebnis), *Verbunden* bzw. den Fehler, ebenso das Trennen.
     Passwörter erscheinen nie.
   - Jede Zeile hat Uhrzeit und Herkunft, z.B. `14:02:11 [NAS] gio mount smb://admin@diskstation/home`.
-  - Er blendet sich bei neuer Ausgabe von selbst ein. Abschalten lässt sich das im Kontextmenü des
-    Bereichs (*Bei neuen Ausgaben automatisch einblenden*), dort auch *Leeren*. Höhe und Position
-    (unten oder oben, auch als eigenes Fenster) werden gespeichert. Es bleiben die letzten 5000 Zeilen.
+  - Beim Programmstart ist er immer geschlossen und öffnet sich erst, wenn etwas ausgegeben wird. Das
+    automatische Öffnen lässt sich im Kontextmenü des Bereichs abschalten (*Bei neuen Ausgaben
+    automatisch einblenden*), dort gibt es auch *Leeren*. Höhe und Position (unten oder oben, auch als
+    eigenes Fenster) werden gespeichert. Es bleiben die letzten 5000 Zeilen.
   - Gestartete Programme laufen weiter, wenn der Dateimanager beendet wird; ihre Ausgabe wird dann
     nicht mehr angezeigt.
 - **Startverzeichnisse**: Standardmäßig starten beide Ansichten im persönlichen Ordner. Unter

@@ -66,6 +66,9 @@ def _window():
         w = MainWindow([tmp])
         w.show()
         wait(300)
+        assert not w.output_dock.isVisible(), "Ausgabebereich beim Start offen"
+        w.output.write("Test", "Ausgabe")
+        assert w.output_dock.isVisible(), "Ausgabebereich öffnet sich nicht bei Ausgabe"
         for p in (os.path.expanduser("~"), os.path.abspath(os.sep), tmp):
             w.navigate(p)
             wait(200)
