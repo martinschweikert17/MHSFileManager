@@ -6,9 +6,15 @@ sollte ebenfalls funktionieren).
 
 ## Funktionen
 
-- **Baumansicht** (links) mit **Lesezeichen** darüber, daneben **zwei Dateiansichten**
-- **Lesezeichen**: Strg+D fügt das aktuelle Verzeichnis hinzu, Strg+1…9 öffnet sie; in der Liste per
-  Drag sortierbar, Kontextmenü zum Umbenennen und Entfernen
+- **Baumansicht** (links), daneben **zwei Dateiansichten**
+- **Lesezeichen**:
+  - Strg+D zeigt sie als Auswahlliste an der aktiven Ansicht. Die ersten neun lassen sich dort mit 1…9
+    wählen, Strg+1…9 öffnet sie direkt.
+  - Hinzufügen über das Menü *Lesezeichen*, die Auswahlliste oder das Kontextmenü eines Ordners
+  - *Lesezeichen → Bearbeiten …*: Reihenfolge ändern (per Drag oder Strg+↑/↓), umbenennen, Pfad
+    ändern, entfernen
+  - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Lesezeichen-Leiste* (Standard: aus).
+    Auch dort per Drag sortierbar, Kontextmenü zum Umbenennen und Entfernen.
 - **Externes Terminal** (F9) im aktuellen Verzeichnis.
 - **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
   Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
@@ -19,6 +25,7 @@ sollte ebenfalls funktionieren).
   freiem und gesamtem Platz. Ein Klick öffnet die Liste aller Dateisysteme (unter Windows: Laufwerke)
   und wechselt dorthin. Unter Linux erscheinen echte Datenträger sowie Netz- und FUSE-Laufwerke,
   Systemeinträge wie tmpfs oder Snap-Images werden ausgeblendet.
+- **Eine Ebene höher**: Knopf mit „..“ rechts neben der Laufwerksauswahl (wie Alt+↑ oder Rücktaste)
 - **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, ausgefüllt
   = an) gilt pro Dateiansicht. Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf,
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
@@ -112,9 +119,10 @@ Windows-`.exe` also unter Windows bauen.
 | F3 | interner Viewer |
 | F4 | bearbeiten (Editor einstellbar, sonst System-Standard) |
 | F7 | neuer Ordner |
-| Entf, F8 / Shift+Entf | Papierkorb / endgültig löschen |
+| Entf, F8 / Alt+Entf | Papierkorb / endgültig löschen |
 | Strg+Shift+N / C / P | Kopiere Name / Name mit Pfad / Pfad |
-| Strg+D, Strg+1…9 | Lesezeichen hinzufügen / öffnen |
+| Strg+D | Lesezeichen-Auswahl (dort 1…9) |
+| Strg+1…9 | Lesezeichen direkt öffnen |
 | F9 | externes Terminal |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
 | Strg+B | Baumansicht ein/aus |

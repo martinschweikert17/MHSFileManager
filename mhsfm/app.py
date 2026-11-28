@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from PySide6.QtCore import (QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
+from PySide6.QtCore import (QEvent, QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
                             Qt, Slot)
 from PySide6.QtGui import QAction, QActionGroup, QCursor, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
@@ -69,6 +69,110 @@ class BookmarkList(QListWidget):
         if ok and name.strip():
             it.setText(name.strip())
             self.win.save_bookmarks()
+
+
+class BookmarkEditor(QDialog):
+    """Lesezeichen bearbeiten: Reihenfolge (Drag oder Knöpfe), Name, Pfad, Entfernen."""
+
+    def __init__(self, bookmarks, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Lesezeichen bearbeiten")
+        self.list = QListWidget()
+        self.list.setDragDropMode(QAbstractItemView.InternalMove)
+        self.list.itemDoubleClicked.connect(lambda _it: self._rename())
+        self.list.installEventFilter(self)
+        for bm in bookmarks:
+            it = QListWidgetItem()
+            it.setIcon(self.style().standardIcon(QStyle.SP_DirIcon))
+            self._set(it, bm["name"], bm["path"])
+            self.list.addItem(it)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+
+        buttons = QVBoxLayout()
+        for text, slot, key in (("Nach oben", lambda: self._move(-1), "Ctrl+Up"),
+                                ("Nach unten", lambda: self._move(1), "Ctrl+Down"),
+                                (None, None, None),
+                                ("Umbenennen …", self._rename, "F2"),
+                                ("Pfad ändern …", self._change_path, None),
+                                ("Entfernen", self._remove, "Del")):
+            if text is None:
+                buttons.addSpacing(10)
+                continue
+            b = QPushButton(text)
+            b.clicked.connect(slot)
+            b.setAutoDefault(False)  # Enter bestätigt den Dialog
+            if key:
+                b.setToolTip(QKeySequence(key).toString(QKeySequence.NativeText))
+            buttons.addWidget(b)
+        buttons.addStretch(1)
+
+        row = QHBoxLayout()
+        row.addWidget(self.list, 1)
+        row.addLayout(buttons)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay = QVBoxLayout(self)
+        lay.addLayout(row)
+        lay.addWidget(bb)
+        self.resize(620, 400)
+
+    def eventFilter(self, obj, e):
+        """Tasten direkt an der Liste auswerten (die Liste würde Strg+↑/↓ sonst selbst verbrauchen)."""
+        if obj is self.list and e.type() == QEvent.KeyPress:
+            k, ctrl = e.key(), e.modifiers() & Qt.ControlModifier
+            if ctrl and k in (Qt.Key_Up, Qt.Key_Down):
+                self._move(-1 if k == Qt.Key_Up else 1)
+            elif k == Qt.Key_F2:
+                self._rename()
+            elif k == Qt.Key_Delete:
+                self._remove()
+            else:
+                return False
+            return True
+        return super().eventFilter(obj, e)
+
+    @staticmethod
+    def _set(it, name, path):
+        it.setData(Qt.UserRole, path)
+        it.setData(Qt.UserRole + 1, name)
+        it.setText(f"{name}    —    {native(path)}")
+        it.setToolTip(native(path))
+
+    def _move(self, step):
+        row = self.list.currentRow()
+        new = row + step
+        if row < 0 or not 0 <= new < self.list.count():
+            return
+        it = self.list.takeItem(row)
+        self.list.insertItem(new, it)
+        self.list.setCurrentRow(new)
+
+    def _rename(self):
+        it = self.list.currentItem()
+        if it is None:
+            return
+        name, ok = QInputDialog.getText(self, "Lesezeichen umbenennen", "Name:", text=it.data(Qt.UserRole + 1))
+        if ok and name.strip():
+            self._set(it, name.strip(), it.data(Qt.UserRole))
+
+    def _change_path(self):
+        it = self.list.currentItem()
+        if it is None:
+            return
+        path = QFileDialog.getExistingDirectory(self, "Verzeichnis wählen", it.data(Qt.UserRole))
+        if path:
+            self._set(it, it.data(Qt.UserRole + 1), clean(path))
+
+    def _remove(self):
+        row = self.list.currentRow()
+        if row >= 0:
+            self.list.takeItem(row)
+
+    def bookmarks(self):
+        return [{"name": self.list.item(i).data(Qt.UserRole + 1), "path": self.list.item(i).data(Qt.UserRole)}
+                for i in range(self.list.count())]
 
 
 # ---------------------------------------------------------------------------
@@ -138,7 +242,8 @@ class MainWindow(QMainWindow):
         self.tree.customContextMenuRequested.connect(self._tree_menu)
 
         left = QSplitter(Qt.Vertical)
-        left.addWidget(self._titled("Lesezeichen", self.bookmarks))
+        self.bm_box = self._titled("Lesezeichen", self.bookmarks)
+        left.addWidget(self.bm_box)
         left.addWidget(self._titled("Verzeichnisse", self.tree))
         left.setStretchFactor(1, 3)
         self.left_split = left
@@ -231,6 +336,7 @@ class MainWindow(QMainWindow):
                         S.SP_ComputerIcon)
         self.a_tree = A("Baumansicht", lambda on: self.left_split.setVisible(on), "Ctrl+B", checkable=True)
         self.a_tree.setChecked(True)
+        self.a_bm_panel = A("Lesezeichen-Leiste", self.set_bookmarks_visible, None, checkable=True)
         self.a_swap = A("Ansichten tauschen", self.swap_panels, "Ctrl+U")
         self.a_same = A("Gleiches Verzeichnis im anderen Fenster", self.same_dir, "Ctrl+=")
 
@@ -243,7 +349,7 @@ class MainWindow(QMainWindow):
                          local=True)
         self.a_view = A("Ansehen (interner Viewer)", self.view_selected, "F3", local=True)
         self.a_edit = A("Bearbeiten", self.edit_selected, "F4", local=True)
-        self.a_delete = A("Endgültig löschen", lambda: self.delete(True), "Shift+Del", local=True)
+        self.a_delete = A("Endgültig löschen", lambda: self.delete(True), "Alt+Del", local=True)
         self.a_cb_copy = A("Kopieren", lambda: self.clipboard_put(False), QKeySequence.Copy, local=True)
         self.a_cb_cut = A("Ausschneiden", lambda: self.clipboard_put(True), QKeySequence.Cut, local=True)
         self.a_cb_paste = A("Einfügen", self.clipboard_paste, QKeySequence.Paste, local=True)
@@ -255,7 +361,9 @@ class MainWindow(QMainWindow):
         self.a_refresh = A("Aktualisieren", self.refresh, "Ctrl+R", S.SP_BrowserReload)
         self.a_auto = A("Bei Änderungen automatisch neu anzeigen", self.set_auto_refresh, None, checkable=True)
         self.a_auto.setChecked(self.auto_refresh)
-        self.a_bm_add = A("Aktuelles Verzeichnis als Lesezeichen", self.add_bookmark, "Ctrl+D")
+        self.a_bm_add = A("Aktuelles Verzeichnis als Lesezeichen …", self.add_bookmark)
+        self.a_bm_edit = A("Lesezeichen bearbeiten …", self.edit_bookmarks)
+        self.a_bm_popup = A("Lesezeichen-Auswahl", self.show_bookmark_popup, "Ctrl+D")
         self.a_quit = A("Beenden", self.close, "Ctrl+Q")
         self.a_settings = A("Einstellungen …", self.show_settings, "Ctrl+,")
         for i in range(9):
@@ -272,7 +380,7 @@ class MainWindow(QMainWindow):
                   self.a_dir, None, self.a_sel_all):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Ansicht")
-        for a in (self.a_hidden, self.a_tree, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
+        for a in (self.a_hidden, self.a_tree, self.a_bm_panel, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
                   self.a_up, self.a_home, None, self.a_swap, self.a_same, self.a_refresh, self.a_auto):
             m.addSeparator() if a is None else m.addAction(a)
         self.view_menu = m
@@ -343,7 +451,7 @@ class MainWindow(QMainWindow):
         self.fkey_bar = bar
         self.a_fkeys = bar.toggleViewAction()
         self.a_fkeys.setText("Funktionstastenleiste")
-        self.view_menu.insertAction(self.view_menu.actions()[3], self.a_fkeys)
+        self.view_menu.insertAction(self.a_shell, self.a_fkeys)
 
     # -- Panels -------------------------------------------------------------
     def set_active(self, panel):
@@ -845,10 +953,45 @@ class MainWindow(QMainWindow):
     def save_bookmarks(self):
         self.settings.setValue("bookmarks", json.dumps(self.bookmarks.items_data()))
 
+    def set_bookmarks_visible(self, on):
+        self.bm_box.setVisible(on)
+        self.a_bm_panel.setChecked(on)
+        self.settings.setValue("bookmarks_visible", on)
+
+    def edit_bookmarks(self):
+        dlg = BookmarkEditor(self.bookmarks.items_data(), self)
+        if dlg.exec():
+            self.bookmarks.clear()
+            for bm in dlg.bookmarks():
+                self.bookmarks.add(bm["name"], bm["path"])
+            self.save_bookmarks()
+
+    def show_bookmark_popup(self):
+        """Strg+D: Lesezeichen als Auswahlliste an der aktiven Ansicht; 1…9 wählen direkt."""
+        m = QMenu(self)
+        m.setToolTipsVisible(True)
+        data = self.bookmarks.items_data()
+        for i, bm in enumerate(data):
+            name = bm["name"].replace("&", "&&")
+            a = m.addAction(self.style().standardIcon(QStyle.SP_DirIcon),
+                            f"&{i + 1}  {name}" if i < 9 else f"    {name}", lambda p=bm["path"]: self.navigate(p))
+            a.setToolTip(native(bm["path"]))
+        if not data:
+            m.addAction("(keine Lesezeichen)").setEnabled(False)
+        m.addSeparator()
+        m.addAction(self.a_bm_add)
+        m.addAction(self.a_bm_edit)
+        if data:
+            m.setActiveAction(m.actions()[0])
+        view = self.active.view
+        m.exec(view.viewport().mapToGlobal(view.viewport().rect().topLeft()))
+
     def _fill_bm_menu(self):
         m = self.bm_menu
         m.clear()
+        m.addAction(self.a_bm_popup)
         m.addAction(self.a_bm_add)
+        m.addAction(self.a_bm_edit)
         m.addSeparator()
         for i, bm in enumerate(self.bookmarks.items_data()):
             a = m.addAction(bm["name"], lambda p=bm["path"]: self.navigate(p))
@@ -927,6 +1070,7 @@ class MainWindow(QMainWindow):
         tree_visible = s.value("tree_visible", True, type=bool)
         self.a_tree.setChecked(tree_visible)
         self.left_split.setVisible(tree_visible)
+        self.set_bookmarks_visible(s.value("bookmarks_visible", False, type=bool))
 
         try:
             bms = json.loads(s.value("bookmarks", "null"))
@@ -993,10 +1137,10 @@ Strg+C / Strg+X / Strg+V\tZwischenablage
 F2\tumbenennen
 Alt+Enter\tEigenschaften (unter Linux mit Zugriffsrechten)
 F7\tneuer Ordner
-Entf, F8 / Shift+Entf\tPapierkorb / endgültig löschen
+Entf, F8 / Alt+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
 Strg+Shift+N / C / P\tKopiere Name / Name mit Pfad / Pfad
-Strg+D\tLesezeichen hinzufügen, Strg+1…9 Lesezeichen öffnen
+Strg+D\tLesezeichen-Auswahl (dort 1…9), Strg+1…9 Lesezeichen direkt öffnen
 F9\texternes Terminal, F12 Shellfenster (falls eingeschaltet)
 Strg+B\tBaumansicht ein/aus, Strg+U Ansichten tauschen
 """.strip())

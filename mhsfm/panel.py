@@ -490,57 +490,77 @@ class DriveButton(QToolButton):
             m.addAction("(keine gefunden)").setEnabled(False)
 
 
-def mark_mode_icon(palette: QPalette) -> QIcon:
-    """Kästchen mit Mauszeiger: hohl = normale Auswahl, ausgefüllt = Markierungsmodus."""
+def _box_icon(palette: QPalette, draw, states=((QIcon.Off, False),)) -> QIcon:
+    """Symbol im abgerundeten Kästchen (Farben aus der Palette). draw(p, fg, bg) zeichnet den Inhalt
+    in Koordinaten 0…16; je Zustand ist das Kästchen hohl oder (filled) in der Markierungsfarbe gefüllt."""
     icon = QIcon()
     for size in (16, 20, 24, 32, 48):
-        for state, filled in ((QIcon.Off, False), (QIcon.On, True)):
+        for state, filled in states:
             pm = QPixmap(size, size)
             pm.fill(Qt.transparent)
             p = QPainter(pm)
             p.setRenderHint(QPainter.Antialiasing)
             p.scale(size / 16, size / 16)
-            fg = palette.color(QPalette.WindowText)
-            box = QRectF(1.5, 1.5, 13, 13)
             if filled:
                 hl = palette.color(QPalette.Highlight)
                 p.setPen(QPen(hl, 1.2))
                 p.setBrush(hl)
-                arrow_fill, arrow_pen = palette.color(QPalette.HighlightedText), hl
+                fg, bg = hl, palette.color(QPalette.HighlightedText)
             else:
+                fg = palette.color(QPalette.WindowText)
                 p.setPen(QPen(fg, 1.2))
                 p.setBrush(Qt.NoBrush)
-                arrow_fill, arrow_pen = palette.color(QPalette.Window), fg
-            p.drawRoundedRect(box, 2.5, 2.5)
-            arrow = QPolygonF([QPointF(x, y) for x, y in
-                               ((5, 3.5), (5, 12), (7.1, 10), (8.6, 13.2), (10, 12.6), (8.6, 9.5), (11.4, 9.4))])
-            path = QPainterPath()
-            path.addPolygon(arrow)
-            path.closeSubpath()
-            p.setPen(QPen(arrow_pen, 0.9, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            p.setBrush(arrow_fill)
-            p.drawPath(path)
+                bg = palette.color(QPalette.Window)
+            p.drawRoundedRect(QRectF(1.5, 1.5, 13, 13), 2.5, 2.5)
+            draw(p, fg, bg)
             p.end()
             icon.addPixmap(pm, QIcon.Normal, state)
     return icon
 
 
-class MarkButton(QToolButton):
-    """Schalter für den Markierungsmodus; das Symbol folgt dem Erscheinungsbild."""
+def _draw_cursor(p, fg, bg):
+    arrow = QPolygonF([QPointF(x, y) for x, y in
+                       ((5, 3.5), (5, 12), (7.1, 10), (8.6, 13.2), (10, 12.6), (8.6, 9.5), (11.4, 9.4))])
+    path = QPainterPath()
+    path.addPolygon(arrow)
+    path.closeSubpath()
+    p.setPen(QPen(fg, 0.9, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.setBrush(bg)
+    p.drawPath(path)
 
-    def __init__(self, parent=None):
+
+def _draw_dotdot(p, fg, _bg):
+    p.setPen(Qt.NoPen)
+    p.setBrush(fg)
+    for x in (5.6, 10.4):
+        p.drawEllipse(QPointF(x, 10), 1.5, 1.5)
+
+
+def mark_mode_icon(palette: QPalette) -> QIcon:
+    """Kästchen mit Mauszeiger: hohl = normale Auswahl, ausgefüllt = Markierungsmodus."""
+    return _box_icon(palette, _draw_cursor, ((QIcon.Off, False), (QIcon.On, True)))
+
+
+def up_icon(palette: QPalette) -> QIcon:
+    """Kästchen mit „..“: eine Ebene höher."""
+    return _box_icon(palette, _draw_dotdot)
+
+
+class BoxButton(QToolButton):
+    """Kleiner Knopf mit Kästchen-Symbol, das bei einem Wechsel des Erscheinungsbilds neu gezeichnet wird."""
+
+    def __init__(self, icon_factory, tooltip, checkable=False, parent=None):
         super().__init__(parent)
-        self.setCheckable(True)
+        self._factory = icon_factory
+        self.setCheckable(checkable)
         self.setAutoRaise(True)
         self.setFocusPolicy(Qt.NoFocus)
-        self.setIcon(mark_mode_icon(self.palette()))
-        self.setToolTip("<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung "
-                        "auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, "
-                        "die Leertaste den Eintrag unter dem Cursor.")
+        self.setIcon(icon_factory(self.palette()))
+        self.setToolTip(tooltip)
 
     def changeEvent(self, e):
         if e.type() == QEvent.PaletteChange:
-            self.setIcon(mark_mode_icon(self.palette()))
+            self.setIcon(self._factory(self.palette()))
         super().changeEvent(e)
 
 
@@ -599,12 +619,18 @@ class FilePanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
-        self.mark_btn = MarkButton()
+        self.up_btn = BoxButton(up_icon, "Eine Ebene höher (Alt+↑, Rücktaste)")
+        self.up_btn.clicked.connect(self._up_clicked)
+        self.mark_btn = BoxButton(
+            mark_mode_icon, "<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung "
+            "auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, die Leertaste den "
+            "Eintrag unter dem Cursor.", checkable=True)
         self.mark_btn.toggled.connect(self.set_mark_mode)
         drive_row = QHBoxLayout()
         drive_row.setContentsMargins(0, 0, 0, 0)
         drive_row.setSpacing(2)
         drive_row.addWidget(self.drive, 1)
+        drive_row.addWidget(self.up_btn)
         drive_row.addWidget(self.mark_btn)
         lay.addLayout(drive_row)
         lay.addLayout(top)
@@ -689,6 +715,7 @@ class FilePanel(QWidget):
         self.view.clearSelection()
         self.bar.set_path(path)
         self.drive.set_path(path)
+        self.up_btn.setEnabled(bool(path) and (IS_WIN or clean(os.path.dirname(path)) != path))
         self._select_after_load = select
         QTimer.singleShot(0, self._apply_selection)
         self.pathChanged.emit(path)
@@ -737,6 +764,10 @@ class FilePanel(QWidget):
             self.view.setCurrentIndex(idx)
             self.view.scrollTo(idx)
             self._select_after_load = None
+
+    def _up_clicked(self):
+        self.go_up()
+        self.view.setFocus()  # macht diese Ansicht zur aktiven
 
     def go_up(self):
         if self.path is None or self.path == "":
