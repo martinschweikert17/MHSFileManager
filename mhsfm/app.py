@@ -15,8 +15,8 @@ from . import APP_NAME
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import History
 from .icon import app_icon
-from .openwith import (INTERNAL, desktop_apps_for, load_rules, matching_rules, open_default,
-                       open_system_chooser, run_command, save_rules)
+from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
+                       open_system_chooser, run_command, run_executable, save_rules)
 from .panel import DirTree, FilePanel, clean, native
 from .properties import PropertiesDialog
 from .settings_dialog import SettingsDialog
@@ -269,7 +269,8 @@ class MainWindow(QMainWindow):
         left = QSplitter(Qt.Vertical)
         self.bm_box = self._titled("Lesezeichen", self.bookmarks)
         left.addWidget(self.bm_box)
-        left.addWidget(self._titled("Verzeichnisse", self.tree))
+        self.tree_box = self._titled("Verzeichnisse", self.tree)
+        left.addWidget(self.tree_box)
         left.setStretchFactor(1, 3)
         self.left_split = left
 
@@ -359,8 +360,7 @@ class MainWindow(QMainWindow):
         self.a_shell = A("Shellfenster", self.toggle_shell, "F12", checkable=True)
         self.a_term = A("Externes Terminal hier öffnen", self.open_external_terminal, "F9",
                         S.SP_ComputerIcon)
-        self.a_tree = A("Baumansicht", lambda on: self.left_split.setVisible(on), "Ctrl+B", checkable=True)
-        self.a_tree.setChecked(True)
+        self.a_tree = A("Baumansicht", self.set_tree_visible, "Ctrl+B", checkable=True)
         self.a_bm_panel = A("Lesezeichen-Leiste", self.set_bookmarks_visible, None, checkable=True)
         self.a_swap = A("Ansichten tauschen", self.swap_panels, "Ctrl+U")
         self.a_same = A("Gleiches Verzeichnis im anderen Fenster", self.same_dir, "Ctrl+=")
@@ -576,7 +576,26 @@ class MainWindow(QMainWindow):
 
     # -- Öffnen -------------------------------------------------------------
     def open_file(self, path):
-        """Enter/Doppelklick: erste passende 'Öffnen mit'-Regel, sonst System-Standard."""
+        """Enter/Doppelklick: Programme starten (Skripte nach Rückfrage), sonst erste passende
+        'Öffnen mit'-Regel, sonst System-Standard."""
+        kind = executable_kind(path)
+        if kind == "script":
+            box = QMessageBox(QMessageBox.Question, APP_NAME,
+                              f"„{os.path.basename(path)}“ ist eine ausführbare Textdatei.\n"
+                              "Soll sie ausgeführt oder geöffnet werden?", parent=self)
+            b_run = box.addButton("Ausführen", QMessageBox.AcceptRole)
+            b_open = box.addButton("Öffnen", QMessageBox.ActionRole)
+            box.addButton(QMessageBox.Cancel)
+            box.setDefaultButton(b_open)
+            box.exec()
+            if box.clickedButton() is b_run:
+                kind = "binary"
+            elif box.clickedButton() is not b_open:
+                return
+        if kind == "binary":
+            if not run_executable(path):
+                QMessageBox.warning(self, APP_NAME, f"Programm konnte nicht gestartet werden:\n{native(path)}")
+            return
         rules = matching_rules(load_rules(self.settings), path)
         if rules:
             self.open_with(rules[0]["command"], path)
@@ -982,6 +1001,17 @@ class MainWindow(QMainWindow):
         self.bm_box.setVisible(on)
         self.a_bm_panel.setChecked(on)
         self.settings.setValue("bookmarks_visible", on)
+        self._update_left()
+
+    def set_tree_visible(self, on):
+        """Baumansicht ein/aus; wird nicht gespeichert, beim Start ist sie immer aus."""
+        self.tree_box.setVisible(on)
+        self.a_tree.setChecked(on)
+        self._update_left()
+
+    def _update_left(self):
+        """Linke Spalte nur zeigen, wenn Baumansicht oder Lesezeichen-Leiste eingeschaltet ist."""
+        self.left_split.setVisible(self.a_tree.isChecked() or self.a_bm_panel.isChecked())
 
     def edit_bookmarks(self):
         dlg = BookmarkEditor(self.bookmarks.items_data(), self)
@@ -1104,9 +1134,7 @@ class MainWindow(QMainWindow):
         self.a_shell.setChecked(self.shell_dock.isVisible())
         self.shell_dock.visibilityChanged.connect(self.a_shell.setChecked)
         self.set_shell_enabled(s.value("shell_enabled", False, type=bool))
-        tree_visible = s.value("tree_visible", True, type=bool)
-        self.a_tree.setChecked(tree_visible)
-        self.left_split.setVisible(tree_visible)
+        self.set_tree_visible(False)
         self.set_bookmarks_visible(s.value("bookmarks_visible", False, type=bool))
 
         try:
@@ -1128,7 +1156,12 @@ class MainWindow(QMainWindow):
 
         home = os.path.expanduser("~")
         for i, p in enumerate(self.panels):
-            path = start_paths[i] if i < len(start_paths) else s.value(f"panel{i}", home)
+            if i < len(start_paths):
+                path = start_paths[i]
+            elif s.value("restore_dirs", False, type=bool):
+                path = s.value(f"panel{i}", home)
+            else:
+                path = home
             if not path or not os.path.isdir(path):
                 path = home
             p.set_path(path, record=False)
@@ -1152,7 +1185,6 @@ class MainWindow(QMainWindow):
         s.setValue("state", self.saveState())
         s.setValue("split", self.split.saveState())
         s.setValue("left_split", self.left_split.saveState())
-        s.setValue("tree_visible", self.a_tree.isChecked())
         for i, p in enumerate(self.panels):
             s.setValue(f"panel{i}", p.path)
             s.setValue(f"header{i}", p.header_state())

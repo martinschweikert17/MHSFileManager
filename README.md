@@ -6,7 +6,8 @@ sollte ebenfalls funktionieren).
 
 ## Funktionen
 
-- **Baumansicht** (links), daneben **zwei Dateiansichten**
+- **Zwei Dateiansichten**, links davon auf Wunsch eine **Baumansicht** (Strg+B oder *Ansicht → Baumansicht*,
+  beim Start immer aus)
 - **Lesezeichen**:
   - Strg+D zeigt sie als Auswahlliste an der aktiven Ansicht. Die ersten neun lassen sich dort mit 1…9
     wählen, Strg+1…9 öffnet sie direkt.
@@ -60,6 +61,12 @@ sollte ebenfalls funktionieren).
   - Suche mit Strg+F, weitersuchen mit F3
   - Zeilenumbruch mit W, Zoom mit + / - / 0
   - N / P springen zur nächsten / vorigen Datei, Esc schließt
+- **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
+  gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten
+  wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
+- **Startverzeichnisse**: Standardmäßig starten beide Ansichten im persönlichen Ordner. Unter
+  *Optionen → Einstellungen* lässt sich einschalten, dass die zuletzt angezeigten Verzeichnisse wieder
+  geöffnet werden.
 - **Öffnen mit …**: Enter bzw. Doppelklick benutzt standardmäßig die System-Standardanwendung. Das lässt sich
   pro Dateityp ändern:
   - Kontextmenü → *Öffnen mit* → *Als Standard für \*.ext festlegen*

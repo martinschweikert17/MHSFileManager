@@ -34,6 +34,10 @@ class SettingsDialog(QDialog):
         self.drop_ask.setToolTip("Ausgeschaltet: Drag && Drop kopiert, mit Shift wird verschoben.")
         self.drop_ask.setChecked(s.value("drop_ask", True, type=bool))
         form.addRow("", self.drop_ask)
+        self.restore_dirs = QCheckBox("Beim Start die zuletzt angezeigten Verzeichnisse öffnen")
+        self.restore_dirs.setToolTip("Ausgeschaltet: Beide Ansichten starten im persönlichen Ordner.")
+        self.restore_dirs.setChecked(s.value("restore_dirs", False, type=bool))
+        form.addRow("", self.restore_dirs)
         self.shell_on = QCheckBox("Shellbereich verfügbar machen (F12)")
         self.shell_on.setChecked(win.shell_enabled)
         form.addRow("", self.shell_on)
@@ -145,6 +149,7 @@ class SettingsDialog(QDialog):
         if self.auto.isChecked() != w.auto_refresh:
             w.set_auto_refresh(self.auto.isChecked())
         s.setValue("drop_ask", self.drop_ask.isChecked())
+        s.setValue("restore_dirs", self.restore_dirs.isChecked())
         if self.shell_on.isChecked() != w.shell_enabled:
             w.set_shell_enabled(self.shell_on.isChecked())
         w.history.configure(self.hist_on.isChecked(), self.hist_max.value())
