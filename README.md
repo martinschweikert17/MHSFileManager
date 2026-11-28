@@ -52,6 +52,7 @@ sollte ebenfalls funktionieren).
     Stimmt ein gespeichertes Passwort nicht mehr, wird gefragt und danach das neue gespeichert.
   - Verbundene Netzlaufwerke stehen auch in der Laufwerksauswahl, *Netzwerk → Trennen* trennt sie.
   - Hoch- und Herunterladen = Kopieren/Verschieben zwischen den Ansichten (F5/F6, Drag & Drop)
+  - Beispiele für NAS, Webserver und SSH-Hosts: siehe [Netzwerkverbindungen: Beispiele](#netzwerkverbindungen-beispiele)
 
   Technisch hängt `gio` (gvfs) die Verbindung ein, die Dateien erscheinen dann unter
   `/run/user/<uid>/gvfs/`. Änderungen, die andere auf dem Server machen, zeigt Strg+R an, weil sie
@@ -99,6 +100,64 @@ sollte ebenfalls funktionieren).
   - Menü *Verlauf* und der Knopf ▾ neben der Pfadzeile
   - unter *Optionen → Einstellungen* abschaltbar (dabei wird der gespeicherte Verlauf gelöscht)
   - die Anzahl der Einträge ist einstellbar
+
+## Netzwerkverbindungen: Beispiele
+
+Anlegen unter *Netzwerk → Verbindungen … → Neu*. Felder, die hier nicht genannt sind, bleiben leer bzw.
+auf „Standard“. Die Zeile *Adresse* im Dialog zeigt, was daraus wird.
+
+**Synology-NAS über SMB** (bei Synology ab Werk eingeschaltet)
+
+| Feld | Eintrag |
+|---|---|
+| Art | SMB / Windows-Freigabe |
+| Server | `diskstation` oder die IP-Adresse, z.B. `192.168.1.20` |
+| Freigabe/Pfad | `home` (eigene Dateien) oder z.B. `photo`, `home/Fotos`; leer lassen oder *Freigaben abrufen …* zeigt die Auswahl |
+| Benutzer | DSM-Benutzer, z.B. `martin` |
+| Passwort | eintragen und *Passwort im Schlüsselbund speichern* anhaken, oder leer lassen (wird beim Verbinden abgefragt) |
+
+→ Adresse `smb://<benutzer>@diskstation/home`
+
+**Host aus `~/.ssh/config` über SFTP** – z.B. mit diesem Eintrag in `~/.ssh/config`:
+
+```
+Host meinserver
+    HostName 203.0.113.10
+    User ubuntu
+    IdentityFile ~/.ssh/id_ed25519
+```
+
+| Feld | Eintrag |
+|---|---|
+| Art | SFTP (SSH) |
+| Server | `meinserver` (der Name hinter `Host`) |
+| Port, Benutzer, Passwort | **leer** lassen – `ssh` nimmt Adresse, Benutzer, Port und Schlüssel aus `~/.ssh/config` |
+| Pfad | optional, z.B. `home/ubuntu` als Startverzeichnis |
+
+→ Adresse `sftp://meinserver/`. Mit einem Schlüssel ohne Passphrase (oder im ssh-agent) verbindet das ohne
+Rückfrage. Ein hier eingetragener Benutzer oder Port würde die Angaben aus `~/.ssh/config` überschreiben.
+
+**Webserver über SFTP mit Passwort**
+
+| Feld | Eintrag |
+|---|---|
+| Art | SFTP (SSH) |
+| Server | `www.example.com` |
+| Port | nur wenn abweichend, z.B. `2222` |
+| Pfad | z.B. `var/www/html` |
+| Benutzer / Passwort | Zugangsdaten des Hosters |
+
+→ Adresse `sftp://deploy@www.example.com:2222/var/www/html`. Hochladen: lokalen Ordner in der einen Ansicht,
+Webserver in der anderen öffnen, Dateien markieren und F5 drücken.
+
+**Nextcloud über WebDAV**
+
+| Feld | Eintrag |
+|---|---|
+| Art | WebDAV über HTTPS |
+| Server | `cloud.example.com` |
+| Pfad | `remote.php/dav/files/BENUTZER` |
+| Benutzer / Passwort | Nextcloud-Benutzer und ein App-Passwort (*Einstellungen → Sicherheit*) |
 
 ## Installation
 
