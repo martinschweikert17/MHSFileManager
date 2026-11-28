@@ -1,2 +1,5 @@
 __version__ = "0.1"
 APP_NAME = "MHSFileManager"
+AUTHOR = "Martin Schweikert"
+AUTHOR_MAIL = "martinschweikert@gmx.ch"
+HOMEPAGE = "https://github.com/martinschweikert17/MHSFileManager"

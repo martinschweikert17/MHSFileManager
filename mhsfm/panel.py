@@ -919,8 +919,25 @@ class FilePanel(QWidget):
             hdr.resizeSection(DESC_COL, 260)
         self.model.refresh_descriptions()
         self.view.viewport().update()
+        if on:
+            self.fit_desc_column()
         if fit:
             QTimer.singleShot(0, self.fit_name_column)
+
+    def fit_desc_column(self):
+        """Spalte „Beschreibung“ so breit wie die längste Beschreibung im Ordner (mindestens 120 Pixel) –
+        ist das breiter als die Ansicht, erscheint unten der Rollbalken statt abgeschnittenem Text."""
+        if not self.show_desc:
+            return
+        root = self.view.rootIndex()
+        fm = self.view.fontMetrics()
+        widest = 0
+        for r in range(self.model.rowCount(root)):
+            d = self.model.description(self.model.index(r, 0, root))
+            if d:
+                widest = max(widest, fm.horizontalAdvance(d))
+        header_w = self.view.header().sectionSizeFromContents(DESC_COL).width()
+        self.view.header().resizeSection(DESC_COL, max(120, header_w, widest + 24))
 
     def fit_name_column(self):
         """Namensspalte so breit machen, dass die Spalten die Ansicht genau füllen."""
@@ -1019,6 +1036,7 @@ class FilePanel(QWidget):
         if self.path is not None and clean(loaded) == self.path:
             hdr = self.view.header()
             self.model.sort(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
+            self.fit_desc_column()
             self._apply_selection()
             self.statusChanged.emit()
 

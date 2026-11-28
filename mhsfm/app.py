@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
-from . import APP_NAME, archive, descriptions, desktop_entry, remote
+from . import APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, descriptions, desktop_entry, remote
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -477,8 +477,7 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu("&Hilfe")
         m.addAction("Tastenkürzel", self.show_keys)
-        m.addAction(f"Über {APP_NAME}", lambda: QMessageBox.about(
-            self, APP_NAME, f"<b>{APP_NAME}</b> {VERSION}<br>Einfacher, schneller Dateimanager."))
+        m.addAction(f"Über {APP_NAME}", self.show_about)
 
         tb = QToolBar("Werkzeugleiste")
         self.toolbar = tb
@@ -1073,6 +1072,7 @@ class MainWindow(QMainWindow):
                 errors.append(f"{os.path.basename(p)}: {e.strerror or e}")
         for panel in self.panels:
             panel.model.refresh_descriptions(paths)
+            panel.fit_desc_column()
         if errors:
             QMessageBox.warning(self, APP_NAME, "Beschreibung konnte nicht gespeichert werden:\n\n"
                                 + "\n".join(errors[:20]))
@@ -1587,6 +1587,20 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, f"Startmenü-Eintrag konnte nicht entfernt werden:\n\n{e}")
             return
         self.statusBar().showMessage("Startmenü-Eintrag entfernt", 4000)
+
+    def show_about(self):
+        box = QMessageBox(self)
+        box.setWindowTitle(f"Über {APP_NAME}")
+        box.setIconPixmap(app_icon().pixmap(64, 64))
+        box.setTextFormat(Qt.RichText)
+        box.setText(
+            f"<b>{APP_NAME}</b> {VERSION}<br>Einfacher, schneller Dateimanager.<br><br>"
+            f"Von {AUTHOR}<br>"
+            f'<a href="mailto:{AUTHOR_MAIL}">{AUTHOR_MAIL}</a><br>'
+            f'<a href="{HOMEPAGE}">{HOMEPAGE.split("//", 1)[1]}</a>')
+        box.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        box.setStandardButtons(QMessageBox.Ok)
+        run_modal(box)
 
     def show_keys(self):
         QMessageBox.information(self, "Tastenkürzel", """

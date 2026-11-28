@@ -35,7 +35,8 @@ sollte ebenfalls funktionieren).
 - **Beschreibungen** zu Dateien und Ordnern (wie früher bei 4DOS), ohne Datenbank:
   - *Beschreibung …* (Strg+Z, Kontextmenü, *Datei*) bearbeitet die Beschreibung der markierten Einträge
     bzw. des Eintrags unter dem Cursor; bei mehreren bekommen alle dieselbe. Leer lassen entfernt sie.
-  - *Ansicht → Spalte Beschreibung* blendet eine Spalte dafür ein (Standard: aus). Unabhängig davon zeigt
+  - *Ansicht → Spalte Beschreibung* blendet eine Spalte dafür ein (Standard: aus). Sie ist so breit wie die
+    längste Beschreibung im Ordner; passt das nicht in die Ansicht, erscheint unten ein Rollbalken. Unabhängig davon zeigt
     der Tooltip über dem Namen eine vorhandene Beschreibung, ebenso der Eigenschaften-Dialog.
   - Gespeichert wird **am Objekt selbst**: unter Linux als erweitertes Attribut `user.xdg.comment`
     (Freedesktop-Standard, zeigt z.B. auch Dolphin), unter Windows als NTFS-Datenstrom `datei:comment`.
@@ -368,9 +369,9 @@ python build.py --dir     # Ordner dist/MHSFileManager/ (startet schneller)
 python build.py --install # bauen, nach ~/bin kopieren, Startmenü-Eintrag aktualisieren
 ```
 
-Die Version (*Hilfe → Über*) besteht aus Versionsnummer und Git-Commit, z.B. `0.1 (6fff446)`. Ein
-`-dirty` dahinter heißt: Beim Start bzw. Bauen gab es noch nicht committete Änderungen. Für eine saubere
-Programmdatei also erst committen, dann bauen.
+*Hilfe → Über* zeigt Version, Autor, Kontaktadresse und den Link zum GitHub-Projekt. Die Version besteht
+aus Versionsnummer und Git-Commit, z.B. `0.1 (6fff446)`. Ein `-dirty` dahinter heißt: Beim Start bzw. Bauen
+gab es noch nicht committete Änderungen. Für eine saubere Programmdatei also erst committen, dann bauen.
 
 In PyCharm gibt es dafür die Run-Configuration **Build Binary**. Sie benutzt den Projekt-Interpreter,
 der deshalb auf `.venv` eingestellt sein muss. PyInstaller baut immer für das laufende System, eine
