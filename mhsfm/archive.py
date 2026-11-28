@@ -80,6 +80,29 @@ CREATE_FORMATS = [("zip", "ZIP", ".zip"), ("tar.gz", "TAR mit gzip", ".tar.gz"),
                   ("tar.xz", "TAR mit xz (klein, langsamer)", ".tar.xz"), ("tar.bz2", "TAR mit bzip2", ".tar.bz2"),
                   ("tar", "TAR (unkomprimiert)", ".tar"), ("7z", "7z (sehr klein, braucht 7z)", ".7z")]
 
+# Kompressionsstufen: (Schlüssel, Bezeichnung). Normal entspricht der Voreinstellung der Werkzeuge.
+LEVELS = [("store", "Ohne Kompression (am schnellsten)"), ("fast", "Schnell"), ("normal", "Normal"),
+          ("small", "Klein (langsam)")]
+_ZIP_LEVEL = {"fast": 1, "normal": 6, "small": 9}
+_GZ_LEVEL = {"store": 0, "fast": 1, "normal": 6, "small": 9}
+_BZ2_LEVEL = {"store": 1, "fast": 1, "normal": 9, "small": 9}  # bzip2: 1–9, Standard 9
+_XZ_PRESET = {"store": 0, "fast": 1, "normal": 6, "small": 9}
+_7Z_LEVEL = {"store": 0, "fast": 1, "normal": 5, "small": 9}
+
+
+def levels(fmt):
+    """Wählbare Stufen für ein Format (leer: keine Wahl, z.B. TAR)."""
+    if fmt == "tar":
+        return []
+    if fmt == "tar.bz2":
+        return [lv for lv in LEVELS if lv[0] != "store"]
+    return LEVELS
+
+
+def can_encrypt(fmt):
+    """Verschlüsseln mit Passwort geht für ZIP und 7z – geschrieben wird dann mit 7z."""
+    return fmt in ("zip", "7z") and seven_zip() is not None
+
 
 def seven_zip():
     """Pfad zum 7z-Programm oder None."""
@@ -316,6 +339,10 @@ def _zip_extract(path, dest, members, overwrite, job, password):
             try:
                 with zf.open(i, pwd=pwd) as src, open(target, "wb") as dst:
                     done = _copy_stream(src, dst, job, done, total, n)
+            except (NotImplementedError, zipfile.BadZipFile) as e:  # z.B. AES-verschlüsselt (vor RuntimeError:
+                if os.path.exists(target):                           # NotImplementedError ist eine davon)
+                    os.remove(target)
+                raise _Fallback7z(str(e)) from None
             except RuntimeError as e:  # verschlüsselt, kein/falsches Passwort
                 if os.path.exists(target):
                     os.remove(target)
@@ -323,10 +350,6 @@ def _zip_extract(path, dest, members, overwrite, job, password):
                 if "password" in msg or "encrypted" in msg:
                     raise NeedPassword(wrong=bool(password)) from None
                 raise
-            except (NotImplementedError, zipfile.BadZipFile) as e:  # z.B. AES-verschlüsselt
-                if os.path.exists(target):
-                    os.remove(target)
-                raise _Fallback7z(str(e)) from None
             t = time.mktime(i.date_time + (0, 0, -1))
             try:
                 os.utime(target, (t, t))
@@ -358,13 +381,17 @@ def _zip_rewrite(path, job, keep=lambda n: True, rename=lambda n: n, add=()):
     _replace_atomically(path, write)
 
 
-def _zip_add_file(zf, path, arcname, job, done, total):
+def _zip_add_file(zf, path, arcname, job, done, total, level="normal"):
     job.check()
     if os.path.isdir(path) and not os.path.islink(path):
         zf.write(path, arcname + "/")
         return done
     info = zipfile.ZipInfo.from_file(path, arcname)
-    info.compress_type = zipfile.ZIP_DEFLATED
+    if level == "store":
+        info.compress_type = zipfile.ZIP_STORED
+    else:
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info._compresslevel = _ZIP_LEVEL.get(level, 6)  # ZipFile.open(info) übernimmt sonst keine Stufe
     with open(path, "rb") as src, zf.open(info, "w") as dst:
         return _copy_stream(src, dst, job, done, total, arcname)
 
@@ -551,15 +578,35 @@ def _7z_extract(path, dest, members, overwrite, job, password):
             os.remove(lst)
 
 
+def _zip_encrypted(path):
+    with zipfile.ZipFile(path) as zf:
+        return any(i.flag_bits & 0x1 for i in zf.infolist())
+
+
+def _check_password(path, password):
+    """Vor dem Hinzufügen zu einem verschlüsselten Archiv: Passwort an der kleinsten Datei prüfen – sonst
+    würden die neuen Dateien mit einem falschen Passwort verschlüsselt."""
+    if not password:
+        raise NeedPassword(wrong=False)
+    files = [e for e in _7z_entries(path, password)[0] if not e.is_dir]
+    if files:
+        _7z_run(["t", os.path.abspath(path), min(files, key=lambda e: e.size).name], password=password)
+
+
 def _7z_modify(path, job, delete=(), renames=(), add=(), password=None):
+    """Ändern mit 7z (auch für verschlüsselte ZIPs). Mit Passwort bleibt die Verschlüsselung erhalten:
+    bei 7z samt Dateinamen, bei ZIP mit AES-256 für neue Dateien."""
+    enc = []
+    if password:
+        enc = ["-mhe=on"] if kind(path) == "7z" else ["-mem=AES256"]
     if delete:
         lst = _listfile(delete)
         try:
-            _7z_run(["d", "-scsUTF-8", f"-i@{lst}", os.path.abspath(path)], job, password)
+            _7z_run(["d", "-scsUTF-8", f"-i@{lst}"] + enc + [os.path.abspath(path)], job, password)
         finally:
             os.remove(lst)
     if renames:
-        args = ["rn", os.path.abspath(path)]
+        args = ["rn"] + enc + [os.path.abspath(path)]
         for old, new in renames:
             args += [old, new]
         _7z_run(args, job, password)
@@ -568,7 +615,8 @@ def _7z_modify(path, job, delete=(), renames=(), add=(), password=None):
         for p, arc_dir in add:
             by_parent.setdefault((os.path.dirname(os.path.abspath(p)), arc_dir), []).append(os.path.basename(p))
         for (parent, arc_dir), names in by_parent.items():
-            _7z_run(["a", os.path.abspath(path)] + [os.path.join(".", n) for n in names], job, password, cwd=parent)
+            _7z_run(["a"] + enc + [os.path.abspath(path)] + [os.path.join(".", n) for n in names], job, password,
+                    cwd=parent)
             if arc_dir:
                 entries, _e = _7z_entries(path, password)
                 pairs = []
@@ -577,7 +625,7 @@ def _7z_modify(path, job, delete=(), renames=(), add=(), password=None):
                     if top in names and not e.name.startswith(arc_dir + "/"):
                         pairs += [e.name, f"{arc_dir}/{e.name}"]
                 if pairs:
-                    _7z_run(["rn", os.path.abspath(path)] + pairs, job, password)
+                    _7z_run(["rn"] + enc + [os.path.abspath(path)] + pairs, job, password)
 
 
 # -- Einzeldatei (.gz/.bz2/.xz) --------------------------------------------------------------------
@@ -644,16 +692,31 @@ def extract(path, dest, members=None, overwrite=False, job=None, password=None):
     raise ArchiveError("Kein unterstütztes Archivformat.")
 
 
-def create(path, fmt, sources, job=None):
-    """Neues Archiv path im Format fmt (siehe CREATE_FORMATS) aus Dateien/Ordnern sources."""
+def create(path, fmt, sources, job=None, level="normal", password=None):
+    """Neues Archiv path im Format fmt (siehe CREATE_FORMATS) aus Dateien/Ordnern sources.
+    level: siehe LEVELS. password (nur ZIP/7z, braucht 7z): AES-256; bei 7z auch die Dateinamen."""
     job = job or Job()
     total, done = _sources_size(sources), 0
-    if fmt == "7z":
+    if fmt == "7z" or (fmt == "zip" and password):
+        # in eine neue Datei schreiben (7z würde zu einem vorhandenen Archiv hinzufügen) und dann ersetzen
+        tmp = os.path.join(os.path.dirname(os.path.abspath(path)), f".mhsfm-{os.getpid()}-{os.path.basename(path)}")
+        opts = ["-t7z" if fmt == "7z" else "-tzip", f"-mx={_7Z_LEVEL.get(level, 5)}"]
+        if password:
+            opts.append("-mhe=on" if fmt == "7z" else "-mem=AES256")
         by_parent = {}
         for s in sources:
             by_parent.setdefault(os.path.dirname(os.path.abspath(s)), []).append(os.path.basename(s.rstrip("/\\")))
-        for parent, names in by_parent.items():
-            _7z_run(["a", "-t7z", os.path.abspath(path)] + [os.path.join(".", n) for n in names], job, cwd=parent)
+        try:
+            for parent, names in by_parent.items():
+                _7z_run(["a"] + opts + [tmp] + [os.path.join(".", n) for n in names], job,
+                        password=password, cwd=parent)
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
         return
 
     def write(tmp):
@@ -661,10 +724,15 @@ def create(path, fmt, sources, job=None):
         if fmt == "zip":
             with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
                 for p, a in _walk_sources(sources):
-                    done = _zip_add_file(zf, p, a, job, done, total)
+                    done = _zip_add_file(zf, p, a, job, done, total, level)
         else:
             comp = fmt.split(".", 1)[1] if "." in fmt else ""
-            with tarfile.open(tmp, f"w:{comp}" if comp else "w") as tf:
+            kw = {}
+            if comp in ("gz", "bz2"):
+                kw["compresslevel"] = (_GZ_LEVEL if comp == "gz" else _BZ2_LEVEL).get(level, 6)
+            elif comp == "xz":
+                kw["preset"] = _XZ_PRESET.get(level, 6)
+            with tarfile.open(tmp, f"w:{comp}" if comp else "w", **kw) as tf:
                 for p, a in _walk_sources(sources):
                     done = _tar_add(tf, p, a, job, done, total)
 
@@ -689,12 +757,23 @@ def _umask():
     return m
 
 
+def _need_7z_for_encrypted_zip():
+    """Verschlüsselte ZIPs ändert 7z (Python kann sie nicht neu schreiben)."""
+    if not seven_zip():
+        raise ArchiveError("Verschlüsselte ZIP-Archive lassen sich nur mit 7z ändern (Paket p7zip-full bzw. 7-Zip).")
+    return "7z"
+
+
 def add(path, files, arc_dir="", job=None, password=None):
     """Dateien/Ordner (samt Inhalt) in den Ordner arc_dir des Archivs aufnehmen; gleichnamige ersetzen."""
     job = job or Job()
     arc_dir = _norm(arc_dir)
     k = kind(path)
+    if k == "zip" and _zip_encrypted(path):
+        k = _need_7z_for_encrypted_zip()
     if k == "7z":
+        if _7z_entries(path, password)[1]:
+            _check_password(path, password)
         return _7z_modify(path, job, add=[(f, arc_dir) for f in files], password=password)
     pairs = [(p, f"{arc_dir}/{a}" if arc_dir else a) for p, a in _walk_sources(files)]
     if k == "zip":
@@ -709,6 +788,8 @@ def delete(path, members, job=None, password=None):
     job = job or Job()
     sel = _selected(None, members)
     k = kind(path)
+    if k == "zip" and _zip_encrypted(path):
+        k = _need_7z_for_encrypted_zip()
     if k == "7z":
         entries, _e = _7z_entries(path, password)
         return _7z_modify(path, job, delete=[e.name for e in entries if sel(e.name)], password=password)
@@ -727,6 +808,8 @@ def rename(path, old, new, job=None, password=None):
     def ren(n):
         return new + n[len(old):] if n == old or n.startswith(old + "/") else n
     k = kind(path)
+    if k == "zip" and _zip_encrypted(path):
+        k = _need_7z_for_encrypted_zip()
     if k == "7z":
         entries, _e = _7z_entries(path, password)
         pairs = [(e.name, ren(e.name)) for e in entries if ren(e.name) != e.name]

@@ -40,7 +40,8 @@ sollte ebenfalls funktionieren).
     ausgeblendet sind (z.B. `~/.co` → `~/.config`).
   - `~` und Umgebungsvariablen werden aufgelöst.
 - **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
-  Dunkel (FlatLaf Dark)
+  Dunkel (FlatLaf Dark). Alle Menüs (Menüleiste, Kontextmenüs, Auswahllisten wie Strg+D) haben einen
+  farbigen Rahmen und einen zart getönten Hintergrund, damit sie sich von der Dateiliste abheben.
 - **Archive** ansehen, entpacken, erzeugen und ändern:
   - ZIP und TAR (`.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`) eingebaut, 7z über das Programm `7z`
     (Paket `p7zip-full` bzw. 7-Zip). RAR, ISO und CAB lassen sich mit `7z` ansehen und entpacken, aber nicht
@@ -52,15 +53,21 @@ sollte ebenfalls funktionieren).
   - **Entpacken** (Alt+E oder Alt+F9, Kontextmenü): Ziel wählbar, vorgeschlagen ist das Verzeichnis der
     anderen Ansicht; auf Wunsch in einen neuen Ordner mit dem Archivnamen. *Hier entpacken* legt diesen
     Ordner nur an, wenn das Archiv nicht schon genau einen Ordner enthält.
-  - **Archiv erstellen** (Alt+P oder Alt+F5, Kontextmenü) aus der Auswahl: Name, Format und Zielordner wählbar
-  - Verschlüsselte ZIP- und 7z-Archive: das Passwort wird abgefragt
+  - **Archiv erstellen** (Alt+P oder Alt+F5, Kontextmenü) aus der Auswahl: Name, Format, Zielordner und
+    - *Kompression*: Ohne (am schnellsten), Schnell, Normal, Klein (langsam). TAR packt nur zusammen.
+    - *Passwort* (nur ZIP und 7z, braucht 7z): AES-256. Bei 7z sind auch die Dateinamen verschlüsselt,
+      bei ZIP bleiben sie lesbar. Leer lassen = unverschlüsselt.
+    - Format und Kompression werden für das nächste Mal gemerkt, das Passwort nicht.
+  - Verschlüsselte ZIP- und 7z-Archive: das Passwort wird beim Öffnen, Entpacken oder Ändern abgefragt.
+    Beim Hinzufügen wird es vorher geprüft, und die neuen Dateien werden ebenfalls verschlüsselt.
   - Beispiele: siehe [Archive: Beispiele](#archive-beispiele)
 - **Netzwerk**: Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk* (Unterschiede unter Windows:
   siehe [Windows](#windows)):
   - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
     und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer
   - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Die
-    Verbindung bleibt bis zum Trennen oder Abmelden bestehen.
+    Verbindung bleibt bis zum Trennen oder Abmelden bestehen. Während des Verbindungsaufbaus zeigt der
+    Mauszeiger eine Sanduhr (nicht bei Passwortabfragen).
   - Passwort: wird beim Verbinden abgefragt oder auf Wunsch im Schlüsselbund des Systems gespeichert
     (GNOME-Schlüsselbund/KWallet, unter Windows die Anmeldeinformationsverwaltung), nie in der
     Konfigurationsdatei. Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort.
@@ -179,8 +186,23 @@ Webserver in der anderen öffnen, Dateien markieren und F5 drücken.
 → `~/Schreibtisch/Fotos-Urlaub.zip`. Bei mehreren markierten Elementen schlägt der Dialog den Namen des
 Ordners vor, in dem sie liegen.
 
-**Backup klein packen:** Ordner markieren, Alt+P, Format *TAR mit xz* → `projekt.tar.xz`
-(Rechte und symbolische Links bleiben erhalten, anders als bei ZIP).
+**Backup klein packen:** Ordner markieren, Alt+P, Format *TAR mit xz*, Kompression *Klein* →
+`projekt.tar.xz` (Rechte und symbolische Links bleiben erhalten, anders als bei ZIP).
+
+**Schnell viel zusammenpacken:** z.B. bereits komprimierte Fotos oder Videos – Format *ZIP*, Kompression
+*Ohne* oder *Schnell*: kaum größer als *Normal*, aber deutlich schneller.
+
+| Kompression | ZIP / gzip | xz | bzip2 | 7z |
+|---|---|---|---|---|
+| Ohne | gespeichert / Stufe 0 | Preset 0 | – | -mx0 |
+| Schnell | Stufe 1 | Preset 1 | Stufe 1 | -mx1 |
+| Normal | Stufe 6 | Preset 6 | Stufe 9 | -mx5 |
+| Klein | Stufe 9 | Preset 9 | Stufe 9 | -mx9 |
+
+**Vertrauliches verschicken:** Ordner `Steuer-2025` markieren, Alt+P, Format *7z*, Passwort zweimal eingeben
+→ `Steuer-2025.7z`; ohne Passwort sieht man nicht einmal die Dateinamen. Soll der Empfänger mit dem
+Windows-Explorer entpacken, besser kein verschlüsseltes ZIP wählen: AES-256 kann der Explorer nicht,
+7-Zip oder WinRAR schon.
 
 **Download entpacken:** Links `~/Downloads` mit `programm-1.2.tar.gz`, rechts das Zielverzeichnis öffnen,
 Archiv markieren, Alt+E → Ziel ist schon die rechte Ansicht; *In den neuen Ordner „programm-1.2“ entpacken*

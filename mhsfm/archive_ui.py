@@ -223,7 +223,10 @@ class ExtractDialog(QDialog):
 
 # -- Erzeugen --------------------------------------------------------------------------------------
 class CreateDialog(QDialog):
-    def __init__(self, sources, dest, parent=None):
+    """Name, Format, Kompression, Passwort und Ziel für ein neues Archiv. fmt/level: Vorauswahl
+    (z.B. die zuletzt benutzte)."""
+
+    def __init__(self, sources, dest, parent=None, fmt="zip", level="normal"):
         super().__init__(parent)
         self.setWindowTitle("Archiv erstellen")
         form = QFormLayout(self)
@@ -241,6 +244,20 @@ class CreateDialog(QDialog):
         for key, title, ext in A.create_formats():
             self.fmt.addItem(f"{title}  ({ext})", key)
         form.addRow("Format:", self.fmt)
+        self.level = QComboBox()
+        form.addRow("Kompression:", self.level)
+        self.pw = QLineEdit()
+        self.pw.setEchoMode(QLineEdit.Password)
+        self.pw.setPlaceholderText("leer: ohne Verschlüsselung")
+        self.pw2 = QLineEdit()
+        self.pw2.setEchoMode(QLineEdit.Password)
+        self.pw2.setPlaceholderText("Passwort wiederholen")
+        self.pw_note = QLabel()
+        self.pw_note.setWordWrap(True)
+        self.pw_note.setEnabled(False)  # nur als Hinweis (grau)
+        form.addRow("Passwort:", self.pw)
+        form.addRow("", self.pw2)
+        form.addRow("", self.pw_note)
         self.dest = QLineEdit(native(dest))
         form.addRow("Ziel:", _dir_row(self.dest, self))
         self.result_label = QLabel()
@@ -248,7 +265,10 @@ class CreateDialog(QDialog):
         form.addRow("Ergebnis:", self.result_label)
         for w in (self.name, self.dest):
             w.textChanged.connect(self._update)
-        self.fmt.currentIndexChanged.connect(self._update)
+        self.fmt.currentIndexChanged.connect(self._fmt_changed)
+        i = self.fmt.findData(fmt)
+        self.fmt.setCurrentIndex(i if i >= 0 else 0)
+        self._fmt_changed(want_level=level)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Ok).setText("Erstellen")
         bb.accepted.connect(self._accept)
@@ -259,6 +279,38 @@ class CreateDialog(QDialog):
 
     def fmt_key(self):
         return self.fmt.currentData()
+
+    def level_key(self):
+        return self.level.currentData() or "normal"
+
+    def password(self):
+        """Passwort oder None (keine Verschlüsselung)."""
+        return self.pw.text() if self.pw.isEnabled() and self.pw.text() else None
+
+    def _fmt_changed(self, _i=None, want_level=None):
+        fmt = self.fmt_key()
+        want = want_level or self.level.currentData() or "normal"
+        self.level.clear()
+        for key, title in A.levels(fmt):
+            self.level.addItem(title, key)
+        self.level.setEnabled(self.level.count() > 0)
+        if not self.level.count():
+            self.level.addItem("– (TAR packt nur zusammen)")
+        else:
+            i = self.level.findData(want)
+            self.level.setCurrentIndex(i if i >= 0 else self.level.findData("normal"))
+        enc = A.can_encrypt(fmt)
+        for w in (self.pw, self.pw2):
+            w.setEnabled(enc)
+        if enc:
+            self.pw_note.setText("AES-256; bei 7z werden auch die Dateinamen verschlüsselt." if fmt == "7z" else
+                                 "AES-256 (ältere Entpacker wie der Windows-Explorer können das nicht öffnen); "
+                                 "die Dateinamen bleiben lesbar.")
+        elif fmt in ("zip", "7z"):
+            self.pw_note.setText("Verschlüsseln braucht das Programm 7z (Paket p7zip-full bzw. 7-Zip).")
+        else:
+            self.pw_note.setText("Verschlüsseln geht nur mit ZIP oder 7z.")
+        self._update()
 
     def target(self):
         ext = {k: e for k, _t, e in A.CREATE_FORMATS}[self.fmt_key()]
@@ -273,6 +325,11 @@ class CreateDialog(QDialog):
 
     def _accept(self):
         if not self.name.text().strip():
+            return
+        if self.pw.isEnabled() and self.pw.text() != self.pw2.text():
+            QMessageBox.warning(self, self.windowTitle(), "Die beiden Passwörter stimmen nicht überein.")
+            self.pw2.setFocus()
+            self.pw2.selectAll()
             return
         t = self.target()
         if not os.path.isdir(os.path.dirname(t)):

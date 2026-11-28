@@ -76,12 +76,12 @@ def apply_theme(name: str) -> None:
     if name not in _COLORS:  # "system"
         app.setStyle(_default_style)
         app.setPalette(app.style().standardPalette())
-        app.setStyleSheet("")
+        app.setStyleSheet(popup_rules())  # nur die Menüs, sonst bleibt das Systemaussehen
         return
     c = _COLORS[name]
     app.setStyle("Fusion")
     app.setPalette(_palette(c))
-    app.setStyleSheet(_stylesheet(c))
+    app.setStyleSheet(_stylesheet(c) + popup_rules())  # nach setPalette: popup_rules liest die Palette
 
 
 def tint() -> QColor:
@@ -94,15 +94,22 @@ def tint() -> QColor:
 
 
 def style_popup(menu):
-    """Auswahlliste mit Rahmen und zartem Hintergrund, damit sie sich deutlich von der Dateiansicht
-    darunter abhebt. Vor jedem Anzeigen aufrufen, dann folgt sie auch einem Wechsel des Erscheinungsbilds."""
+    """Auswahlliste wie popup_rules() – für Menüs, die schon vor einem Wechsel des Erscheinungsbilds
+    angelegt wurden. Vor jedem Anzeigen aufrufen."""
+    menu.setStyleSheet(popup_rules())
+
+
+def popup_rules():
+    """Menüs (Menüleiste, Kontextmenüs, Auswahllisten) mit Rahmen und zartem Hintergrund, damit sie sich
+    deutlich von der Dateiansicht darunter abheben. Gilt über das Stylesheet der Anwendung für alle Menüs."""
     pal = QApplication.palette()
     hl, hl_text = pal.color(QPalette.Highlight).name(), pal.color(QPalette.HighlightedText).name()
     text, dis = pal.color(QPalette.Text).name(), pal.color(QPalette.Disabled, QPalette.Text).name()
-    menu.setStyleSheet(f"""
+    return (f"""
         QMenu {{ background: {tint().name()}; border: 2px solid {hl}; border-radius: 4px; padding: 4px; }}
         QMenu::item {{ color: {text}; padding: 4px 24px 4px 6px; border-radius: 3px; }}
         QMenu::item:selected {{ background: {hl}; color: {hl_text}; }}
         QMenu::item:disabled {{ color: {dis}; }}
         QMenu::icon {{ padding-left: 6px; }}
-        QMenu::separator {{ height: 1px; background: {hl}; margin: 4px 6px; }}""")
+        QMenu::separator {{ height: 1px; background: {hl}; margin: 4px 6px; }}
+        """)

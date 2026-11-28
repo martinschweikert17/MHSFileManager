@@ -651,19 +651,20 @@ class MainWindow(QMainWindow):
         if not paths:
             self.statusBar().showMessage("Bitte Dateien oder Ordner auswählen.", 3000)
             return
-        dlg = CreateDialog(paths, os.path.dirname(paths[0]), self)
+        dlg = CreateDialog(paths, os.path.dirname(paths[0]), self, fmt=self.settings.value("archive_format", "zip"),
+                           level=self.settings.value("archive_level", "normal"))
         if not run_modal(dlg):
             return
-        target, fmt = dlg.target(), dlg.fmt_key()
-        if fmt == "7z" and os.path.exists(target):
-            os.remove(target)  # 7z würde sonst anhängen; Ersetzen wurde im Dialog bestätigt (ZIP/TAR ersetzen am Ende)
+        target, fmt, level, password = dlg.target(), dlg.fmt_key(), dlg.level_key(), dlg.password()
+        self.settings.setValue("archive_format", fmt)  # Passwort wird nicht gemerkt
+        self.settings.setValue("archive_level", level)
 
         def done(_pw):
             self.refresh_dirs([os.path.dirname(target)])
             if self.active.path and clean(self.active.path) == clean(os.path.dirname(target)):
                 self.active.select_name(os.path.basename(target))
             self.statusBar().showMessage(f"Archiv erstellt: {native(target)}", 5000)
-        run_archive(self, "Archiv erstellen", lambda job, _pw: archive.create(target, fmt, paths, job), done)
+        run_archive(self, "Archiv erstellen", lambda job, _pw: archive.create(target, fmt, paths, job, level, password), done)
 
     def unpack_selected(self, paths=None, here=False):
         """Ausgewählte Archive entpacken: mit Zielauswahl oder (here) neben das Archiv."""
@@ -1186,6 +1187,16 @@ class MainWindow(QMainWindow):
             self.navigate(path)
             return
         who = f"{conn.get('user')}@{conn.get('host')}" if conn.get("user") else conn.get("host", "")
+        busy = False
+
+        def set_busy(on):
+            """Sanduhr, solange die Verbindung aufgebaut wird – nicht während Rückfragen."""
+            nonlocal busy
+            if on and not busy:
+                QApplication.setOverrideCursor(Qt.WaitCursor)
+            elif busy and not on:
+                QApplication.restoreOverrideCursor()
+            busy = on
 
         def ask_password(retry):
             nonlocal known_pw, typed_pw
@@ -1194,7 +1205,9 @@ class MainWindow(QMainWindow):
                 return pw
             text = (f"Anmeldung fehlgeschlagen. Passwort für {who} erneut eingeben:" if retry
                     else f"Passwort für {who}:")
+            set_busy(False)
             pw, ok = QInputDialog.getText(self, conn.get("name", APP_NAME), text, QLineEdit.Password)
+            set_busy(ok)
             typed_pw = pw if ok else None
             return typed_pw
 
@@ -1204,7 +1217,9 @@ class MainWindow(QMainWindow):
             box = QMessageBox(QMessageBox.Question, conn.get("name", APP_NAME), text or "Bitte auswählen:",
                               parent=self)
             buttons = [box.addButton(c, QMessageBox.ActionRole) for c in choices]
+            set_busy(False)
             run_modal(box)
+            set_busy(True)
             return buttons.index(box.clickedButton()) if box.clickedButton() in buttons else None
 
         target = self.active
@@ -1222,22 +1237,29 @@ class MainWindow(QMainWindow):
                 remote.store_password(remote.secret_id(conn), typed_pw)
             if ok:
                 open_when_ready(30)
-            elif msg:
+                return
+            set_busy(False)
+            if msg:
                 QMessageBox.warning(self, APP_NAME, f"Verbindung zu {url} fehlgeschlagen:\n\n{msg}")
 
         def open_when_ready(tries):
             """gio meldet Erfolg, kurz bevor das Verzeichnis unter gvfs erscheint – bis zu 3 s warten."""
             p = remote.local_path(url)
             if p:
-                target.set_path(p)
-                target.view.setFocus()
+                try:
+                    target.set_path(p)  # das erste Einlesen über das Netz dauert auch noch etwas
+                    target.view.setFocus()
+                finally:
+                    QTimer.singleShot(0, lambda: set_busy(False))
             elif tries > 0:
                 QTimer.singleShot(100, lambda: open_when_ready(tries - 1))
             else:
+                set_busy(False)
                 why = "" if IS_WIN else " (läuft gvfsd-fuse?)"
                 QMessageBox.warning(self, APP_NAME, f"Verbunden mit {url}, aber das Verzeichnis dazu ist nicht "
                                     f"erschienen{why}.")
         mounter.finished.connect(done)
+        set_busy(True)
         mounter.start()
 
     def _choose_share(self, conn):
