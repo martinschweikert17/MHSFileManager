@@ -55,9 +55,18 @@ def main():
         args += ["--icon", _make_ico()]
     for m in EXCLUDE:
         args += ["--exclude-module", m]
-    PyInstaller.__main__.run(args)
+    # Git-ID ins Programm schreiben (dort gibt es kein git); danach wieder entfernen
+    from mhsfm.version import git_id
+    info = os.path.join(ROOT, "mhsfm", "_build_info.py")
+    gid = git_id(ROOT)
+    with open(info, "w", encoding="utf-8") as f:
+        f.write(f"GIT_ID = {gid!r}\n")
+    try:
+        PyInstaller.__main__.run(args)
+    finally:
+        os.remove(info)
     out = os.path.join(ROOT, "dist", NAME if onedir else NAME + (".exe" if os.name == "nt" else ""))
-    print(f"\nFertig: {out}")
+    print(f"\nFertig: {out}  (Version {gid or '?'})")
 
 
 if __name__ == "__main__":

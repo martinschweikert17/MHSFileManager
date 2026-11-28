@@ -5,13 +5,13 @@ import sys
 
 from PySide6.QtCore import (QEvent, QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
                             Qt, Slot)
-from PySide6.QtGui import QAction, QActionGroup, QCursor, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QGuiApplication, QIcon, QKeySequence, QPalette
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
                                QDockWidget, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
-from . import APP_NAME, __version__
+from . import APP_NAME
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import History
 from .icon import app_icon
@@ -22,6 +22,7 @@ from .properties import PropertiesDialog
 from .settings_dialog import SettingsDialog
 from .shell import ShellWidget
 from .theme import THEMES, apply_theme
+from .version import VERSION
 from .viewer import Viewer
 
 IS_WIN = sys.platform.startswith("win")
@@ -42,6 +43,25 @@ class BookmarkList(QListWidget):
         self.itemClicked.connect(lambda it: self.win.navigate(it.data(Qt.UserRole)))
         self.model().rowsMoved.connect(lambda *_: self.win.save_bookmarks())
         self.setToolTip("Lesezeichen – Klick öffnet im aktiven Fenster")
+        self._tint = None
+        self._apply_tint()
+
+    def _apply_tint(self):
+        """Zarter Hintergrund (Grundfarbe mit etwas Markierungsfarbe), damit die Leiste sich vom
+        Verzeichnisbaum abhebt – passend zum hellen wie zum dunklen Erscheinungsbild."""
+        pal = QApplication.palette()
+        base, hl = pal.color(QPalette.Base), pal.color(QPalette.Highlight)
+        a = 0.07 if base.lightness() > 128 else 0.16  # auf dunklem Grund braucht es mehr Farbe
+        c = QColor(round(base.red() * (1 - a) + hl.red() * a), round(base.green() * (1 - a) + hl.green() * a),
+                   round(base.blue() * (1 - a) + hl.blue() * a))
+        if c != self._tint:  # setStyleSheet löst selbst Palettenwechsel aus – nur bei echter Änderung setzen
+            self._tint = c
+            self.setStyleSheet(f"QListWidget {{ background: {c.name()}; }}")
+
+    def changeEvent(self, e):
+        if e.type() in (QEvent.PaletteChange, QEvent.ApplicationPaletteChange):
+            self._apply_tint()
+        super().changeEvent(e)
 
     def add(self, name, path):
         it = QListWidgetItem(name)
@@ -407,7 +427,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&Hilfe")
         m.addAction("Tastenkürzel", self.show_keys)
         m.addAction(f"Über {APP_NAME}", lambda: QMessageBox.about(
-            self, APP_NAME, f"<b>{APP_NAME}</b> {__version__}<br>Einfacher, schneller Dateimanager."))
+            self, APP_NAME, f"<b>{APP_NAME}</b> {VERSION}<br>Einfacher, schneller Dateimanager."))
 
         tb = QToolBar("Werkzeugleiste")
         self.toolbar = tb

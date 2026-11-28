@@ -97,6 +97,10 @@ python build.py           # eine Datei: dist/MHSFileManager bzw. dist\MHSFileMan
 python build.py --dir     # Ordner dist/MHSFileManager/ (startet schneller)
 ```
 
+Die Version (*Hilfe → Über*) besteht aus Versionsnummer und Git-Commit, z.B. `0.1 (6fff446)`. Ein
+`-dirty` dahinter heißt: Beim Start bzw. Bauen gab es noch nicht committete Änderungen. Für eine saubere
+Programmdatei also erst committen, dann bauen.
+
 In PyCharm gibt es dafür die Run-Configuration **Build Binary**. Sie benutzt den Projekt-Interpreter,
 der deshalb auf `.venv` eingestellt sein muss. PyInstaller baut immer für das laufende System, eine
 Windows-`.exe` also unter Windows bauen.

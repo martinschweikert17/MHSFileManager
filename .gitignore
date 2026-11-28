@@ -7,3 +7,4 @@ dist/
 *.spec
 .idea/workspace.xml
 .idea/shelf/
+mhsfm/_build_info.py
