@@ -41,6 +41,20 @@ sollte ebenfalls funktionieren).
   - `~` und Umgebungsvariablen werden aufgelöst.
 - **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
   Dunkel (FlatLaf Dark)
+- **Archive** ansehen, entpacken, erzeugen und ändern:
+  - ZIP und TAR (`.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`) eingebaut, 7z über das Programm `7z`
+    (Paket `p7zip-full` bzw. 7-Zip). RAR, ISO und CAB lassen sich mit `7z` ansehen und entpacken, aber nicht
+    ändern. Einzeln gepackte Dateien (`.gz`, `.bz2`, `.xz`) lassen sich entpacken.
+  - Enter, Doppelklick oder F3 auf ein Archiv öffnet das **Archivfenster** (eine passende „Öffnen mit“-Regel
+    hat Vorrang): Inhalt als Baum, *Entpacken …* (Auswahl oder alles), Datei öffnen per Doppelklick,
+    *Hinzufügen …* (auch per Drag & Drop aus den Ansichten auf einen Ordner im Archiv), *Umbenennen* (F2),
+    *Löschen* (Entf)
+  - **Entpacken** (Alt+E oder Alt+F9, Kontextmenü): Ziel wählbar, vorgeschlagen ist das Verzeichnis der
+    anderen Ansicht; auf Wunsch in einen neuen Ordner mit dem Archivnamen. *Hier entpacken* legt diesen
+    Ordner nur an, wenn das Archiv nicht schon genau einen Ordner enthält.
+  - **Archiv erstellen** (Alt+P oder Alt+F5, Kontextmenü) aus der Auswahl: Name, Format und Zielordner wählbar
+  - Verschlüsselte ZIP- und 7z-Archive: das Passwort wird abgefragt
+  - Beispiele: siehe [Archive: Beispiele](#archive-beispiele)
 - **Netzwerk** (Linux): Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk*:
   - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
     und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer
@@ -159,6 +173,32 @@ Webserver in der anderen öffnen, Dateien markieren und F5 drücken.
 | Pfad | `remote.php/dav/files/BENUTZER` |
 | Benutzer / Passwort | Nextcloud-Benutzer und ein App-Passwort (*Einstellungen → Sicherheit*) |
 
+## Archive: Beispiele
+
+**Ordner als ZIP verschicken:** Ordner `Fotos-Urlaub` markieren, Alt+P, Format *ZIP*, Ziel z.B. `~/Schreibtisch`
+→ `~/Schreibtisch/Fotos-Urlaub.zip`. Bei mehreren markierten Elementen schlägt der Dialog den Namen des
+Ordners vor, in dem sie liegen.
+
+**Backup klein packen:** Ordner markieren, Alt+P, Format *TAR mit xz* → `projekt.tar.xz`
+(Rechte und symbolische Links bleiben erhalten, anders als bei ZIP).
+
+**Download entpacken:** Links `~/Downloads` mit `programm-1.2.tar.gz`, rechts das Zielverzeichnis öffnen,
+Archiv markieren, Alt+E → Ziel ist schon die rechte Ansicht; *In den neuen Ordner „programm-1.2“ entpacken*
+ist nur angehakt, wenn das Archiv nicht ohnehin genau einen Ordner enthält.
+
+**Einzelne Datei aus einem Archiv holen:** Enter auf das Archiv, Datei markieren, *Entpacken …* – oder per
+Doppelklick nur ansehen (wird dazu in einen temporären Ordner entpackt; Änderungen daran landen nicht im
+Archiv).
+
+**Archiv ergänzen:** Archivfenster öffnen und Dateien aus einer Ansicht auf den Zielordner im Baum ziehen
+– gleichnamige Einträge werden ersetzt. Bei ZIP und TAR wird dabei das ganze Archiv neu geschrieben (in eine
+temporäre Datei, das alte wird erst am Ende ersetzt).
+
+**Mehrere Archive auf einmal:** alle markieren, Alt+E → jedes landet in einem eigenen Ordner im Ziel.
+
+Tastenkürzel: Alt+F5 belegt Cinnamon selbst (Fenster wiederherstellen), deshalb gibt es zusätzlich Alt+P
+und Alt+E.
+
 ## Installation
 
 Voraussetzung ist Python 3.9 oder neuer.
@@ -196,7 +236,7 @@ Windows-`.exe` also unter Windows bauen.
 | Taste | Funktion |
 |---|---|
 | Tab | zwischen den Dateiansichten wechseln |
-| Enter / Doppelklick | öffnen (Verzeichnis betreten bzw. Datei mit Standardprogramm öffnen) |
+| Enter / Doppelklick | öffnen (Verzeichnis betreten, Archiv im Archivfenster, sonst Datei mit Standardprogramm) |
 | Backspace, Alt+↑ | übergeordnetes Verzeichnis |
 | Alt+← / Alt+→ | zurück / vor |
 | Alt+Pos1 | persönlicher Ordner |
@@ -206,6 +246,8 @@ Windows-`.exe` also unter Windows bauen.
 | Strg+C / Strg+X / Strg+V | Zwischenablage |
 | F2 | umbenennen |
 | Alt+Enter | Eigenschaften |
+| Alt+P (Alt+F5) | Archiv aus der Auswahl erstellen |
+| Alt+E (Alt+F9) | Archiv entpacken |
 | F3 | interner Viewer |
 | F4 | bearbeiten (Editor einstellbar, sonst System-Standard) |
 | F7 | neuer Ordner |
@@ -266,6 +308,9 @@ mhsfm/history.py     Verlauf
 mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten
 mhsfm/remote.py      Netzwerkverbindungen über gio/gvfs (Einhängen, Trennen, Rückfragen)
 mhsfm/connections.py Dialog für Netzwerkverbindungen
+mhsfm/archive.py     Archive: auflisten, entpacken, erzeugen, ändern (zipfile/tarfile, 7z)
+mhsfm/archive_ui.py  Archivfenster, Dialoge Entpacken/Erstellen, Hintergrund-Lauf mit Fortschritt
+mhsfm/qtutil.py      run_modal(): modale Dialoge/Menüs nach Gebrauch löschen
 mhsfm/icon.py        Programmsymbol (wird zur Laufzeit gezeichnet)
 mhsfm/settings_dialog.py  Einstellungsdialog
 mhsfm/theme.py       Erscheinungsbild (System / FlatLaf Light / FlatLaf Dark)

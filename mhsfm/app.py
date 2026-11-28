@@ -11,7 +11,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
-from . import APP_NAME, remote
+from . import APP_NAME, archive, remote
+from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
+from .archive_ui import run as run_archive
+from .archive_ui import dispose_progress
+from .archive_ui import stop_all as stop_archive_ops
 from .connections import ConnectionsDialog, fetch_shares
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import History
@@ -237,8 +241,12 @@ class _OpProgress(QObject):
             QMessageBox.warning(self.win, APP_NAME, f"Es sind Fehler aufgetreten:\n{msg}")
 
     def stop(self):
+        """Beim Beenden: abbrechen, warten und sofort abräumen (siehe archive_ui.dispose_progress)."""
         self.worker.cancel()
         self.thread.join(3)
+        dispose_progress(self.dlg, (self.worker.progress, self.worker.finished))
+        if self in self.win.ops:
+            self.win.ops.remove(self)
 
 
 class MainWindow(QMainWindow):
@@ -376,6 +384,9 @@ class MainWindow(QMainWindow):
         self.a_full = A("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C", local=True)
         self.a_dir = A("Kopiere Pfad", lambda: self.copy_text("dir"), "Ctrl+Shift+P", local=True)
         self.a_props = A("Eigenschaften", lambda: self.show_properties(), "Alt+Return", local=True)
+        # Alt+F5 belegen manche Desktops selbst (Cinnamon: Fenster wiederherstellen) – daher zusätzlich Alt+P/Alt+E
+        self.a_pack = A("Archiv erstellen …", self.pack_selected, ["Alt+P", "Alt+F5"], local=True)
+        self.a_unpack = A("Entpacken …", lambda: self.unpack_selected(), ["Alt+E", "Alt+F9"], local=True)
         self.a_refresh = A("Aktualisieren", self.refresh, "Ctrl+R", S.SP_BrowserReload)
         self.a_auto = A("Bei Änderungen automatisch neu anzeigen", self.set_auto_refresh, None, checkable=True)
         self.a_auto.setChecked(self.auto_refresh)
@@ -390,7 +401,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
         for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_copy_to,
-                  self.a_move_to, None,
+                  self.a_move_to, None, self.a_pack, self.a_unpack, None,
                   self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, None, self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
@@ -596,6 +607,8 @@ class MainWindow(QMainWindow):
         rules = matching_rules(load_rules(self.settings), path)
         if rules:
             self.open_with(rules[0]["command"], path)
+        elif archive.is_archive(path):
+            self.open_archive(path)
         else:
             self.open_default(path)
 
@@ -613,8 +626,72 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, f"Programm konnte nicht gestartet werden:\n{cmd}")
 
     def view_file(self, path):
-        if os.path.isfile(path):
+        if archive.is_archive(path):
+            self.open_archive(path)
+        elif os.path.isfile(path):
             Viewer(path, self, self.history).show()
+
+    # -- Archive ------------------------------------------------------------
+    def open_archive(self, path):
+        """Archivfenster: Inhalt ansehen, entpacken, ändern."""
+        self.history.add_file(path)
+        w = ArchiveWindow(path, self)
+        if w.load():
+            w.show()
+        else:
+            w.deleteLater()
+
+    def default_extract_dest(self, path):
+        """Vorschlag zum Entpacken: Verzeichnis der anderen Ansicht, sonst das des Archivs."""
+        other = self.other_panel().path
+        return other if other and os.path.isdir(other) else os.path.dirname(path)
+
+    def pack_selected(self):
+        paths = self._focused_paths()
+        if not paths:
+            self.statusBar().showMessage("Bitte Dateien oder Ordner auswählen.", 3000)
+            return
+        dlg = CreateDialog(paths, os.path.dirname(paths[0]), self)
+        if not run_modal(dlg):
+            return
+        target, fmt = dlg.target(), dlg.fmt_key()
+        if fmt == "7z" and os.path.exists(target):
+            os.remove(target)  # 7z würde sonst anhängen; Ersetzen wurde im Dialog bestätigt (ZIP/TAR ersetzen am Ende)
+
+        def done(_pw):
+            self.refresh_dirs([os.path.dirname(target)])
+            if self.active.path and clean(self.active.path) == clean(os.path.dirname(target)):
+                self.active.select_name(os.path.basename(target))
+            self.statusBar().showMessage(f"Archiv erstellt: {native(target)}", 5000)
+        run_archive(self, "Archiv erstellen", lambda job, _pw: archive.create(target, fmt, paths, job), done)
+
+    def unpack_selected(self, paths=None, here=False):
+        """Ausgewählte Archive entpacken: mit Zielauswahl oder (here) neben das Archiv."""
+        paths = [p for p in (paths or self._focused_paths()) if archive.is_archive(p)]
+        if not paths:
+            self.statusBar().showMessage("Bitte ein Archiv auswählen.", 3000)
+            return
+        if here:
+            jobs = [(p, os.path.join(os.path.dirname(p), archive.stem(p)) if needs_subfolder(p)
+                     else os.path.dirname(p), False) for p in paths]
+        else:
+            dlg = ExtractDialog(paths, self.default_extract_dest(paths[0]), self)
+            if not run_modal(dlg):
+                return
+            jobs = [(p, dlg.target_for(p), dlg.overwrite.isChecked()) for p in paths]
+        self._unpack_next(jobs)
+
+    def _unpack_next(self, jobs):
+        if not jobs:
+            return
+        (src, dest, overwrite), rest = jobs[0], jobs[1:]
+
+        def done(_pw):
+            self.refresh_dirs([dest, os.path.dirname(dest)])
+            self.statusBar().showMessage(f"Entpackt nach {native(dest)}", 5000)
+            self._unpack_next(rest)
+        run_archive(self, f"Entpacken: {os.path.basename(src)}",
+                    lambda job, pw: archive.extract(src, dest, None, overwrite, job, pw), done)
 
     def _selected_file(self):
         path = self.active.current_path()
@@ -934,6 +1011,12 @@ class MainWindow(QMainWindow):
                 m.addAction(self.a_view)
                 m.addAction(self.a_edit)
                 self._open_with_menu(m, panel.model.filePath(idx))
+                fpath = panel.model.filePath(idx)
+                if archive.is_archive(fpath):
+                    m.addSeparator()
+                    m.addAction("Archiv öffnen", lambda: self.open_archive(fpath))
+                    m.addAction(self.a_unpack)
+                    m.addAction("Hier entpacken", lambda: self.unpack_selected(here=True))
             if panel.model.isDir(idx):
                 path = panel.model.filePath(idx)
                 m.addAction("Im anderen Fenster öffnen", lambda: self.other_panel().set_path(path))
@@ -943,7 +1026,7 @@ class MainWindow(QMainWindow):
                 m.addAction(a)
             m.addSeparator()
             for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, None, self.a_copy_to, self.a_move_to,
-                      None, self.a_rename, self.a_trash, self.a_delete):
+                      self.a_pack, None, self.a_rename, self.a_trash, self.a_delete):
                 m.addSeparator() if a is None else m.addAction(a)
         else:
             if not panel.mark_mode:  # im Markierungsmodus bleiben die Markierungen stehen
@@ -1311,6 +1394,7 @@ class MainWindow(QMainWindow):
             s.setValue(f"header{i}", p.header_state())
         for op in list(self.ops):
             op.stop()
+        stop_archive_ops()
         super().closeEvent(e)
 
     def show_keys(self):
@@ -1326,6 +1410,7 @@ Drag & Drop\tkopieren (mit Shift: verschieben)
 Strg+C / Strg+X / Strg+V\tZwischenablage
 F2\tumbenennen
 Alt+Enter\tEigenschaften (unter Linux mit Zugriffsrechten)
+Alt+P / Alt+E\tArchiv erstellen / entpacken (auch Alt+F5 / Alt+F9; Enter öffnet ein Archiv)
 F7\tneuer Ordner
 Entf, F8 / Alt+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
