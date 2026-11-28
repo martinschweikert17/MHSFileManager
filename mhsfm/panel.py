@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFil
                                QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 from . import remote
+from .theme import style_popup
 
 IS_WIN = sys.platform.startswith("win")
 
@@ -482,25 +483,33 @@ class DriveButton(QToolButton):
         self.setIcon(volume_icon(v))
         self.setText(f"{volume_title(v)}:  {fmt_size(v.bytesAvailable())} von {fmt_size(v.bytesTotal())} frei")
 
+    @staticmethod
+    def _mark_current(action, current):
+        """Aktuelles Dateisystem fett (Häkchen zeichnet Qt bei Menüs mit Stylesheet nicht)."""
+        if current:
+            f = action.font()
+            f.setBold(True)
+            action.setFont(f)
+
     def _fill(self):
         m = self._menu
         m.clear()
+        style_popup(m)
         for v in mounted_volumes():
             total = v.bytesTotal()
             text = volume_title(v)
             if total:
                 text += f"\t{fmt_size(v.bytesAvailable())} frei von {fmt_size(total)}"
             a = m.addAction(volume_icon(v), text)
-            a.setCheckable(True)
-            a.setChecked(v.rootPath() == self._root)
+            self._mark_current(a, v.rootPath() == self._root)
             a.triggered.connect(lambda _=False, r=v.rootPath(): self.driveSelected.emit(r))
         net = remote.mounted() if remote.available() else []
         if net:
-            m.addSection("Netzwerk")
+            m.addSeparator()
+            m.addAction("Netzwerk").setEnabled(False)  # Überschrift (addSection zeigt mit Stylesheet keinen Text)
             for root, title, _url in net:
                 a = m.addAction(net_icon(), title)
-                a.setCheckable(True)
-                a.setChecked(root == self._root)
+                self._mark_current(a, root == self._root)
                 a.triggered.connect(lambda _=False, r=root: self.driveSelected.emit(r))
         if IS_WIN:
             m.addSeparator()

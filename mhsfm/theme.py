@@ -82,3 +82,27 @@ def apply_theme(name: str) -> None:
     app.setStyle("Fusion")
     app.setPalette(_palette(c))
     app.setStyleSheet(_stylesheet(c))
+
+
+def tint() -> QColor:
+    """Zarter Hintergrund für Lesezeichen und Auswahllisten: Grundfarbe mit etwas Markierungsfarbe."""
+    pal = QApplication.palette()
+    base, hl = pal.color(QPalette.Base), pal.color(QPalette.Highlight)
+    a = 0.07 if base.lightness() > 128 else 0.16  # auf dunklem Grund braucht es mehr Farbe
+    return QColor(round(base.red() * (1 - a) + hl.red() * a), round(base.green() * (1 - a) + hl.green() * a),
+                  round(base.blue() * (1 - a) + hl.blue() * a))
+
+
+def style_popup(menu):
+    """Auswahlliste mit Rahmen und zartem Hintergrund, damit sie sich deutlich von der Dateiansicht
+    darunter abhebt. Vor jedem Anzeigen aufrufen, dann folgt sie auch einem Wechsel des Erscheinungsbilds."""
+    pal = QApplication.palette()
+    hl, hl_text = pal.color(QPalette.Highlight).name(), pal.color(QPalette.HighlightedText).name()
+    text, dis = pal.color(QPalette.Text).name(), pal.color(QPalette.Disabled, QPalette.Text).name()
+    menu.setStyleSheet(f"""
+        QMenu {{ background: {tint().name()}; border: 2px solid {hl}; border-radius: 4px; padding: 4px; }}
+        QMenu::item {{ color: {text}; padding: 4px 24px 4px 6px; border-radius: 3px; }}
+        QMenu::item:selected {{ background: {hl}; color: {hl_text}; }}
+        QMenu::item:disabled {{ color: {dis}; }}
+        QMenu::icon {{ padding-left: 6px; }}
+        QMenu::separator {{ height: 1px; background: {hl}; margin: 4px 6px; }}""")
