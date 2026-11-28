@@ -490,6 +490,11 @@ lässt er sich mit Strg+Shift+C.
 - **Verknüpfen unter Windows:** Symbolische Links brauchen dort Administratorrechte oder den
   Entwicklermodus. Für Verzeichnisse wird ersatzweise eine Junction angelegt.
 - **Viewer:** Bei Textdateien werden höchstens 32 MB geladen, in der Hex-Ansicht höchstens die ersten 2 MB.
+- **Sehr große Ordner** (getestet mit 50 000 Dateien): Einlesen dauert unter einer halben Sekunde, Strg+R gut
+  eine Sekunde; Cursor bewegen und *Alles markieren* gehen ohne Verzögerung. Kopieren bzw. Löschen aller
+  50 000 Dateien dauert etwa 7 bzw. 4 Sekunden. Dabei kann die Ansicht kurz (bis etwa 2 Sekunden) stehen,
+  während Qt die vielen geänderten Zeilen einsortiert. Auf Netzlaufwerken ist das Einlesen deutlich langsamer,
+  weil jeder Eintrag über das Netz abgefragt wird.
 - **Einstellungen** (Lesezeichen, Fenstergröße, Verzeichnisse, Erscheinungsbild) werden per
   `QSettings` gespeichert, unter Linux in `~/.config/MHSFileManager/`, unter Windows in der
   Registry.

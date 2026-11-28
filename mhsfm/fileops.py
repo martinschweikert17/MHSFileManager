@@ -3,6 +3,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 
 from PySide6.QtCore import QObject, QProcess, Signal
 from PySide6.QtCore import QFile
@@ -66,6 +67,7 @@ class FileOpWorker(QObject):
         self._cancel = False
         self._total = 1
         self._done = 0
+        self._last_emit = 0.0
         self.errors = []
 
     def cancel(self):
@@ -77,8 +79,13 @@ class FileOpWorker(QObject):
             raise Cancelled()
 
     def _advance(self, nbytes, name):
+        """Fortschritt melden – höchstens ~20-mal pro Sekunde: bei zehntausenden kleinen Dateien würde der
+        Fortschrittsdialog sonst mit Meldungen überschwemmt und die Oberfläche hinge."""
         self._done += nbytes
-        self.progress.emit(min(100, int(self._done * 100 / self._total)), name)
+        now = time.monotonic()
+        if now - self._last_emit >= 0.05 or self._done >= self._total:
+            self._last_emit = now
+            self.progress.emit(min(100, int(self._done * 100 / self._total)), name)
 
     # -- Hauptschleife ------------------------------------------------------
     def run(self):

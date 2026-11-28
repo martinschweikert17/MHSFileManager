@@ -1,6 +1,7 @@
 """Dateiansicht mit editierbarer Pfadzeile, Verlauf und Drag & Drop."""
 import os
 import sys
+import time
 
 from PySide6.QtCore import (QDir, QEvent, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPointF, QRectF,
                             QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
@@ -753,7 +754,8 @@ class DescFileModel(QFileSystemModel):
         self._desc = {}
 
     def columnCount(self, parent=QModelIndex()):
-        return super().columnCount(parent) + 1
+        # wird sehr oft aufgerufen (große Ordner): ohne Umweg über die Basisklasse, die immer 4 liefert
+        return 0 if parent.column() > 0 else 5
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if section == DESC_COL and orientation == Qt.Horizontal:
@@ -803,6 +805,11 @@ class FilePanel(QWidget):
         super().__init__(parent)
         self.show_desc = False
         self.path = None
+        # Statuszeile gesammelt aktualisieren: in großen Ordnern kommen beim Laden, Löschen oder Kopieren
+        # tausende Zeilen-Änderungen, jede einzeln neu zu zählen würde die Oberfläche einfrieren
+        self._counts = None  # (Ordner, Dateien) bis sich die Zeilen ändern
+        self._status_timer = QTimer(self, singleShot=True, interval=100)
+        self._status_timer.timeout.connect(self.statusChanged.emit)
         self._back, self._fwd = [], []
         self._select_after_load = None
         self.show_hidden = show_hidden
@@ -877,8 +884,8 @@ class FilePanel(QWidget):
         m.setOption(QFileSystemModel.DontWatchForChanges, not self.auto_refresh)
         m.setFilter(base_filter(self.show_hidden))
         m.directoryLoaded.connect(self._on_loaded)
-        m.rowsInserted.connect(lambda *_: self.statusChanged.emit())
-        m.rowsRemoved.connect(lambda *_: self.statusChanged.emit())
+        m.rowsInserted.connect(lambda *_: self._status_soon(rows=True))
+        m.rowsRemoved.connect(lambda *_: self._status_soon(rows=True))
         self.model = m
         hdr = self.view.header()
         state = hdr.saveState() if old is not None else None  # Spaltenbreiten, Sortierung
@@ -890,7 +897,8 @@ class FilePanel(QWidget):
             old.deleteLater()
             if old_sel is not None:
                 old_sel.deleteLater()
-        self.view.selectionModel().selectionChanged.connect(lambda *_: self.statusChanged.emit())
+        self.view.selectionModel().selectionChanged.connect(lambda *_: self._status_soon())
+        self._counts = None
         hdr.setSectionHidden(DESC_COL, not self.show_desc)
         if old is None:
             hdr.resizeSection(DESC_COL, 260)
@@ -932,10 +940,15 @@ class FilePanel(QWidget):
         root = self.view.rootIndex()
         fm = self.view.fontMetrics()
         widest = 0
+        # Zeitlimit: auf langsamen Netzlaufwerken kostet jede Beschreibung einen Zugriff; was in 0,3 s nicht
+        # gelesen ist, kommt beim Anzeigen dran (die Spalte ist dann evtl. etwas zu schmal)
+        deadline = time.monotonic() + 0.3
         for r in range(self.model.rowCount(root)):
             d = self.model.description(self.model.index(r, 0, root))
             if d:
                 widest = max(widest, fm.horizontalAdvance(d))
+            if not r % 200 and time.monotonic() > deadline:
+                break
         header_w = self.view.header().sectionSizeFromContents(DESC_COL).width()
         self.view.header().resizeSection(DESC_COL, max(120, header_w, widest + 24))
 
@@ -1008,6 +1021,7 @@ class FilePanel(QWidget):
         self._select_after_load = select
         QTimer.singleShot(0, self._apply_selection)
         self.pathChanged.emit(path)
+        self._counts = None
         self.statusChanged.emit()
         return True
 
@@ -1038,6 +1052,7 @@ class FilePanel(QWidget):
             self.model.sort(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
             self.fit_desc_column()
             self._apply_selection()
+            self._counts = None
             self.statusChanged.emit()
 
     def _apply_selection(self):
@@ -1111,6 +1126,7 @@ class FilePanel(QWidget):
     def set_show_hidden(self, on):
         self.show_hidden = on
         self.model.setFilter(base_filter(on))
+        self._status_soon(rows=True)
 
     def set_active(self, on):
         self.bar.set_active(on)
@@ -1126,14 +1142,20 @@ class FilePanel(QWidget):
         self._select_after_load = name
         QTimer.singleShot(100, self._apply_selection)
 
+    def _status_soon(self, rows=False):
+        if rows:
+            self._counts = None
+        if not self._status_timer.isActive():
+            self._status_timer.start()
+
     def status_text(self):
-        root = self.view.rootIndex()
-        dirs = files = 0
-        for r in range(self.model.rowCount(root)):
-            if self.model.isDir(self.model.index(r, 0, root)):
-                dirs += 1
-            else:
-                files += 1
+        if self._counts is None:
+            root = self.view.rootIndex()
+            m = self.model
+            n = m.rowCount(root)
+            dirs = sum(1 for r in range(n) if m.isDir(m.index(r, 0, root)))
+            self._counts = (dirs, n - dirs)
+        dirs, files = self._counts
         sel = self.view.selectionModel().selectedRows(0)
         text = f"{dirs} Ordner, {files} Dateien"
         if sel:
