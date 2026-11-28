@@ -1,5 +1,6 @@
 """Dialog zum Anlegen und Bearbeiten von Netzwerkverbindungen (NAS, Webserver)."""
 import copy
+import sys
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
@@ -21,6 +22,19 @@ _HINTS = {
     "dav": "Unverschlüsselt – nur im eigenen Netz verwenden.",
     "nfs": "NFS-Export, Pfad = exportiertes Verzeichnis (z.B. volume1/daten). Kein Passwort, Zugriff per IP-Freigabe.",
 }
+
+
+IS_WIN = sys.platform.startswith("win")
+if IS_WIN:
+    _HINTS.update({
+        "smb": "Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
+               "Freigabe z.B. „home“, Benutzer = DSM-Benutzer. Ohne Benutzer meldet sich Windows mit dem eigenen "
+               "Konto an. Der Port lässt sich unter Windows nicht ändern.",
+        "davs": "Nutzt den Windows-Dienst „WebClient“ (muss laufen). Nextcloud: Pfad „remote.php/dav/files/BENUTZER“. "
+                "Windows begrenzt WebDAV-Dateien ab Werk auf 50 MB.",
+        "dav": "Unverschlüsselt – Windows erlaubt dabei ab Werk keine Anmeldung mit Passwort; besser HTTPS. "
+               "Nutzt den Dienst „WebClient“.",
+    })
 
 
 def fetch_shares(parent, conn):
@@ -225,7 +239,8 @@ class ConnectionsDialog(QDialog):
         self.b_shares.setEnabled(bool(c.get("host")))
         self.domain.setVisible(smb)
         self.domain_label.setVisible(smb)
-        self.anonymous.setVisible(scheme in ("ftp", "ftps", "smb", "dav", "davs"))
+        # unter Windows heißt „ohne Benutzer“: mit dem Windows-Konto anmelden
+        self.anonymous.setVisible(not IS_WIN and scheme in ("ftp", "ftps", "smb", "dav", "davs"))
         self.user.setEnabled(not c.get("anonymous") and scheme != "nfs")
         needs_pw = not c.get("anonymous") and scheme != "nfs"
         self.password.setEnabled(needs_pw)

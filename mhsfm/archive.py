@@ -150,6 +150,18 @@ def _unsafe(name):
     return n.startswith("/") or re.match(r"^[A-Za-z]:", n) is not None or ".." in n.split("/")
 
 
+_WIN_BAD = re.compile(r'[<>:"|?*\x00-\x1f]')
+
+
+def _target(dest, name):
+    """Zielpfad für einen Archiv-Eintrag. Unter Windows werden dort unzulässige Zeichen (: ? * " < > |)
+    durch '_' ersetzt und Punkte/Leerzeichen am Ende entfernt – wie es auch zipfile und 7-Zip tun."""
+    parts = name.split("/")
+    if IS_WIN:
+        parts = [_WIN_BAD.sub("_", p).rstrip(". ") or "_" for p in parts]
+    return os.path.join(dest, *parts)
+
+
 def _with_parents(entries):
     """Fehlende Ordner-Einträge ergänzen (viele Archive speichern Ordner nur implizit)."""
     names = {e.name for e in entries}
@@ -293,7 +305,7 @@ def _zip_extract(path, dest, members, overwrite, job, password):
             n = _norm(i.filename)
             if _unsafe(n):
                 raise ArchiveError(f"Unsicherer Pfad im Archiv: {n}")
-            target = os.path.join(dest, *n.split("/"))
+            target = _target(dest, n)
             if i.is_dir():
                 os.makedirs(target, exist_ok=True)
                 continue
@@ -382,7 +394,7 @@ def _tar_extract(path, dest, members, overwrite, job):
                 raise ArchiveError(f"Unsicherer Pfad im Archiv: {n}")
             if m.isdev():
                 continue  # keine Gerätedateien anlegen
-            target = os.path.join(dest, *n.split("/"))
+            target = _target(dest, n)
             if os.path.lexists(target) and not m.isdir():
                 if not overwrite:
                     done += m.size
@@ -403,7 +415,7 @@ def _tar_extract(path, dest, members, overwrite, job):
                 except (OSError, NotImplementedError):
                     pass  # z.B. Windows ohne Rechte für Links
             elif m.islnk():
-                src = os.path.join(dest, *_norm(m.linkname).split("/"))
+                src = _target(dest, _norm(m.linkname))
                 if os.path.isfile(src):
                     os.makedirs(os.path.dirname(target), exist_ok=True)
                     try:

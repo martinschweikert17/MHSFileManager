@@ -55,7 +55,8 @@ sollte ebenfalls funktionieren).
   - **Archiv erstellen** (Alt+P oder Alt+F5, Kontextmenü) aus der Auswahl: Name, Format und Zielordner wählbar
   - Verschlüsselte ZIP- und 7z-Archive: das Passwort wird abgefragt
   - Beispiele: siehe [Archive: Beispiele](#archive-beispiele)
-- **Netzwerk** (Linux): Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk*:
+- **Netzwerk**: Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk* (Unterschiede unter Windows:
+  siehe [Windows](#windows)):
   - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
     und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer
   - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Die
@@ -70,8 +71,7 @@ sollte ebenfalls funktionieren).
 
   Technisch hängt `gio` (gvfs) die Verbindung ein, die Dateien erscheinen dann unter
   `/run/user/<uid>/gvfs/`. Änderungen, die andere auf dem Server machen, zeigt Strg+R an, weil sie
-  dort nicht automatisch gemeldet werden. Unter Windows lassen sich SMB-Freigaben direkt als Pfad
-  eingeben, z.B. `\\diskstation\home`.
+  dort nicht automatisch gemeldet werden.
 - **Kopieren/Verschieben**, auch für mehrere Dateien:
   - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher verknüpfen*
     (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste ist „Verschieben“ vorausgewählt.
@@ -231,6 +231,39 @@ In PyCharm gibt es dafür die Run-Configuration **Build Binary**. Sie benutzt de
 der deshalb auf `.venv` eingestellt sein muss. PyInstaller baut immer für das laufende System, eine
 Windows-`.exe` also unter Windows bauen.
 
+## Windows
+
+Das Programm läuft auch unter Windows (Programmdatei mit `python build.py` unter Windows bauen). Unterschiede:
+
+| Bereich | Linux | Windows |
+|---|---|---|
+| Netzwerk: SMB (z.B. Synology) | über gvfs | über die Windows-API (wie „Netzlaufwerk verbinden“, ohne Laufwerksbuchstaben) |
+| Netzwerk: WebDAV | über gvfs | über den Windows-Dienst „WebClient“ |
+| Netzwerk: SFTP, FTP, FTPS, NFS | über gvfs | nicht verfügbar (Windows kann sie nicht selbst einbinden) |
+| Passwörter | GNOME-Schlüsselbund / KWallet | Windows-Anmeldeinformationsverwaltung |
+| Eigenschaften | Zugriffsrechte wie `chmod` | Attribut „Schreibgeschützt“ |
+| Archive 7z/RAR/ISO | Paket `p7zip-full` | 7-Zip installieren (wird unter `C:\Program Files\7-Zip` gefunden) |
+| Programme starten (Doppelklick) | ELF-Dateien und Skripte (mit Rückfrage) | übernimmt Windows (`.exe`, `.bat` …) |
+| Externes Terminal (F9) | konsole, gnome-terminal … | Windows Terminal, sonst `cmd` |
+
+**Beispiel: Synology unter Windows.** *Netzwerk → Verbindungen … → Neu*, Art *SMB*, Server `diskstation`,
+Freigabe `home` (oder leer lassen und *Freigaben abrufen …*), Benutzer `martin`, Passwort im Schlüsselbund
+speichern → Adresse `\\diskstation\home`. Die Ansicht zeigt danach den UNC-Pfad; in den Explorer kopieren
+lässt er sich mit Strg+Shift+C.
+
+- **Ohne Benutzer** meldet sich Windows mit dem eigenen Konto an (passt, wenn auf dem NAS derselbe Benutzer
+  mit demselben Passwort existiert).
+- **„Es besteht schon eine Verbindung mit anderen Anmeldedaten“**: Windows erlaubt je Server nur eine
+  Anmeldung. Die andere Verbindung erst trennen, z.B. im Explorer oder mit `net use \\diskstation\home /delete`.
+- **Freigaben ohne Verbindung**: SMB-Pfade lassen sich auch direkt in die Pfadzeile tippen,
+  z.B. `\\diskstation\photo` – dann mit der Anmeldung des Windows-Kontos.
+- **WebDAV (z.B. Nextcloud)**: Art *WebDAV über HTTPS*, Server `cloud.example.com`, Pfad
+  `remote.php/dav/files/BENUTZER` → Adresse `\\cloud.example.com@SSL\DavWWWRoot\remote.php\dav\files\BENUTZER`.
+  Der Dienst „WebClient“ muss laufen; Windows begrenzt WebDAV-Dateien ab Werk auf 50 MB.
+- **SFTP zum Webserver** geht unter Windows noch nicht. Möglicher späterer Weg: `rclone mount` mit WinFsp.
+- **Archive**: Dateinamen mit unter Windows unzulässigen Zeichen (`: ? * " < > |`) werden beim Entpacken mit
+  `_` geschrieben.
+
 ## Tastenkürzel
 
 | Taste | Funktion |
@@ -306,7 +339,8 @@ mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
 mhsfm/history.py     Verlauf
 mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten
-mhsfm/remote.py      Netzwerkverbindungen über gio/gvfs (Einhängen, Trennen, Rückfragen)
+mhsfm/remote.py      Netzwerkverbindungen: Linux über gio/gvfs, wählt unter Windows remote_win
+mhsfm/remote_win.py  Netzwerkverbindungen unter Windows (WNetAddConnection2, NetShareEnum)
 mhsfm/connections.py Dialog für Netzwerkverbindungen
 mhsfm/archive.py     Archive: auflisten, entpacken, erzeugen, ändern (zipfile/tarfile, 7z)
 mhsfm/archive_ui.py  Archivfenster, Dialoge Entpacken/Erstellen, Hintergrund-Lauf mit Fortschritt

@@ -1234,8 +1234,9 @@ class MainWindow(QMainWindow):
             elif tries > 0:
                 QTimer.singleShot(100, lambda: open_when_ready(tries - 1))
             else:
+                why = "" if IS_WIN else " (läuft gvfsd-fuse?)"
                 QMessageBox.warning(self, APP_NAME, f"Verbunden mit {url}, aber das Verzeichnis dazu ist nicht "
-                                    "erschienen (läuft gvfsd-fuse?).")
+                                    f"erschienen{why}.")
         mounter.finished.connect(done)
         mounter.start()
 

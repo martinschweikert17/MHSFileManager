@@ -1,4 +1,5 @@
-"""Netzwerkverbindungen (NAS, Webserver) über gvfs/gio (Linux).
+"""Netzwerkverbindungen (NAS, Webserver): unter Linux über gvfs/gio, unter Windows über die Windows-API
+(siehe remote_win.py). Die öffentlichen Funktionen hier wählen den passenden Weg.
 
 gio hängt SMB-, SFTP-, FTP(S)-, WebDAV- und NFS-Freigaben ein; gvfsd-fuse stellt sie unter
 $XDG_RUNTIME_DIR/gvfs/ als gewöhnliche Verzeichnisse bereit. Dadurch funktionieren Anzeige, Kopieren,
@@ -13,10 +14,12 @@ from urllib.parse import quote, unquote
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
+from . import remote_win
+
 IS_WIN = sys.platform.startswith("win")
 
 # (Schema, Bezeichnung, Standardport)
-SCHEMES = (
+_SCHEMES_GIO = (
     ("smb", "SMB / Windows-Freigabe (z.B. Synology)", 445),
     ("sftp", "SFTP (SSH)", 22),
     ("ftp", "FTP", 21),
@@ -25,21 +28,26 @@ SCHEMES = (
     ("dav", "WebDAV (unverschlüsselt)", 80),
     ("nfs", "NFS", 2049),
 )
+SCHEMES = remote_win.SCHEMES if IS_WIN else _SCHEMES_GIO
+_DEFAULT_PORTS = {s: p for s, _t, p in _SCHEMES_GIO}
 SCHEME_NAMES = {"smb": "SMB", "smb-share": "SMB", "sftp": "SFTP", "ftp": "FTP", "ftps": "FTPS", "dav": "WebDAV",
                 "davs": "WebDAV", "nfs": "NFS", "afp-volume": "AFP"}
 
 
 def available() -> bool:
-    return not IS_WIN and shutil.which("gio") is not None
+    return IS_WIN or shutil.which("gio") is not None
 
 
 def gvfs_dir() -> str:
-    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{getattr(os, 'getuid', lambda: 0)()}"
     return os.path.join(run, "gvfs")
 
 
 def build_url(conn: dict) -> str:
-    """Verbindung → gio-URL, z.B. smb://<benutzer>@diskstation/home/Fotos."""
+    """Verbindung → Adresse: unter Linux die gio-URL (smb://<benutzer>@diskstation/home/Fotos), unter Windows
+    der UNC-Pfad (\\\\diskstation\\home\\Fotos)."""
+    if IS_WIN:
+        return remote_win.unc_parts(conn)[1]
     scheme = conn.get("scheme", "smb")
     user = conn.get("user", "").strip()
     domain = conn.get("domain", "").strip()
@@ -48,7 +56,7 @@ def build_url(conn: dict) -> str:
         auth = quote(f"{domain};{user}" if domain and scheme == "smb" else user, safe=";") + "@"
     host = conn.get("host", "").strip()
     port = int(conn.get("port") or 0)
-    default = {s: p for s, _t, p in SCHEMES}.get(scheme)
+    default = _DEFAULT_PORTS.get(scheme)
     hostport = f"{host}:{port}" if port and port != default else host
     path = conn.get("path", "").strip().strip("/")
     return f"{scheme}://{auth}{hostport}/{quote(path)}" if path else f"{scheme}://{auth}{hostport}/"
@@ -67,7 +75,7 @@ def secret_id(conn: dict) -> str:
     """Schlüssel für das Passwort: Art, Benutzer, Server, Port – ohne Freigabe/Pfad, damit mehrere
     Verbindungen zum selben Server (z.B. „home“ und „photo“) sich ein Passwort teilen."""
     scheme = conn.get("scheme", "smb")
-    port = int(conn.get("port") or 0) or {s: p for s, _t, p in SCHEMES}.get(scheme, 0)
+    port = int(conn.get("port") or 0) or _DEFAULT_PORTS.get(scheme, 0)
     user = conn.get("user", "").strip()
     domain = conn.get("domain", "").strip()
     if domain:
@@ -122,7 +130,9 @@ def _gio(*args, timeout=10):
 
 
 def local_path(url: str):
-    """Lokaler Pfad (unter gvfs) einer eingehängten URL, sonst None."""
+    """Lokaler Pfad einer verbundenen Adresse (Linux: unter gvfs), sonst None."""
+    if IS_WIN:  # der UNC-Pfad ist schon der lokale Pfad
+        return url if os.path.isdir(url) else None
     try:
         r = _gio("info", "-a", "standard::name", url, timeout=5)
     except (OSError, subprocess.SubprocessError):
@@ -163,6 +173,12 @@ def _shares_via_smbclient(host, user, password):
 
 
 def list_shares(host: str, user: str = "", password=None):
+    if IS_WIN:
+        return remote_win.list_shares(host, user, password)
+    return _list_shares_linux(host, user, password)
+
+
+def _list_shares_linux(host: str, user: str = "", password=None):
     """Freigaben eines SMB-Servers: (Liste, Fehlermeldung, Anmeldung nötig).
 
     Erst über gvfs (ohne Anmeldung). Das liefert manchmal eine leere Liste – etwa wenn die
@@ -226,7 +242,9 @@ def entry_url(name: str):
 
 
 def mounted():
-    """Eingehängte Netzlaufwerke: Liste von (lokaler Pfad, Titel, URL)."""
+    """Verbundene Netzlaufwerke: Liste von (lokaler Pfad, Titel, Adresse zum Trennen)."""
+    if IS_WIN:
+        return remote_win.mounted()
     base = gvfs_dir()
     try:
         names = sorted(os.listdir(base))
@@ -237,6 +255,8 @@ def mounted():
 
 def entry_for(path: str):
     """(Wurzelpfad, Titel) des Netzlaufwerks, in dem path liegt, sonst None."""
+    if IS_WIN:
+        return remote_win.entry_for(path)
     base = gvfs_dir()
     if not path or not path.startswith(base + "/"):
         return None
@@ -246,6 +266,8 @@ def entry_for(path: str):
 
 def unmount(url: str):
     """Trennt eine Verbindung. Rückgabe: Fehlermeldung oder ''."""
+    if IS_WIN:
+        return remote_win.unmount(url)
     try:
         r = _gio("mount", "-u", url, timeout=20)
     except (OSError, subprocess.SubprocessError) as e:
@@ -341,3 +363,7 @@ class Mounter(QObject):
 
     def _fail(self, msg):
         self.finished.emit(False, msg)
+
+
+if IS_WIN:
+    Mounter = remote_win.Mounter  # noqa: F811 – unter Windows über die Windows-API
