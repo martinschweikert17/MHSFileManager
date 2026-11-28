@@ -59,6 +59,63 @@ def build_url(conn: dict) -> str:
 _ENV = {"LC_ALL": "C.UTF-8", "LANGUAGE": ""}
 
 
+# -- Passwörter im Schlüsselbund (GNOME-Schlüsselbund/KWallet bzw. Windows-Anmeldeinformationen) ---------
+_SERVICE = "MHSFileManager"
+
+
+def secret_id(conn: dict) -> str:
+    """Schlüssel für das Passwort: Art, Benutzer, Server, Port – ohne Freigabe/Pfad, damit mehrere
+    Verbindungen zum selben Server (z.B. „home“ und „photo“) sich ein Passwort teilen."""
+    scheme = conn.get("scheme", "smb")
+    port = int(conn.get("port") or 0) or {s: p for s, _t, p in SCHEMES}.get(scheme, 0)
+    user = conn.get("user", "").strip()
+    domain = conn.get("domain", "").strip()
+    if domain:
+        user = f"{domain};{user}"
+    return f"{scheme}://{user}@{conn.get('host', '').strip().lower()}:{port}"
+
+
+def keyring_available() -> bool:
+    try:
+        import keyring
+        from keyring.backends import fail
+        kr = keyring.get_keyring()
+        return not isinstance(kr, fail.Keyring) and getattr(kr, "priority", 1) > 0
+    except Exception:  # noqa: BLE001 – fehlendes Paket, kein Dienst, …
+        return False
+
+
+def load_password(sid: str):
+    try:
+        import keyring
+        return keyring.get_password(_SERVICE, sid)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def store_password(sid: str, password: str) -> str:
+    """Rückgabe: Fehlermeldung oder ''."""
+    try:
+        import keyring
+        keyring.set_password(_SERVICE, sid, password)
+        return ""
+    except Exception as e:  # noqa: BLE001
+        return str(e) or type(e).__name__
+
+
+def forget_password(sid: str):
+    try:
+        import keyring
+        keyring.delete_password(_SERVICE, sid)
+    except Exception:  # noqa: BLE001 – nicht vorhanden o.ä.
+        pass
+
+
+def saved_password(conn: dict):
+    """Gespeichertes Passwort einer Verbindung oder None."""
+    return load_password(secret_id(conn)) if conn.get("save_password") and not conn.get("anonymous") else None
+
+
 def _gio(*args, timeout=10):
     return subprocess.run(["gio", *args], capture_output=True, text=True, timeout=timeout,
                           env=dict(os.environ, **_ENV), stdin=subprocess.DEVNULL)

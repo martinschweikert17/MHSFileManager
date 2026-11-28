@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from .remote import SCHEMES, build_url, list_shares
+from .remote import (SCHEMES, build_url, forget_password, keyring_available, list_shares, load_password,
+                     saved_password, secret_id, store_password)
 
 _HINTS = {
     "smb": "Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
@@ -26,7 +27,7 @@ def fetch_shares(parent, conn):
     """Freigaben eines SMB-Servers abrufen, bei Bedarf mit Passwortabfrage.
     Rückgabe: (Freigaben, Passwort oder None); bei Fehler oder Abbruch ([], None) nach einer Meldung."""
     host, user = conn.get("host", ""), conn.get("user", "")
-    password = None
+    password, stored = None, saved_password(conn)
     while True:
         QGuiApplication.setOverrideCursor(Qt.WaitCursor)
         try:
@@ -39,6 +40,9 @@ def fetch_shares(parent, conn):
             QMessageBox.warning(parent, conn.get("name") or "Freigaben",
                                 f"Die Freigaben von {host} konnten nicht abgerufen werden.\n\n{err}")
             return [], None
+        if stored is not None:  # erst das gespeicherte Passwort versuchen
+            password, stored = stored, None
+            continue
         who = f"{user}@{host}" if user else host
         text = (f"Anmeldung fehlgeschlagen. Passwort für {who} erneut eingeben:" if password is not None
                 else f"{host} zeigt die Freigaben nur nach Anmeldung.\nPasswort für {who}:")
@@ -50,7 +54,25 @@ def fetch_shares(parent, conn):
 
 def new_connection():
     return {"name": "Neue Verbindung", "scheme": "smb", "host": "", "port": 0, "path": "", "user": "",
-            "domain": "", "anonymous": False}
+            "domain": "", "anonymous": False, "save_password": False}
+
+
+def sync_passwords(old_conns, new_conns, typed):
+    """Schlüsselbund an die bearbeiteten Verbindungen anpassen.
+    typed: {secret_id: neu eingegebenes Passwort}. Rückgabe: Fehlermeldung oder ''."""
+    errors = []
+    wanted = {secret_id(c) for c in new_conns if c.get("save_password") and not c.get("anonymous")}
+    for sid in wanted:
+        if typed.get(sid):
+            err = store_password(sid, typed[sid])
+            if err:
+                errors.append(err)
+    # Passwörter, die keine Verbindung mehr speichern will (gelöscht, Haken weg, Server/Benutzer geändert)
+    for c in old_conns:
+        sid = secret_id(c)
+        if c.get("save_password") and sid not in wanted:
+            forget_password(sid)
+    return "\n".join(dict.fromkeys(errors))
 
 
 class ConnectionsDialog(QDialog):
@@ -60,6 +82,7 @@ class ConnectionsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Netzwerkverbindungen")
         self.conns = copy.deepcopy(connections)
+        self.original = copy.deepcopy(connections)
         self.result_connect = None
         self._loading = False
 
@@ -93,6 +116,18 @@ class ConnectionsDialog(QDialog):
         self.domain.setPlaceholderText("meist leer")
         self.domain_label = QLabel("Domäne:")
         self.anonymous = QCheckBox("Anonym anmelden (ohne Benutzer und Passwort)")
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.Password)
+        self.password.textEdited.connect(self._password_edited)
+        self.save_pw = QCheckBox("Passwort im Schlüsselbund speichern")
+        self.save_pw.setToolTip("Verschlüsselt im Schlüsselbund des Systems (GNOME-Schlüsselbund, KWallet bzw. "
+                                "Windows-Anmeldeinformationen), nicht in der Konfigurationsdatei.\n"
+                                "Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort.")
+        self._keyring = keyring_available()
+        if not self._keyring:
+            self.save_pw.setEnabled(False)
+            self.save_pw.setToolTip("Kein Schlüsselbund verfügbar – das Passwort wird beim Verbinden abgefragt.")
+        self.typed = {}  # secret_id → neu eingegebenes Passwort
         self.url = QLabel()
         self.url.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.hint = QLabel()
@@ -110,6 +145,8 @@ class ConnectionsDialog(QDialog):
         form.addRow("Benutzer:", self.user)
         form.addRow(self.domain_label, self.domain)
         form.addRow("", self.anonymous)
+        form.addRow("Passwort:", self.password)
+        form.addRow("", self.save_pw)
         form.addRow("Adresse:", self.url)
         form.addRow(self.hint)
         for w in (self.name, self.host, self.path, self.user, self.domain):
@@ -117,6 +154,7 @@ class ConnectionsDialog(QDialog):
         self.port.valueChanged.connect(self._store)
         self.scheme.currentIndexChanged.connect(self._store)
         self.anonymous.toggled.connect(self._store)
+        self.save_pw.toggled.connect(self._store)
 
         top = QHBoxLayout()
         top.addLayout(left, 1)
@@ -158,6 +196,8 @@ class ConnectionsDialog(QDialog):
         self.user.setText(c.get("user", ""))
         self.domain.setText(c.get("domain", ""))
         self.anonymous.setChecked(bool(c.get("anonymous")))
+        self.save_pw.setChecked(bool(c.get("save_password")) and self._keyring)
+        self.password.setText(self.typed.get(secret_id(c), ""))
         self._loading = False
         self._refresh_labels()
 
@@ -165,10 +205,13 @@ class ConnectionsDialog(QDialog):
         c = self._current()
         if c is None or self._loading:
             return
+        old_sid = secret_id(c)
         c.update(name=self.name.text().strip() or "Verbindung", scheme=self.scheme.currentData(),
                  host=self.host.text().strip(), port=self.port.value(), path=self.path.text().strip(),
                  user=self.user.text().strip(), domain=self.domain.text().strip(),
-                 anonymous=self.anonymous.isChecked())
+                 anonymous=self.anonymous.isChecked(), save_password=self.save_pw.isChecked())
+        if old_sid in self.typed and secret_id(c) != old_sid:  # eingegebenes Passwort wandert mit
+            self.typed[secret_id(c)] = self.typed.pop(old_sid)
         self.list.currentItem().setText(c["name"])
         self._refresh_labels()
 
@@ -184,9 +227,32 @@ class ConnectionsDialog(QDialog):
         self.domain_label.setVisible(smb)
         self.anonymous.setVisible(scheme in ("ftp", "ftps", "smb", "dav", "davs"))
         self.user.setEnabled(not c.get("anonymous") and scheme != "nfs")
+        needs_pw = not c.get("anonymous") and scheme != "nfs"
+        self.password.setEnabled(needs_pw)
+        self.save_pw.setEnabled(needs_pw and self._keyring)
+        if not c.get("save_password"):
+            self.password.setPlaceholderText("wird beim Verbinden abgefragt")
+        elif self.typed.get(secret_id(c)) or load_password(secret_id(c)) is not None:
+            self.password.setPlaceholderText("gespeichert – zum Ändern neu eingeben")
+        else:
+            self.password.setPlaceholderText("noch nicht gespeichert")
         self.url.setText(build_url(c) if c.get("host") else "–")
         self.hint.setText(_HINTS.get(scheme, ""))
         self.b_connect.setEnabled(bool(c.get("host")))
+
+    def _password_edited(self, text):
+        c = self._current()
+        if c is None:
+            return
+        self.typed[secret_id(c)] = text
+        if text and self._keyring and not self.save_pw.isChecked():
+            self.save_pw.setChecked(True)  # wer ein Passwort einträgt, will es speichern
+
+    def accept(self):
+        err = sync_passwords(self.original, self.conns, self.typed) if self._keyring else ""
+        if err:
+            QMessageBox.warning(self, self.windowTitle(), f"Passwort konnte nicht gespeichert werden:\n\n{err}")
+        super().accept()
 
     def _fetch_shares(self):
         c = self._current()
@@ -219,8 +285,8 @@ class ConnectionsDialog(QDialog):
         self._update_enabled()
 
     def _connect(self):
+        # die Knopfleiste ruft danach selbst accept() auf (AcceptRole)
         self.result_connect = self._current()
-        self.accept()
 
     def connections(self):
         return self.conns

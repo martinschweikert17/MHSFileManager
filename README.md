@@ -40,9 +40,12 @@ sollte ebenfalls funktionieren).
 - **Netzwerk** (Linux): Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk*:
   - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
     und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer
-  - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Das
-    Passwort wird bei Bedarf abgefragt und nicht gespeichert, die Verbindung bleibt bis zum Trennen oder
-    Abmelden bestehen.
+  - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Die
+    Verbindung bleibt bis zum Trennen oder Abmelden bestehen.
+  - Passwort: wird beim Verbinden abgefragt oder auf Wunsch im Schlüsselbund des Systems gespeichert
+    (GNOME-Schlüsselbund/KWallet, unter Windows die Anmeldeinformationsverwaltung), nie in der
+    Konfigurationsdatei. Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort.
+    Stimmt ein gespeichertes Passwort nicht mehr, wird gefragt und danach das neue gespeichert.
   - Verbundene Netzlaufwerke stehen auch in der Laufwerksauswahl, *Netzwerk → Trennen* trennt sie.
   - Hoch- und Herunterladen = Kopieren/Verschieben zwischen den Ansichten (F5/F6, Drag & Drop)
 

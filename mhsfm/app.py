@@ -1087,11 +1087,15 @@ class MainWindow(QMainWindow):
 
     def connect_remote(self, conn):
         """Verbindung herstellen (gio mount) und in der aktiven Ansicht öffnen."""
-        known_pw = None  # Passwort vom Abrufen der Freigaben, wird fürs Verbinden weiterverwendet
+        # Passwort vom Abrufen der Freigaben bzw. aus dem Schlüsselbund – wird zuerst versucht
+        known_pw = None
         if conn.get("scheme") == "smb" and not conn.get("path", "").strip("/"):
             conn, known_pw = self._choose_share(conn)
             if conn is None:
                 return
+        if known_pw is None:
+            known_pw = remote.saved_password(conn)
+        typed_pw = None  # von Hand eingegeben: nach Erfolg im Schlüsselbund aktualisieren
         url = remote.build_url(conn)
         path = remote.local_path(url)
         if path:  # schon verbunden
@@ -1100,14 +1104,15 @@ class MainWindow(QMainWindow):
         who = f"{conn.get('user')}@{conn.get('host')}" if conn.get("user") else conn.get("host", "")
 
         def ask_password(retry):
-            nonlocal known_pw
+            nonlocal known_pw, typed_pw
             if known_pw is not None and not retry:
                 pw, known_pw = known_pw, None
                 return pw
             text = (f"Anmeldung fehlgeschlagen. Passwort für {who} erneut eingeben:" if retry
                     else f"Passwort für {who}:")
             pw, ok = QInputDialog.getText(self, conn.get("name", APP_NAME), text, QLineEdit.Password)
-            return pw if ok else None
+            typed_pw = pw if ok else None
+            return typed_pw
 
         def ask_choice(text, choices):
             if not choices:
@@ -1129,15 +1134,24 @@ class MainWindow(QMainWindow):
             progress.reset()
             progress.deleteLater()
             mounter.deleteLater()
+            if ok and typed_pw and conn.get("save_password"):  # z.B. Passwort auf dem Server geändert
+                remote.store_password(remote.secret_id(conn), typed_pw)
             if ok:
-                p = remote.local_path(url)
-                if p:
-                    target.set_path(p)
-                    target.view.setFocus()
-                    return
-                msg = "Verbunden, aber der lokale Pfad wurde nicht gefunden (läuft gvfsd-fuse?)."
-            if msg:
+                open_when_ready(30)
+            elif msg:
                 QMessageBox.warning(self, APP_NAME, f"Verbindung zu {url} fehlgeschlagen:\n\n{msg}")
+
+        def open_when_ready(tries):
+            """gio meldet Erfolg, kurz bevor das Verzeichnis unter gvfs erscheint – bis zu 3 s warten."""
+            p = remote.local_path(url)
+            if p:
+                target.set_path(p)
+                target.view.setFocus()
+            elif tries > 0:
+                QTimer.singleShot(100, lambda: open_when_ready(tries - 1))
+            else:
+                QMessageBox.warning(self, APP_NAME, f"Verbunden mit {url}, aber das Verzeichnis dazu ist nicht "
+                                    "erschienen (läuft gvfsd-fuse?).")
         mounter.finished.connect(done)
         mounter.start()
 
