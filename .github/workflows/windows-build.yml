@@ -1,0 +1,65 @@
+# Baut MHSFileManager.exe unter Windows.
+#  - jeder Push auf main und jeder Pull Request: Funktionstest + Build, die .exe liegt als Artefakt am Lauf
+#  - Tag v* (z.B. v0.1): zusätzlich GitHub-Release mit der .exe
+#  - von Hand: Actions → „Windows-Build“ → Run workflow
+name: Windows-Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["README.md", ".idea/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # nur für das Release bei Tags
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Abhängigkeiten
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Funktionstest (Fenster, Archive, Schlüsselbund, Netzwerk-API)
+        run: python ci/smoke_test.py
+
+      - name: Programmdatei bauen
+        run: python build.py
+
+      - name: Starttest der .exe
+        shell: pwsh
+        run: |
+          $env:MHSFM_QUIT_AFTER = "5000"
+          $p = Start-Process dist\MHSFileManager.exe -PassThru
+          if (-not $p.WaitForExit(90000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "MHSFileManager.exe hat sich nicht beendet (Fehlerdialog beim Start?)"
+          }
+          if ($p.ExitCode -ne 0) { throw "MHSFileManager.exe beendet mit Code $($p.ExitCode)" }
+          "Start OK, Größe: {0:N1} MB" -f ((Get-Item dist\MHSFileManager.exe).Length / 1MB)
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: MHSFileManager-windows-${{ github.sha }}
+          path: dist/MHSFileManager.exe
+          retention-days: 30
+
+      - name: Release (nur bei Tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/MHSFileManager.exe --title "${{ github.ref_name }}" --generate-notes

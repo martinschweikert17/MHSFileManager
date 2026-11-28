@@ -1,0 +1,189 @@
+"""Funktionstest für die CI (vor allem unter Windows): startet das Hauptfenster ohne Bildschirm,
+prüft Archive, Schlüsselbund und die Windows-Netzwerkfunktionen. Ein Fehler beendet mit Code 1.
+
+    python ci/smoke_test.py
+"""
+import os
+import shutil
+import sys
+import tempfile
+import traceback
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from PySide6.QtCore import QEventLoop, QSettings, QTimer  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from mhsfm import APP_NAME  # noqa: E402
+
+IS_WIN = sys.platform == "win32"
+_start = __import__("time").time()
+failed = []
+
+
+def check(name):
+    def deco(fn):
+        try:
+            fn()
+            print(f"OK    {name}")
+        except Exception:  # noqa: BLE001 – jeder Fehler zählt
+            failed.append(name)
+            print(f"FEHLER {name}")
+            traceback.print_exc()
+        return fn
+    return deco
+
+
+def wait(ms):
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
+app = QApplication([])
+app.setApplicationName(APP_NAME + "-CI")
+app.setOrganizationName(APP_NAME + "-CI")
+tmp = tempfile.mkdtemp(prefix="mhsfm-ci-")
+
+# Einstellungen in eine Datei im Testordner umleiten – das Hauptfenster speichert beim Schließen Fenster-
+# geometrie und Verzeichnisse und würde sonst die echten Einstellungen überschreiben (Linux: ~/.config,
+# Windows: Registry).
+import mhsfm.app as _app  # noqa: E402
+
+QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, os.path.join(tmp, "config"))
+_app.QSettings = lambda org, name, *a: QSettings(QSettings.IniFormat, QSettings.UserScope, org, name)
+
+
+@check("Hauptfenster, Navigation, Laufwerksauswahl, Menüs")
+def _window():
+    from mhsfm.app import MainWindow
+    from mhsfm.theme import apply_theme
+    for theme in ("system", "dark"):
+        apply_theme(theme)
+        w = MainWindow([tmp])
+        w.show()
+        wait(300)
+        for p in (os.path.expanduser("~"), os.path.abspath(os.sep), tmp):
+            w.navigate(p)
+            wait(200)
+        for a in w.menuBar().actions():
+            if a.menu():
+                a.menu().popup(w.pos())
+                wait(50)
+                a.menu().close()
+        w.close()
+        w.deleteLater()
+        wait(100)
+
+
+@check("Archive: erstellen, auflisten, entpacken, ändern")
+def _archives():
+    from mhsfm import archive as A
+    src = os.path.join(tmp, "src")
+    os.makedirs(os.path.join(src, "unter ordner"))
+    with open(os.path.join(src, "a.txt"), "w", encoding="utf-8") as f:
+        f.write("äöü " * 10000)
+    with open(os.path.join(src, "unter ordner", "b.bin"), "wb") as f:
+        f.write(os.urandom(50000))
+    print("      7z:", A.seven_zip())
+    for fmt, _t, ext in A.create_formats():
+        for level in [lv[0] for lv in A.levels(fmt)] or ["normal"]:
+            p = os.path.join(tmp, f"t-{level}{ext}")
+            A.create(p, fmt, [src], level=level)
+            out = os.path.join(tmp, "x")
+            shutil.rmtree(out, ignore_errors=True)
+            A.extract(p, out)
+            with open(os.path.join(out, "src", "a.txt"), encoding="utf-8") as f:
+                assert f.read() == "äöü " * 10000, p
+            assert os.path.getsize(os.path.join(out, "src", "unter ordner", "b.bin")) == 50000, p
+            if A.writable(p):
+                A.add(p, [os.path.join(src, "a.txt")], "src/unter ordner")
+                A.rename(p, "src/unter ordner/a.txt", "src/neu.txt")
+                A.delete(p, ["src/a.txt"])
+                names = {e.name for e in A.list_entries(p)[0]}
+                assert "src/neu.txt" in names and "src/a.txt" not in names, (p, names)
+    for fmt in ("zip", "7z"):
+        if not A.can_encrypt(fmt):
+            print(f"      (Verschlüsselung {fmt} übersprungen: kein 7z)")
+            continue
+        p = os.path.join(tmp, "enc." + fmt)
+        A.create(p, fmt, [src], password="geheim")
+        try:
+            A.extract(p, os.path.join(tmp, "y"), password="falsch")
+            raise AssertionError("mit falschem Passwort entpackt")
+        except A.NeedPassword:
+            pass
+        A.extract(p, os.path.join(tmp, "y-" + fmt), password="geheim")
+        A.add(p, [os.path.join(src, "a.txt")], "src/unter ordner", password="geheim")
+
+
+@check("Archiv mit unter Windows unzulässigen Namen")
+def _bad_names():
+    import zipfile
+    from mhsfm import archive as A
+    p = os.path.join(tmp, "bad.zip")
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("frage?/datei:1.txt", "x")
+    out = os.path.join(tmp, "bad")
+    A.extract(p, out)
+    expect = os.path.join(out, "frage_", "datei_1.txt") if IS_WIN else os.path.join(out, "frage?", "datei:1.txt")
+    assert os.path.isfile(expect), os.listdir(out)
+
+
+@check("Schlüsselbund")
+def _keyring():
+    import keyring
+    print("      Backend:", keyring.get_keyring())
+    keyring.set_password(APP_NAME + "-Test", "smb://ci@example:445", "pw-ä")
+    try:
+        assert keyring.get_password(APP_NAME + "-Test", "smb://ci@example:445") == "pw-ä"
+    finally:
+        keyring.delete_password(APP_NAME + "-Test", "smb://ci@example:445")
+
+
+if IS_WIN:
+    @check("Windows-Netzwerk: API-Aufrufe")
+    def _winnet():
+        from mhsfm import remote, remote_win as R
+        assert remote.available()
+        print("      Fehlertext 5:", R.error_text(5))
+        names, rc = R.net_share_enum("localhost")
+        print("      NetShareEnum(localhost):", rc, names)
+        assert isinstance(rc, int)
+        # eine Freigabe anlegen und darüber verbinden
+        share = os.path.join(tmp, "freigabe")
+        os.makedirs(share)
+        with open(os.path.join(share, "hallo.txt"), "w") as f:
+            f.write("hallo")
+        import subprocess
+        r = subprocess.run(["net", "share", f"mhsci={share}", "/grant:everyone,full"], capture_output=True, text=True)
+        print("      net share:", r.returncode, r.stdout.strip() or r.stderr.strip())
+        if r.returncode == 0:
+            try:
+                shares, err, _auth = remote.list_shares("localhost")
+                print("      list_shares:", shares, err)
+                assert "mhsci" in shares, shares
+                rc = R.add_connection("\\\\localhost\\mhsci")
+                print("      WNetAddConnection2:", rc, R.error_text(rc) if rc else "")
+                assert rc == 0
+                R._session["\\\\localhost\\mhsci"] = "mhsci auf localhost (SMB)"
+                assert R.entry_for("\\\\LOCALHOST\\mhsci\\Unterordner")
+                assert os.path.isfile("\\\\localhost\\mhsci\\hallo.txt")
+                assert R.unmount("\\\\localhost\\mhsci") == ""
+            finally:
+                subprocess.run(["net", "share", "mhsci", "/delete", "/y"], capture_output=True)
+        rc = R.add_connection("\\\\gibt-es-nicht.invalid\\x", "u", "p")
+        print("      Verbindung ins Leere:", rc, R.error_text(rc))
+        assert rc != 0
+        root, full, _t = R.unc_parts({"scheme": "davs", "host": "cloud.example.com", "port": 443,
+                                      "path": "/remote.php/dav"})
+        assert full == "\\\\cloud.example.com@SSL\\DavWWWRoot\\remote.php\\dav", full
+
+
+assert not os.path.exists(os.path.expanduser("~/.config/MHSFileManager/MHSFileManager.conf")) or \
+    os.path.getmtime(os.path.expanduser("~/.config/MHSFileManager/MHSFileManager.conf")) < _start, \
+    "echte Einstellungen verändert"
+shutil.rmtree(tmp, ignore_errors=True)
+print("\nFehlgeschlagen: " + ", ".join(failed) if failed else "\nAlles OK")
+sys.exit(1 if failed else 0)

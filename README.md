@@ -251,7 +251,37 @@ Programmdatei also erst committen, dann bauen.
 
 In PyCharm gibt es dafür die Run-Configuration **Build Binary**. Sie benutzt den Projekt-Interpreter,
 der deshalb auf `.venv` eingestellt sein muss. PyInstaller baut immer für das laufende System, eine
-Windows-`.exe` also unter Windows bauen.
+Windows-`.exe` also unter Windows bauen – oder von GitHub bauen lassen:
+
+### Windows-Programmdatei von GitHub bauen lassen
+
+Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rechner von GitHub:
+
+1. Funktionstest `ci/smoke_test.py`: Hauptfenster ohne Bildschirm, alle Archivformate und -stufen,
+   Verschlüsselung (7-Zip ist dort installiert), unzulässige Dateinamen, Schlüsselbund
+   (Anmeldeinformationsverwaltung) und die Windows-Netzwerkfunktionen. Für den Netzwerktest wird eine
+   Freigabe auf dem Testrechner selbst angelegt, verbunden, gelesen und wieder getrennt.
+2. `python build.py` → `dist\MHSFileManager.exe`
+3. Starttest: Die `.exe` wird gestartet und muss sich nach 5 s von selbst sauber beenden
+   (Umgebungsvariable `MHSFM_QUIT_AFTER=5000`). Ein Fehlerdialog beim Start fällt so auf.
+
+Wann er läuft und wo die `.exe` landet:
+
+| Auslöser | Ergebnis |
+|---|---|
+| Push auf `main` (nicht bei reinen README-Änderungen), Pull Request | *Actions* → Lauf anklicken → unten unter *Artifacts* `MHSFileManager-windows-<commit>` (ZIP mit der .exe, 30 Tage) |
+| von Hand: *Actions → Windows-Build → Run workflow* | wie oben |
+| Tag `v…` pushen | zusätzlich ein Release mit der .exe unter *Releases* |
+
+Beispiel Release:
+
+```bash
+git tag v0.1
+git push origin v0.1
+```
+
+Den Funktionstest kann man auch lokal laufen lassen (`python ci/smoke_test.py`). Er benutzt eigene
+Einstellungen und verändert die echten nicht.
 
 ## Windows
 
@@ -353,6 +383,8 @@ pip install -r requirements.txt
 ```
 main.py              Startskript
 build.py             baut die Programmdatei (PyInstaller)
+ci/smoke_test.py     Funktionstest für die CI (Fenster, Archive, Schlüsselbund, Windows-Netzwerk)
+.github/workflows/windows-build.yml  baut und testet die Windows-.exe auf GitHub
 mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Lesezeichen
 mhsfm/panel.py       Dateiansicht, Pfadzeile, Verzeichnisbaum, Drag & Drop
 mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Terminal

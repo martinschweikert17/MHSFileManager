@@ -1457,6 +1457,8 @@ def main():
     apply_theme(QSettings(APP_NAME, APP_NAME).value("theme", "system"))
     w = MainWindow([p for p in sys.argv[1:] if os.path.isdir(p)])
     w.show()
+    if os.environ.get("MHSFM_QUIT_AFTER", "").isdigit():  # Starttest der gebauten Programmdatei (CI)
+        QTimer.singleShot(int(os.environ["MHSFM_QUIT_AFTER"]), app.quit)
     rc = app.exec()
     # Geordneter Abbau: erst Fenster, dann QApplication – vermeidet Abstürze beim
     # Beenden, wenn Python Qt-Objekte in beliebiger Reihenfolge freigibt.
