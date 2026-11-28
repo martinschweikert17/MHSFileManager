@@ -250,12 +250,48 @@ python main.py            # oder: python -m mhsfm
 
 Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links /pfad/rechts`
 
+### Startmenü-Eintrag und Standard-Dateimanager
+
+*Optionen → Startmenü-Eintrag*:
+
+- *Anlegen / aktualisieren*: Eintrag im Anwendungsmenü (Linux: unter *Zubehör*, Windows: im Startmenü).
+  Er startet das, was gerade läuft: die Programmdatei bzw. – aus dem Quellcode gestartet – Python mit
+  `main.py`. *Entfernen* nimmt ihn wieder heraus.
+- *Als Standard-Dateimanager festlegen* (Linux): Ordner öffnen sich dann in MHSFileManager, z.B. vom
+  Schreibtisch, über „Ordner öffnen“ im Browser-Download oder mit `xdg-open ~/Dokumente`. Der bisherige
+  Standard (unter Cinnamon `nemo.desktop`) wird gemerkt, *Standard-Dateimanager zurücksetzen auf …*
+  stellt ihn wieder her. Das entspricht *Systemeinstellungen → Bevorzugte Anwendungen → Dateimanager*.
+  Unter Windows lässt sich der Explorer nicht ersetzen.
+
+Installieren mit einem Befehl – bauen, nach `~/bin/MHSFileManager` kopieren (auch während die alte Version
+läuft) und den Startmenü-Eintrag darauf zeigen lassen:
+
+```bash
+python build.py --install
+~/bin/MHSFileManager --set-default      # einmalig: Standard-Dateimanager
+```
+
+Ein schon gesetzter Standard bleibt bei späteren `--install` bestehen. Weitere Schalter ohne Fenster:
+
+```bash
+~/bin/MHSFileManager --install-desktop     # nur den Startmenü-Eintrag anlegen/aktualisieren
+~/bin/MHSFileManager --unset-default       # vorherigen Standard-Dateimanager wiederherstellen
+~/bin/MHSFileManager --uninstall-desktop   # Eintrag entfernen (stellt ggf. den vorherigen Standard her)
+xdg-mime query default inode/directory     # nachsehen, wer Standard ist
+```
+
+Unter Linux entstehen `~/.local/share/applications/MHSFileManager.desktop` und das Symbol in
+`~/.local/share/icons/hicolor/<Größe>/apps/`; der Standard steht in `~/.config/mimeapps.list`. Unter
+Windows installiert `--install` nach `%LOCALAPPDATA%\Programs\MHSFileManager\` und legt
+`MHSFileManager.lnk` im Startmenü-Ordner des Benutzers an.
+
 ### Programmdatei bauen
 
 ```bash
 pip install -r requirements-dev.txt
 python build.py           # eine Datei: dist/MHSFileManager bzw. dist\MHSFileManager.exe
 python build.py --dir     # Ordner dist/MHSFileManager/ (startet schneller)
+python build.py --install # bauen, nach ~/bin kopieren, Startmenü-Eintrag aktualisieren
 ```
 
 Die Version (*Hilfe → Über*) besteht aus Versionsnummer und Git-Commit, z.B. `0.1 (6fff446)`. Ein
@@ -405,6 +441,7 @@ mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Term
 mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
+mhsfm/desktop_entry.py  Startmenü-Eintrag (Linux .desktop, Windows .lnk), Standard-Dateimanager
 mhsfm/output.py      Ausgabebereich: Ausgaben gestarteter Programme und von Netzwerkverbindungen
 mhsfm/history.py     Verlauf
 mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten

@@ -2,12 +2,16 @@
 
     python build.py            -> dist/MHSFileManager (Linux) bzw. dist/MHSFileManager.exe (Windows)
     python build.py --dir      -> dist/MHSFileManager/ als Ordner (startet schneller)
+    python build.py --install  -> danach nach ~/bin/MHSFileManager kopieren (Windows:
+                                  %LOCALAPPDATA%\Programs\MHSFileManager\MHSFileManager.exe) und den
+                                  Startmenü-Eintrag darauf zeigen lassen
 
 Voraussetzung: pip install -r requirements-dev.txt
 Gebaut wird immer für das laufende Betriebssystem; für Windows also unter Windows bauen.
 """
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -35,8 +39,36 @@ def _make_ico():
     return path
 
 
+def install_dir():
+    if os.name == "nt":
+        return os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", NAME)
+    return os.path.expanduser("~/bin")
+
+
+def install(built):
+    """Programmdatei ins Installationsverzeichnis kopieren – über eine temporäre Datei und Umbenennen, so
+    geht es auch, während die alte Version läuft (Linux). Dann den Startmenü-Eintrag aktualisieren
+    (ein eventuell gesetzter Standard-Dateimanager bleibt bestehen, er verweist auf denselben Eintrag)."""
+    d = install_dir()
+    os.makedirs(d, exist_ok=True)
+    target = os.path.join(d, os.path.basename(built))
+    tmp = target + ".new"
+    shutil.copy2(built, tmp)
+    try:
+        os.replace(tmp, target)
+    except PermissionError:  # Windows: laufende .exe lässt sich nicht ersetzen
+        os.remove(tmp)
+        sys.exit(f"{target} läuft noch – bitte beenden und erneut installieren.")
+    print(f"Installiert: {target}")
+    r = subprocess.run([target, "--install-desktop"], env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    if r.returncode:
+        sys.exit("Startmenü-Eintrag konnte nicht angelegt werden.")
+
+
 def main():
     onedir = "--dir" in sys.argv[1:]
+    if onedir and "--install" in sys.argv[1:]:
+        sys.exit("--install geht nur mit der einzelnen Programmdatei (ohne --dir).")
     os.chdir(ROOT)
     for d in ("build", os.path.join("dist", NAME), os.path.join("dist", NAME + ".exe")):
         if os.path.isdir(d):
@@ -67,6 +99,8 @@ def main():
         os.remove(info)
     out = os.path.join(ROOT, "dist", NAME if onedir else NAME + (".exe" if os.name == "nt" else ""))
     print(f"\nFertig: {out}  (Version {gid or '?'})")
+    if "--install" in sys.argv[1:]:
+        install(out)
 
 
 if __name__ == "__main__":

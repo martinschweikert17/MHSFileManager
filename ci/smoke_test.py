@@ -10,6 +10,8 @@ import tempfile
 import traceback
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.stdout.reconfigure(encoding="utf-8")  # Umlaute im CI-Log (Windows-Konsole: Systemcodepage)
+sys.stderr.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PySide6.QtCore import QEventLoop, QSettings, QTimer  # noqa: E402
@@ -148,6 +150,28 @@ def _bad_names():
     A.extract(p, out)
     expect = os.path.join(out, "frage_", "datei_1.txt") if IS_WIN else os.path.join(out, "frage?", "datei:1.txt")
     assert os.path.isfile(expect), os.listdir(out)
+
+
+@check("Startmenü-Eintrag anlegen und entfernen")
+def _menu_entry():
+    from mhsfm import desktop_entry as D
+    # in den Testordner umleiten, nicht ins echte Startmenü
+    for var in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME"):
+        os.environ[var] = os.path.join(tmp, "menu", var)
+    path = D.install()
+    print("      " + path + "\n      startet: " + D.describe())
+    assert os.path.isfile(path) and D.installed()
+    if IS_WIN:
+        import subprocess
+        r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"(New-Object -ComObject WScript.Shell).CreateShortcut('{path}').TargetPath"],
+                           capture_output=True, text=True)
+        assert r.stdout.strip().lower().endswith(("python.exe", "pythonw.exe")), r.stdout
+    else:
+        with open(path, encoding="utf-8") as f:
+            assert "Exec=" in f.read()
+    D.uninstall()
+    assert not D.installed()
 
 
 @check("Schlüsselbund")

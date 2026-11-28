@@ -1,6 +1,7 @@
 """Hauptfenster von MHSFileManager."""
 import json
 import os
+import subprocess
 import sys
 
 from PySide6.QtCore import (QEvent, QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
@@ -11,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
-from . import APP_NAME, archive, remote
+from . import APP_NAME, archive, desktop_entry, remote
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -443,6 +444,25 @@ class MainWindow(QMainWindow):
             grp.addAction(a)
             look.addAction(a)
             self.theme_actions[key] = a
+        m.addSeparator()
+        menu_entry = m.addMenu("Startmenü-Eintrag")
+        menu_entry.addAction("Anlegen / aktualisieren", self.install_menu_entry)
+        a_rm = menu_entry.addAction("Entfernen", self.remove_menu_entry)
+        a_def = a_undef = None
+        if not IS_WIN:
+            menu_entry.addSeparator()
+            a_def = menu_entry.addAction("Als Standard-Dateimanager festlegen", self.make_default_fm)
+            a_undef = menu_entry.addAction("Standard-Dateimanager zurücksetzen", self.unset_default_fm)
+
+        def update_entry_menu():
+            a_rm.setEnabled(desktop_entry.installed())
+            if a_def:
+                default = desktop_entry.is_default()
+                a_def.setEnabled(not default)
+                a_undef.setEnabled(default)
+                a_undef.setText("Standard-Dateimanager zurücksetzen auf "
+                                + (desktop_entry.previous_file_manager() or "nemo.desktop"))
+        menu_entry.aboutToShow.connect(update_entry_menu)
         m.addSeparator()
         m.addAction(self.a_settings)
 
@@ -1440,6 +1460,45 @@ class MainWindow(QMainWindow):
         self.output.stop()
         super().closeEvent(e)
 
+    def install_menu_entry(self):
+        try:
+            path = desktop_entry.install()
+        except OSError as e:
+            QMessageBox.warning(self, APP_NAME, f"Startmenü-Eintrag konnte nicht angelegt werden:\n\n{e}")
+            return
+        self.output.write("Startmenü", f"Eintrag: {native(path)}")
+        self.output.write("Startmenü", f"startet: {desktop_entry.describe()}")
+        QMessageBox.information(self, APP_NAME, f"Startmenü-Eintrag angelegt:\n{native(path)}\n\n"
+                                f"Er startet:\n{desktop_entry.describe()}")
+
+    def make_default_fm(self):
+        try:
+            prev = desktop_entry.set_default()
+        except (OSError, subprocess.SubprocessError) as e:
+            QMessageBox.warning(self, APP_NAME, f"Konnte nicht als Standard-Dateimanager festgelegt werden:\n\n{e}")
+            return
+        self.output.write("Standard-Dateimanager", f"{APP_NAME} (vorher: {prev or 'keiner'})")
+        QMessageBox.information(self, APP_NAME, f"{APP_NAME} öffnet jetzt Ordner (z.B. vom Schreibtisch, aus "
+                                f"„Im Ordner anzeigen“ oder Downloads).\n\nVorher: {prev or 'keiner'} – "
+                                "zurück über Optionen → Startmenü-Eintrag.")
+
+    def unset_default_fm(self):
+        try:
+            prev = desktop_entry.unset_default()
+        except (OSError, subprocess.SubprocessError) as e:
+            QMessageBox.warning(self, APP_NAME, f"Zurücksetzen fehlgeschlagen:\n\n{e}")
+            return
+        self.output.write("Standard-Dateimanager", prev)
+        self.statusBar().showMessage(f"Standard-Dateimanager: {prev}", 5000)
+
+    def remove_menu_entry(self):
+        try:
+            desktop_entry.uninstall()
+        except OSError as e:
+            QMessageBox.warning(self, APP_NAME, f"Startmenü-Eintrag konnte nicht entfernt werden:\n\n{e}")
+            return
+        self.statusBar().showMessage("Startmenü-Eintrag entfernt", 4000)
+
     def show_keys(self):
         QMessageBox.information(self, "Tastenkürzel", """
 Tab\tzwischen den Dateiansichten wechseln
@@ -1475,6 +1534,22 @@ def main():
     app.setOrganizationName(APP_NAME)
     app.setDesktopFileName(APP_NAME)  # Wayland: ordnet das Fenster einer MHSFileManager.desktop zu
     app.setWindowIcon(app_icon())
+    flags = {"--install-desktop", "--set-default", "--unset-default", "--uninstall-desktop"} & set(sys.argv[1:])
+    if flags:  # Startmenü-Eintrag / Standard-Dateimanager ohne Fenster
+        try:
+            if "--install-desktop" in flags:
+                print(f"Startmenü-Eintrag angelegt: {desktop_entry.install()}\nstartet: {desktop_entry.describe()}")
+            if "--set-default" in flags:
+                print(f"Standard-Dateimanager: {APP_NAME} (vorher: {desktop_entry.set_default() or 'keiner'})")
+            if "--unset-default" in flags:
+                print(f"Standard-Dateimanager: {desktop_entry.unset_default()}")
+            if "--uninstall-desktop" in flags:
+                desktop_entry.uninstall()
+                print("Startmenü-Eintrag entfernt")
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"Fehler: {e}", file=sys.stderr)
+            sys.exit(1)
+        sys.exit(0)
     apply_theme(QSettings(APP_NAME, APP_NAME).value("theme", "system"))
     w = MainWindow([p for p in sys.argv[1:] if os.path.isdir(p)])
     w.show()
