@@ -15,6 +15,10 @@ sollte ebenfalls funktionieren).
 - **Versteckte Dateien** mit Strg+H schnell ein- und ausblenden
 - **Automatische Neuanzeige** bei geändertem Verzeichnisinhalt (Standard: ein). Abschaltbar über das
   Kontextmenü, *Ansicht* oder die Einstellungen. Ist sie aus, aktualisiert Strg+R die Anzeige.
+- **Laufwerksauswahl** über jeder Pfadzeile: zeigt das Dateisystem des aktuellen Verzeichnisses mit
+  freiem und gesamtem Platz. Ein Klick öffnet die Liste aller Dateisysteme (unter Windows: Laufwerke)
+  und wechselt dorthin. Unter Linux erscheinen echte Datenträger sowie Netz- und FUSE-Laufwerke,
+  Systemeinträge wie tmpfs oder Snap-Images werden ausgeblendet.
 - **Pfadzeile** über jeder Dateiansicht: Ein Klick darauf (oder Strg+L) macht sie editierbar, mit
   Vervollständigung, die auch versteckte Verzeichnisse kennt. So kommt man z.B. von `~` nach `.config`,
   auch wenn versteckte Dateien ausgeblendet sind. `~` und Umgebungsvariablen werden aufgelöst.

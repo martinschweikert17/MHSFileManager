@@ -2,11 +2,12 @@
 import os
 import sys
 
-from PySide6.QtCore import QDir, QItemSelectionModel, QMimeData, QModelIndex, QTimer, QUrl, Qt, Signal
-from PySide6.QtGui import QDrag, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QCompleter, QFileSystemModel, QHBoxLayout, QHeaderView, QLabel,
-                               QLineEdit, QMenu, QSizePolicy, QStackedWidget, QToolButton, QTreeView, QVBoxLayout,
-                               QWidget)
+from PySide6.QtCore import (QDir, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QStorageInfo, QTimer, QUrl,
+                            Qt, Signal)
+from PySide6.QtGui import QDrag, QGuiApplication, QIcon
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
+                               QHeaderView, QLabel, QLineEdit, QMenu, QSizePolicy, QStackedWidget, QStyle,
+                               QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 IS_WIN = sys.platform.startswith("win")
 
@@ -351,6 +352,119 @@ class PathBar(QStackedWidget):
 
 
 # ---------------------------------------------------------------------------
+# Laufwerks-/Dateisystemauswahl über der Pfadzeile
+# ---------------------------------------------------------------------------
+_NET_FS = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "davfs", "afs"}
+# FUSE-Dateisysteme, die keine Benutzerdaten enthalten
+_SKIP_FUSE = {"fuse.gvfsd-fuse", "fuse.portal", "fuse.snapfuse", "fuse.lxcfs", "fuse.appimagefuse",
+              "fuse.doc", "fuse.xdg-document-portal", "fusectl"}
+
+
+def _fs_type(v):
+    return bytes(v.fileSystemType()).decode(errors="replace")
+
+
+def _is_network(v):
+    """Netzlaufwerk oder FUSE-Dateisystem ohne lokales Gerät (sshfs, rclone, Google Drive …)."""
+    t = _fs_type(v)
+    return t in _NET_FS or (t.startswith("fuse.") and not bytes(v.device()).startswith(b"/dev/"))
+
+
+def _user_volume(v) -> bool:
+    """Echte Datenträger, Netz- und FUSE-Laufwerke; keine tmpfs/proc/Snap-Images usw."""
+    if not v.isValid() or not v.isReady():
+        return False
+    if IS_WIN:
+        return True
+    dev, t = bytes(v.device()).decode(errors="replace"), _fs_type(v)
+    if t == "squashfs" or dev.startswith("/dev/loop") or t in _SKIP_FUSE:
+        return False
+    return dev.startswith("/dev/") or t in _NET_FS or t.startswith("fuse.")
+
+
+def mounted_volumes():
+    vols = [v for v in QStorageInfo.mountedVolumes() if _user_volume(v)]
+    return sorted(vols, key=lambda v: v.rootPath().lower())
+
+
+def fmt_size(n: int) -> str:
+    return QLocale().formattedDataSize(n, 1)
+
+
+def volume_icon(v):
+    st = QApplication.style()
+    root = v.rootPath()
+    if _is_network(v):
+        return QIcon.fromTheme("folder-remote", st.standardIcon(QStyle.SP_DriveNetIcon))
+    if root.startswith(("/media/", "/run/media/", "/mnt/")):
+        return QIcon.fromTheme("drive-removable-media", st.standardIcon(QStyle.SP_DriveHDIcon))
+    return QIcon.fromTheme("drive-harddisk", st.standardIcon(QStyle.SP_DriveHDIcon))
+
+
+def volume_title(v) -> str:
+    """Windows: 'Daten (D:)'; sonst Einhängepunkt, ggf. mit Bezeichnung: '/boot/efi [SYSTEM]'."""
+    root = QDir.toNativeSeparators(v.rootPath())
+    name = v.name()
+    if IS_WIN:
+        return f"{name} ({root.rstrip(os.sep)})" if name else root.rstrip(os.sep)
+    return f"{root} [{name}]" if name and name != root else root
+
+
+class DriveButton(QToolButton):
+    """Zeigt das Dateisystem des aktuellen Verzeichnisses mit freiem Platz; Klick öffnet die Auswahl."""
+    driveSelected = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.setPopupMode(QToolButton.InstantPopup)
+        self.setAutoRaise(True)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setStyleSheet("QToolButton { text-align: left; } QToolButton::menu-indicator { image: none; }")
+        self.setToolTip("Laufwerke" if IS_WIN else "Dateisysteme")
+        self._menu = QMenu(self)
+        self._menu.aboutToShow.connect(self._fill)
+        self.setMenu(self._menu)
+        self._root = None
+
+    def set_path(self, path):
+        if not path:  # Windows-Laufwerksübersicht
+            self._root = None
+            self.setIcon(QApplication.style().standardIcon(QStyle.SP_ComputerIcon))
+            self.setText("Dieser PC")
+            return
+        v = QStorageInfo(path)
+        if not v.isValid():
+            self._root = None
+            self.setText("")
+            return
+        v.refresh()
+        self._root = v.rootPath()
+        self.setIcon(volume_icon(v))
+        self.setText(f"{volume_title(v)}:  {fmt_size(v.bytesAvailable())} von {fmt_size(v.bytesTotal())} frei")
+
+    def _fill(self):
+        m = self._menu
+        m.clear()
+        for v in mounted_volumes():
+            total = v.bytesTotal()
+            text = volume_title(v)
+            if total:
+                text += f"\t{fmt_size(v.bytesAvailable())} frei von {fmt_size(total)}"
+            a = m.addAction(volume_icon(v), text)
+            a.setCheckable(True)
+            a.setChecked(v.rootPath() == self._root)
+            a.triggered.connect(lambda _=False, r=v.rootPath(): self.driveSelected.emit(r))
+        if IS_WIN:
+            m.addSeparator()
+            m.addAction(QApplication.style().standardIcon(QStyle.SP_ComputerIcon), "Dieser PC",
+                        lambda: self.driveSelected.emit(""))
+        if not m.actions():
+            m.addAction("(keine gefunden)").setEnabled(False)
+
+
+# ---------------------------------------------------------------------------
 class FilePanel(QWidget):
     pathChanged = Signal(str)
     activated = Signal(object)
@@ -365,6 +479,8 @@ class FilePanel(QWidget):
         self.show_hidden = show_hidden
         self.auto_refresh = auto_refresh
 
+        self.drive = DriveButton()
+        self.drive.driveSelected.connect(self._on_drive_selected)
         self.bar = PathBar()
         self.bar.pathEntered.connect(self._on_path_entered)
         self.view = FileView(self)
@@ -403,6 +519,7 @@ class FilePanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
+        lay.addWidget(self.drive)
         lay.addLayout(top)
         lay.addWidget(self.view, 1)
 
@@ -474,11 +591,16 @@ class FilePanel(QWidget):
         self.view.setRootIndex(self.model.index(path) if path else QModelIndex())
         self.view.clearSelection()
         self.bar.set_path(path)
+        self.drive.set_path(path)
         self._select_after_load = select
         QTimer.singleShot(0, self._apply_selection)
         self.pathChanged.emit(path)
         self.statusChanged.emit()
         return True
+
+    def _on_drive_selected(self, root):
+        self.set_path(root)
+        self.view.setFocus()  # macht diese Ansicht zur aktiven
 
     def _on_path_entered(self, text):
         text = text.strip()
