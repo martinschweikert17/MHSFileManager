@@ -30,6 +30,15 @@ CUT_MIME_KDE = "application/x-kde-cutselection"
 GNOME_MIME = "x-special/gnome-copied-files"
 
 
+def bookmark_tint() -> QColor:
+    """Zarter Hintergrund für Lesezeichen: Grundfarbe mit etwas Markierungsfarbe gemischt."""
+    pal = QApplication.palette()
+    base, hl = pal.color(QPalette.Base), pal.color(QPalette.Highlight)
+    a = 0.07 if base.lightness() > 128 else 0.16  # auf dunklem Grund braucht es mehr Farbe
+    return QColor(round(base.red() * (1 - a) + hl.red() * a), round(base.green() * (1 - a) + hl.green() * a),
+                  round(base.blue() * (1 - a) + hl.blue() * a))
+
+
 # ---------------------------------------------------------------------------
 class BookmarkList(QListWidget):
     """Lesezeichenliste (per Drag sortierbar, Kontextmenü zum Umbenennen/Entfernen)."""
@@ -49,11 +58,7 @@ class BookmarkList(QListWidget):
     def _apply_tint(self):
         """Zarter Hintergrund (Grundfarbe mit etwas Markierungsfarbe), damit die Leiste sich vom
         Verzeichnisbaum abhebt – passend zum hellen wie zum dunklen Erscheinungsbild."""
-        pal = QApplication.palette()
-        base, hl = pal.color(QPalette.Base), pal.color(QPalette.Highlight)
-        a = 0.07 if base.lightness() > 128 else 0.16  # auf dunklem Grund braucht es mehr Farbe
-        c = QColor(round(base.red() * (1 - a) + hl.red() * a), round(base.green() * (1 - a) + hl.green() * a),
-                   round(base.blue() * (1 - a) + hl.blue() * a))
+        c = bookmark_tint()
         if c != self._tint:  # setStyleSheet löst selbst Palettenwechsel aus – nur bei echter Änderung setzen
             self._tint = c
             self.setStyleSheet(f"QListWidget {{ background: {c.name()}; }}")
@@ -990,6 +995,18 @@ class MainWindow(QMainWindow):
         """Strg+D: Lesezeichen als Auswahlliste an der aktiven Ansicht; 1…9 wählen direkt."""
         m = QMenu(self)
         m.setToolTipsVisible(True)
+        # Rahmen und Hintergrund, damit sich die Liste deutlich von der Dateiansicht darunter abhebt
+        pal = QApplication.palette()
+        hl, hl_text = pal.color(QPalette.Highlight).name(), pal.color(QPalette.HighlightedText).name()
+        text, dis = pal.color(QPalette.Text).name(), pal.color(QPalette.Disabled, QPalette.Text).name()
+        m.setStyleSheet(f"""
+            QMenu {{ background: {bookmark_tint().name()}; border: 2px solid {hl}; border-radius: 4px;
+                     padding: 4px; }}
+            QMenu::item {{ color: {text}; padding: 4px 24px 4px 6px; border-radius: 3px; }}
+            QMenu::item:selected {{ background: {hl}; color: {hl_text}; }}
+            QMenu::item:disabled {{ color: {dis}; }}
+            QMenu::icon {{ padding-left: 6px; }}
+            QMenu::separator {{ height: 1px; background: {hl}; margin: 4px 6px; }}""")
         data = self.bookmarks.items_data()
         for i, bm in enumerate(data):
             name = bm["name"].replace("&", "&&")
