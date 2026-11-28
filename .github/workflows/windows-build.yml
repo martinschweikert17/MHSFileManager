@@ -19,10 +19,12 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf-8  # Umlaute im Log
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -52,7 +54,7 @@ jobs:
           "Start OK, Größe: {0:N1} MB" -f ((Get-Item dist\MHSFileManager.exe).Length / 1MB)
 
       - name: Artefakt hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MHSFileManager-windows-${{ github.sha }}
           path: dist/MHSFileManager.exe
