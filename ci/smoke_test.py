@@ -388,12 +388,15 @@ def _rename_hidden():
     assert names() == ["B.dsl", "C.dsl", "neu.dsl"], names()
     assert os.path.basename(p.current_path() or "") == "neu.dsl", p.current_path()
     rename("B.dsl", ".nohistory")
-    assert names() == ["C.dsl", "neu.dsl"], names()  # versteckt bleibt versteckt
-    p.set_path(tmp)
-    wait(300)
-    p.set_path(d)
-    wait(800)
-    assert ".nohistory" not in names(), names()
+    if IS_WIN:  # Windows: Punkt am Anfang macht nicht versteckt (nur das Attribut), also normal sichtbar
+        assert names() == [".nohistory", "C.dsl", "neu.dsl"], names()
+    else:
+        assert names() == ["C.dsl", "neu.dsl"], names()  # versteckt bleibt versteckt
+        p.set_path(tmp)
+        wait(300)
+        p.set_path(d)
+        wait(800)
+        assert ".nohistory" not in names(), names()
     w.set_auto_refresh(True)
     w.close()
     w.deleteLater()
