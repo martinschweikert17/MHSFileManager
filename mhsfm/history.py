@@ -63,6 +63,20 @@ class History(QObject):
             lst.remove(path)
             self._save()
 
+    def forget_under(self, directory):
+        """Alles unterhalb von `directory` aus dem Verlauf entfernen (nach „Dieses Verzeichnis ausnehmen“)."""
+        d = os.path.abspath(directory)
+        prefix = d.rstrip(os.sep) + os.sep
+
+        def under(p):
+            p = os.path.abspath(p)
+            return p == d or p.startswith(prefix)
+        before = len(self.dirs) + len(self.files)
+        self.dirs[:] = [p for p in self.dirs if not under(p)]
+        self.files[:] = [p for p in self.files if not under(p)]
+        if len(self.dirs) + len(self.files) != before:
+            self._save()
+
     def clear(self):
         self.dirs.clear()
         self.files.clear()
@@ -85,11 +99,17 @@ NO_HISTORY = ".nohistory"
 
 def excluded(directory):
     """True, wenn in `directory` oder einem übergeordneten Verzeichnis eine Datei .nohistory liegt."""
+    return excluded_by(directory) is not None
+
+
+def excluded_by(directory):
+    """Pfad der .nohistory, die `directory` ausnimmt (im Verzeichnis selbst oder darüber), sonst None."""
     d = os.path.abspath(directory)
     while True:
-        if os.path.isfile(os.path.join(d, NO_HISTORY)):
-            return True
+        marker = os.path.join(d, NO_HISTORY)
+        if os.path.isfile(marker):
+            return marker
         parent = os.path.dirname(d)
         if parent == d:
-            return False
+            return None
         d = parent

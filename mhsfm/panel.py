@@ -3,8 +3,8 @@ import os
 import sys
 import time
 
-from PySide6.QtCore import (QDir, QEvent, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPointF, QRectF,
-                            QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
+from PySide6.QtCore import (QDir, QEvent, QFileInfo, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPointF,
+                            QRectF, QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
 from PySide6.QtGui import (QColor, QDrag, QGuiApplication, QIcon, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPalette,
                            QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
@@ -288,8 +288,9 @@ class DirTree(DropMixin, QTreeView):
         def restore():
             self.horizontalScrollBar().setValue(hpos)
             self.verticalScrollBar().setValue(vpos)
-        QTimer.singleShot(0, restore)
-        QTimer.singleShot(300, restore)  # nach dem (asynchronen) Einlesen der Zweige
+        # mit self als Kontext: entfällt, wenn der Baum vorher gelöscht wird (Fenster geschlossen)
+        QTimer.singleShot(0, self, restore)
+        QTimer.singleShot(300, self, restore)  # nach dem (asynchronen) Einlesen der Zweige
 
     def set_show_hidden(self, on):
         self.fs.setFilter(base_filter(on, dirs_only=True))
@@ -836,8 +837,11 @@ class DescFileModel(QFileSystemModel):
         """Nach dem Bearbeiten: Zwischenspeicher leeren und neu anzeigen lassen."""
         if paths is None:
             self._desc.clear()
+        hidden_ok = bool(self.filter() & QDir.Hidden)
         for p in paths or []:
             self._desc.pop(p, None)
+            if not hidden_ok and QFileInfo(p).isHidden():
+                continue  # index() würde den versteckten Eintrag in die Liste holen
             idx = self.index(p)
             if idx.isValid():
                 self.dataChanged.emit(idx.siblingAtColumn(0), idx.siblingAtColumn(DESC_COL))
@@ -1116,7 +1120,7 @@ class FilePanel(QWidget):
                     self.view.setCurrentIndex(first)
                     self.view.clearSelection()
             return
-        idx = self.model.index(os.path.join(self.path, name) if self.path else name)
+        idx = self.lookup(os.path.join(self.path, name) if self.path else name)
         if idx.isValid() and idx.parent() == self.view.rootIndex():
             self.view.setCurrentIndex(idx)
             self.view.scrollTo(idx)
@@ -1138,10 +1142,14 @@ class FilePanel(QWidget):
 
     def _select_list(self, names):
         """True, wenn alle Namen gefunden und markiert sind (dann ist die Vormerkung erledigt)."""
-        idxs = [self.model.index(os.path.join(self.path, n)) for n in names]
+        names = [n for n in names if not self.is_hidden_now(os.path.join(self.path, n))]
+        idxs = [self.lookup(os.path.join(self.path, n)) for n in names]
         idxs = [i for i in idxs if i.isValid() and i.parent() == self.view.rootIndex()]
         if len(idxs) < len(names):
             return False
+        if not idxs:
+            self._select_after_load = None
+            return True
         self._select_after_load = None
         sm = self.view.selectionModel()
         sm.clearSelection()
@@ -1200,6 +1208,17 @@ class FilePanel(QWidget):
     def current_path(self):
         idx = self.view.currentIndex()
         return self.model.filePath(idx) if idx.isValid() else None
+
+    def is_hidden_now(self, path):
+        """Versteckt (Punkt am Anfang bzw. Windows-Attribut), während versteckte Dateien ausgeblendet sind."""
+        return not self.show_hidden and QFileInfo(path).isHidden()
+
+    def lookup(self, path):
+        """Index eines Eintrags – aber nie für einen gerade versteckten: QFileSystemModel.index(Pfad) legt
+        den Eintrag sonst am Filter vorbei an, und er bliebe sichtbar, bis der Ordner neu eingelesen wird."""
+        if self.is_hidden_now(path):
+            return QModelIndex()
+        return self.model.index(path)
 
     def select_name(self, name):
         self._select_after_load = name

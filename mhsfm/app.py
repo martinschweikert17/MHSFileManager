@@ -19,7 +19,7 @@ from .archive_ui import dispose_progress
 from .archive_ui import stop_all as stop_archive_ops
 from .connections import ConnectionsDialog, fetch_shares
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
-from .history import History
+from .history import NO_HISTORY, History, excluded_by
 from .license_dialog import LicensesDialog
 from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
@@ -1058,7 +1058,7 @@ class MainWindow(QMainWindow):
         if ok and name:
             try:
                 os.makedirs(os.path.join(base, name))
-                self.active.select_name(name.split("/")[0])
+                self._after_own_change(self.active, base, name.split("/")[0])
             except OSError as e:
                 QMessageBox.warning(self, APP_NAME, f"Ordner konnte nicht angelegt werden:\n{e}")
 
@@ -1087,9 +1087,20 @@ class MainWindow(QMainWindow):
         try:
             os.rename(path, target)
             descriptions.renamed([(path, target)])
-            self.active.select_name(new)
+            self._after_own_change(self.active, os.path.dirname(path), new)
         except OSError as e:
             QMessageBox.warning(self, APP_NAME, f"Umbenennen fehlgeschlagen:\n{e}")
+
+    def _after_own_change(self, panel, directory, name):
+        """Nach Umbenennen/Neuer Ordner: Ohne automatische Neuanzeige bekommt die Ansicht die Änderung nicht
+        mit, also neu einlesen; dann den neuen Eintrag markieren. Ist er versteckt (z.B. „.nohistory“), aber
+        versteckte Dateien sind ausgeblendet, nur Bescheid geben."""
+        if not self.auto_refresh:
+            self.refresh_dirs([directory])
+        if panel.is_hidden_now(os.path.join(directory, name)):
+            self.statusBar().showMessage(f"„{name}“ ist versteckt – anzeigen mit Strg+H", 6000)
+        else:
+            panel.select_name(name)
 
     def set_show_descriptions(self, on):
         self.settings.setValue("show_descriptions", on)
@@ -1498,7 +1509,56 @@ class MainWindow(QMainWindow):
             a.setToolTip(native(f))
         m.setToolTipsVisible(True)
         m.addSeparator()
+        self._add_exclude_action(m)
         m.addAction("Verlauf löschen", h.clear)
+
+    def _add_exclude_action(self, menu):
+        """„Dieses Verzeichnis ausnehmen“ (legt .nohistory an) bzw. „… wieder aufnehmen“ (löscht sie)."""
+        d = self.active.path
+        if not d:
+            return
+        marker = excluded_by(d)
+        own = os.path.join(d, NO_HISTORY)
+        if marker is None:
+            a = menu.addAction("Dieses Verzeichnis ausnehmen", lambda: self.set_history_excluded(d, True))
+            a.setToolTip(f"Legt {native(own)} an: {native(d)} und alle Unterordner kommen nicht mehr in den Verlauf")
+        elif os.path.normcase(marker) == os.path.normcase(own):
+            a = menu.addAction("Dieses Verzeichnis wieder aufnehmen", lambda: self.set_history_excluded(d, False))
+            a.setToolTip(f"Löscht {native(own)}")
+        else:
+            a = menu.addAction(f"Ausgenommen über {native(os.path.dirname(marker))}")
+            a.setEnabled(False)
+
+    def set_history_excluded(self, directory, on):
+        marker = os.path.join(directory, NO_HISTORY)
+        try:
+            if on:
+                with open(marker, "x", encoding="utf-8"):
+                    pass
+                if IS_WIN:  # wie unter Linux (Punkt am Anfang) versteckt
+                    import ctypes
+                    ctypes.windll.kernel32.SetFileAttributesW(marker, 0x2)
+                self.history.forget_under(directory)
+                msg = f"{native(directory)} wird nicht mehr in den Verlauf aufgenommen"
+            else:
+                if os.path.getsize(marker) > 0:  # z.B. eine umbenannte Datei mit Inhalt: nicht ungefragt löschen
+                    q = (f"{native(marker)} ist nicht leer ({os.path.getsize(marker)} Bytes).\n"
+                         "Trotzdem löschen?")
+                    if QMessageBox.question(self, APP_NAME, q, QMessageBox.Yes | QMessageBox.No,
+                                            QMessageBox.No) != QMessageBox.Yes:
+                        return
+                os.remove(marker)
+                msg = f"{native(directory)} wird wieder in den Verlauf aufgenommen"
+        except FileExistsError:
+            msg = f"{native(marker)} gibt es schon"
+        except OSError as e:
+            QMessageBox.warning(self, APP_NAME, f"Das ging nicht:\n{native(marker)}\n{e.strerror or e}")
+            return
+        if not self.auto_refresh:
+            self.refresh_dirs([directory])
+        if on is False:
+            self.history.add_dir(directory)
+        self.statusBar().showMessage(msg, 6000)
 
     def _fill_panel_history(self, panel):
         m = panel.hist_menu

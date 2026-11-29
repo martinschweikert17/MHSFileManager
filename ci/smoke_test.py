@@ -353,6 +353,88 @@ def _filetype():
         w.deleteLater()
 
 
+@check("Umbenennen ohne automatische Neuanzeige, auch in versteckt")
+def _rename_hidden():
+    from PySide6.QtWidgets import QInputDialog
+    import mhsfm.app as appmod
+    d = os.path.join(tmp, "renhid")
+    os.makedirs(d)
+    for n in ("A.dsl", "B.dsl", "C.dsl"):
+        with open(os.path.join(d, n), "w") as f:
+            f.write("inhalt")
+    w = appmod.MainWindow([d])
+    w.show()
+    w.set_auto_refresh(False)
+    wait(500)
+    p = w.panels[0]
+    p.view.setFocus()
+
+    def names():
+        r = p.view.rootIndex()
+        return sorted(p.model.fileName(p.model.index(i, 0, r)) for i in range(p.model.rowCount(r)))
+
+    def rename(src, new):
+        p.view.setCurrentIndex(p.model.index(os.path.join(d, src)))
+        orig = appmod.run_modal
+        appmod.run_modal = lambda dlg, *a: (dlg.setTextValue(new), 1)[1] if isinstance(dlg, QInputDialog) \
+            else orig(dlg, *a)
+        try:
+            w.rename()
+        finally:
+            appmod.run_modal = orig
+        wait(1200)
+
+    rename("A.dsl", "neu.dsl")
+    assert names() == ["B.dsl", "C.dsl", "neu.dsl"], names()
+    assert os.path.basename(p.current_path() or "") == "neu.dsl", p.current_path()
+    rename("B.dsl", ".nohistory")
+    assert names() == ["C.dsl", "neu.dsl"], names()  # versteckt bleibt versteckt
+    p.set_path(tmp)
+    wait(300)
+    p.set_path(d)
+    wait(800)
+    assert ".nohistory" not in names(), names()
+    w.set_auto_refresh(True)
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
+@check("Verlauf-Menü: Verzeichnis ausnehmen / wieder aufnehmen")
+def _exclude_menu():
+    import mhsfm.app as appmod
+    d = os.path.join(tmp, "ausnehmen")
+    sub = os.path.join(d, "unter")
+    os.makedirs(sub)
+    w = appmod.MainWindow([d])
+    w.show()
+    wait(400)
+    w.history.add_dir(sub)
+
+    def entries():
+        w._fill_history_menu()
+        return [a.text() for a in w.hist_menu.actions() if a.text()]
+
+    assert "Dieses Verzeichnis ausnehmen" in entries(), entries()
+    next(a for a in w.hist_menu.actions() if a.text() == "Dieses Verzeichnis ausnehmen").trigger()
+    marker = os.path.join(d, ".nohistory")
+    assert os.path.isfile(marker) and os.path.getsize(marker) == 0
+    assert not any(p.startswith(d) for p in w.history.dirs), w.history.dirs  # alte Einträge weg
+    assert "Dieses Verzeichnis wieder aufnehmen" in entries(), entries()
+    w.panels[0].set_path(sub)
+    wait(300)
+    assert any(t.startswith("Ausgenommen über") for t in entries()), entries()
+    w.panels[0].set_path(d)
+    wait(300)
+    assert "Dieses Verzeichnis wieder aufnehmen" in entries(), entries()
+    next(a for a in w.hist_menu.actions() if a.text() == "Dieses Verzeichnis wieder aufnehmen").trigger()
+    assert not os.path.exists(marker)
+    assert "Dieses Verzeichnis ausnehmen" in entries(), entries()
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
 @check("Lizenzen (MIT, Qt/LGPL, Bibliotheken)")
 def _licenses():
     from mhsfm import licenses as L

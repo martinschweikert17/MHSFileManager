@@ -247,6 +247,14 @@ sollte ebenfalls funktionieren).
     touch ~/Privat/.nohistory      # ~/Privat und alles darunter: kein Verlauf
     rm ~/Privat/.nohistory         # wieder normal
     ```
+
+    Bequemer geht es über das Menü *Verlauf*, bezogen auf das Verzeichnis der aktiven Ansicht:
+    - *Dieses Verzeichnis ausnehmen* legt dort eine leere `.nohistory` an (unter Windows zusätzlich mit
+      dem Attribut „versteckt“) und entfernt vorhandene Verlaufseinträge darunter sofort.
+    - *Dieses Verzeichnis wieder aufnehmen* erscheint, wenn dort eine `.nohistory` liegt, und löscht sie.
+      Ist sie nicht leer (z.B. eine umbenannte Datei), wird vorher gefragt.
+    - Ist das Verzeichnis über ein übergeordnetes ausgenommen, steht dort *Ausgenommen über …*
+      (ausgegraut). Wieder aufnehmen geht dann in jenem Verzeichnis.
   - die Anzahl der Einträge ist einstellbar
 
 ## Netzwerkverbindungen: Beispiele
