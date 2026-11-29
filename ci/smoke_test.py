@@ -333,6 +333,9 @@ def _filetype():
     assert t["ohne"].mime.name() == "application/pdf"  # ohne Endung: Inhalt
     assert not t["daten.csv"].mismatch and t["daten.csv"].source == "refined"
     assert not t["brief.docx"].mismatch and "wordprocessing" in t["brief.docx"].mime.name()
+    # deutsche Bezeichnungen auch unter Windows (dort mit der Ersatzliste)
+    assert t["echt.pdf"].comment() == "PDF-Dokument", t["echt.pdf"].comment()
+    assert t["bild.txt"].comment() == "PNG-Bild", t["bild.txt"].comment()
     # Öffnen fragt nach und öffnet bei „Abbrechen“ nichts
     w = MainWindow([d])
     asked, opened = [], []

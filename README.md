@@ -185,6 +185,10 @@ sollte ebenfalls funktionieren).
   | `daten.csv` | Text | CSV-Dokument |
   | `notizen` (ohne Endung) | Text | Einfaches Textdokument |
 
+  Die Bezeichnungen sind deutsch: unter Linux aus der Systemdatenbank, unter Windows (Qt bringt dort nur
+  englische mit) aus einer eingebauten Liste für gut 130 gängige Typen; seltene Typen erscheinen dort
+  englisch.
+
   Sortieren nach *Typ* richtet sich weiter nach Qts eigener Typbezeichnung (aus der Endung). Auf
   Netzlaufwerken liest die Anzeige für jede sichtbare Datei deren Anfang über das Netz.
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen

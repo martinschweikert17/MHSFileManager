@@ -793,6 +793,12 @@ class DescFileModel(QFileSystemModel):
                 return self.description(index) or None
             return None
         if index.column() == TYPE_COL and role in (Qt.DisplayRole, Qt.ToolTipRole, Qt.ForegroundRole):
+            if IS_WIN and role == Qt.DisplayRole:  # Qt liefert dort Englisch („File Folder“, „Drive“)
+                info = self.fileInfo(index.siblingAtColumn(0))
+                if info.isRoot():
+                    return "Laufwerk"
+                if info.isDir():
+                    return "Ordner"
             ft = self.file_type(index)
             if ft is not None:
                 path = self.filePath(index)

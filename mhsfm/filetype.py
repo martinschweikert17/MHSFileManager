@@ -46,7 +46,7 @@ class FileType:
         return self.ext_mime is not None
 
     def comment(self):
-        return self.mime.comment() or self.mime.name()
+        return german_comment(self.mime)
 
     def label(self, path):
         """Text für die Spalte „Typ“."""
@@ -68,6 +68,168 @@ class FileType:
             return (f"Windows führt „{name}“ wegen der Endung „{_ext(path)}“ beim Öffnen aus, "
                     "statt sie nur anzuzeigen.")
         return ""
+
+
+# Deutsche Bezeichnungen für häufige Typen. Unter Linux kommen sie aus der Systemdatenbank
+# (shared-mime-info); der Windows-Build von Qt bringt nur englische oder gar keine mit.
+GERMAN = {
+    # Programme und Skripte
+    "application/x-ms-dos-executable": "Windows-Programm",
+    "application/x-msdownload": "Windows-Programm",
+    "application/vnd.microsoft.portable-executable": "Windows-Programm",
+    "application/x-msi": "Windows-Installationspaket",
+    "application/x-ms-shortcut": "Verknüpfung",
+    "application/x-executable": "Programm",
+    "application/x-pie-executable": "Programm",
+    "application/x-sharedlib": "Programmbibliothek",
+    "application/x-shellscript": "Shell-Skript",
+    "application/x-bat": "Windows-Stapelverarbeitung",
+    "application/x-powershell": "PowerShell-Skript",
+    "text/x-python": "Python-Skript",
+    "text/x-python3": "Python-Skript",
+    "application/javascript": "JavaScript",
+    "text/javascript": "JavaScript",
+    "application/x-java-archive": "Java-Archiv",
+    "application/vnd.android.package-archive": "Android-Paket",
+    # Text
+    "text/plain": "Textdokument",
+    "text/csv": "CSV-Tabelle",
+    "text/tab-separated-values": "TSV-Tabelle",
+    "text/html": "HTML-Dokument",
+    "application/xhtml+xml": "XHTML-Dokument",
+    "text/css": "CSS-Stylesheet",
+    "text/markdown": "Markdown-Dokument",
+    "text/x-readme": "README-Dokument",
+    "application/xml": "XML-Dokument",
+    "text/xml": "XML-Dokument",
+    "application/json": "JSON-Dokument",
+    "application/x-yaml": "YAML-Dokument",
+    "application/yaml": "YAML-Dokument",
+    "application/toml": "TOML-Dokument",
+    "text/x-log": "Protokolldatei",
+    "text/rtf": "RTF-Dokument",
+    "application/rtf": "RTF-Dokument",
+    "text/x-c": "C-Quelltext",
+    "text/x-csrc": "C-Quelltext",
+    "text/x-c++src": "C++-Quelltext",
+    "text/x-java": "Java-Quelltext",
+    "text/x-sql": "SQL-Skript",
+    "application/sql": "SQL-Skript",
+    "text/calendar": "Kalender",
+    "text/vcard": "Visitenkarte",
+    "text/x-vcard": "Visitenkarte",
+    # Dokumente
+    "application/pdf": "PDF-Dokument",
+    "application/postscript": "PostScript-Dokument",
+    "application/msword": "Word-Dokument",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word-Dokument",
+    "application/vnd.ms-excel": "Excel-Tabelle",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel-Tabelle",
+    "application/vnd.ms-powerpoint": "PowerPoint-Präsentation",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint-Präsentation",
+    "application/vnd.oasis.opendocument.text": "OpenDocument-Text",
+    "application/vnd.oasis.opendocument.spreadsheet": "OpenDocument-Tabelle",
+    "application/vnd.oasis.opendocument.presentation": "OpenDocument-Präsentation",
+    "application/vnd.oasis.opendocument.graphics": "OpenDocument-Zeichnung",
+    "application/epub+zip": "E-Book (EPUB)",
+    "application/x-mobipocket-ebook": "E-Book (Mobipocket)",
+    "message/rfc822": "E-Mail",
+    "application/vnd.ms-outlook": "Outlook-Nachricht",
+    "application/x-sqlite3": "SQLite-Datenbank",
+    "application/vnd.sqlite3": "SQLite-Datenbank",
+    # Bilder
+    "image/png": "PNG-Bild",
+    "image/jpeg": "JPEG-Bild",
+    "image/gif": "GIF-Bild",
+    "image/webp": "WebP-Bild",
+    "image/bmp": "BMP-Bild",
+    "image/tiff": "TIFF-Bild",
+    "image/svg+xml": "SVG-Bild",
+    "image/x-icon": "Windows-Symbol",
+    "image/vnd.microsoft.icon": "Windows-Symbol",
+    "image/heif": "HEIF-Bild",
+    "image/heic": "HEIC-Bild",
+    "image/avif": "AVIF-Bild",
+    "image/x-canon-cr2": "Canon-RAW-Bild",
+    "image/x-nikon-nef": "Nikon-RAW-Bild",
+    "image/x-adobe-dng": "DNG-RAW-Bild",
+    "image/vnd.adobe.photoshop": "Photoshop-Bild",
+    "image/x-xcf": "GIMP-Bild",
+    # Audio und Video
+    "audio/mpeg": "MP3-Audio",
+    "audio/x-wav": "WAV-Audio",
+    "audio/wav": "WAV-Audio",
+    "audio/flac": "FLAC-Audio",
+    "audio/x-flac": "FLAC-Audio",
+    "audio/ogg": "Ogg-Audio",
+    "audio/x-vorbis+ogg": "Ogg-Vorbis-Audio",
+    "audio/mp4": "MPEG-4-Audio",
+    "audio/x-m4a": "MPEG-4-Audio",
+    "audio/aac": "AAC-Audio",
+    "video/mp4": "MPEG-4-Video",
+    "video/x-matroska": "Matroska-Video",
+    "video/webm": "WebM-Video",
+    "video/x-msvideo": "AVI-Video",
+    "video/quicktime": "QuickTime-Video",
+    "video/mpeg": "MPEG-Video",
+    "video/x-ms-wmv": "WMV-Video",
+    # Archive und Abbilder
+    "application/zip": "ZIP-Archiv",
+    "application/x-7z-compressed": "7-Zip-Archiv",
+    "application/vnd.rar": "RAR-Archiv",
+    "application/x-rar": "RAR-Archiv",
+    "application/x-rar-compressed": "RAR-Archiv",
+    "application/x-tar": "TAR-Archiv",
+    "application/gzip": "Gzip-Archiv",
+    "application/x-gzip": "Gzip-Archiv",
+    "application/x-compressed-tar": "TAR-Archiv (gzip)",
+    "application/x-bzip2": "Bzip2-Archiv",
+    "application/x-bzip": "Bzip2-Archiv",
+    "application/x-bzip-compressed-tar": "TAR-Archiv (bzip2)",
+    "application/x-xz": "XZ-Archiv",
+    "application/x-xz-compressed-tar": "TAR-Archiv (xz)",
+    "application/zstd": "Zstandard-Archiv",
+    "application/vnd.ms-cab-compressed": "CAB-Archiv",
+    "application/x-iso9660-image": "CD/DVD-Abbild (ISO)",
+    "application/x-cd-image": "CD/DVD-Abbild (ISO)",
+    "application/x-raw-disk-image": "Datenträgerabbild",
+    "application/x-apple-diskimage": "macOS-Datenträgerabbild",
+    "application/vnd.debian.binary-package": "Debian-Paket",
+    "application/x-rpm": "RPM-Paket",
+    "application/vnd.appimage": "AppImage-Programm",
+    "application/x-appimage": "AppImage-Programm",
+    # Schriften, Sonstiges
+    "font/ttf": "TrueType-Schrift",
+    "font/otf": "OpenType-Schrift",
+    "font/woff": "WOFF-Schrift",
+    "font/woff2": "WOFF2-Schrift",
+    "application/x-font-ttf": "TrueType-Schrift",
+    "application/vnd.ms-fontobject": "Schrift (EOT)",
+    "application/x-zerosize": "Leere Datei",
+    "application/octet-stream": "unbekannt",
+    "application/x-desktop": "Desktop-Verknüpfung",
+    "application/x-bittorrent": "Torrent-Datei",
+    "application/pgp-encrypted": "PGP-verschlüsselt",
+    "application/pgp-signature": "PGP-Signatur",
+    "application/x-x509-ca-cert": "Zertifikat",
+    "application/pkcs12": "Zertifikat mit Schlüssel (PKCS #12)",
+    "inode/directory": "Ordner",
+}
+
+
+def german_comment(mime):
+    """Bezeichnung eines Typs auf Deutsch. Unter Windows hat die Ersatzliste Vorrang (Qt liefert dort
+    Englisch), sonst nur, wenn Qt keine Bezeichnung kennt. Unbekanntes: Qts Text bzw. der technische Name."""
+    c = mime.comment()
+    if IS_WIN or not c or c == mime.name():
+        for name in (mime.name(), *mime.aliases()):
+            if name in GERMAN:
+                return GERMAN[name]
+        if not c or c == mime.name():  # z.B. text/x-foo: über den Obertyp, etwa „Textdokument (text/x-foo)“
+            for parent in mime.allAncestors():
+                if parent in GERMAN and parent != "application/octet-stream":
+                    return f"{GERMAN[parent]} ({mime.name()})"
+    return c or mime.name()
 
 
 def _ext(path):
