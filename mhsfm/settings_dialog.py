@@ -66,7 +66,8 @@ class SettingsDialog(QDialog):
         hl.addRow("Maximale Einträge:", self.hist_max)
         hl.addRow("", clear)
         hl.addRow(QLabel("Ist der Verlauf ausgeschaltet, wird nichts gespeichert und der "
-                         "vorhandene Verlauf gelöscht."))
+                         "vorhandene Verlauf gelöscht.\nEinzelne Ordner ausnehmen: dort eine (leere) Datei "
+                         ".nohistory anlegen – gilt auch für alle Unterordner."))
         form.addRow(hist)
         tabs.addTab(gen, "Allgemein")
 

@@ -1,5 +1,10 @@
-"""Verlauf besuchter Verzeichnisse und geöffneter Dateien (abschaltbar)."""
+"""Verlauf besuchter Verzeichnisse und geöffneter Dateien (abschaltbar, Standard: ein).
+
+Ausnahmen ohne Einstellung: Liegt im Verzeichnis selbst oder in einem übergeordneten eine Datei
+``.nohistory``, kommt nichts darunter in den Verlauf (z.B. ``touch ~/Privat/.nohistory``).
+"""
 import json
+import os
 
 from PySide6.QtCore import QObject, Signal
 
@@ -35,13 +40,27 @@ class History(QObject):
         del lst[limit:]
 
     def add_dir(self, path):
-        if self.enabled and path and (not self.dirs or self.dirs[0] != path):
+        if not self.enabled or not path:
+            return
+        if excluded(path):
+            self._forget(self.dirs, path)
+        elif not self.dirs or self.dirs[0] != path:
             self._push(self.dirs, path, self.max)
             self._save()
 
     def add_file(self, path):
-        if self.enabled and path:
+        if not self.enabled or not path:
+            return
+        if excluded(os.path.dirname(path)):
+            self._forget(self.files, path)
+        else:
             self._push(self.files, path, self.max)
+            self._save()
+
+    def _forget(self, lst, path):
+        """Ein früher gemerkter Eintrag, der jetzt unter .nohistory liegt, verschwindet beim nächsten Besuch."""
+        if path in lst:
+            lst.remove(path)
             self._save()
 
     def clear(self):
@@ -59,3 +78,18 @@ class History(QObject):
         del self.dirs[self.max:]
         del self.files[self.max:]
         self._save()
+
+
+NO_HISTORY = ".nohistory"
+
+
+def excluded(directory):
+    """True, wenn in `directory` oder einem übergeordneten Verzeichnis eine Datei .nohistory liegt."""
+    d = os.path.abspath(directory)
+    while True:
+        if os.path.isfile(os.path.join(d, NO_HISTORY)):
+            return True
+        parent = os.path.dirname(d)
+        if parent == d:
+            return False
+        d = parent

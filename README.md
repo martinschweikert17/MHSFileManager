@@ -211,7 +211,17 @@ sollte ebenfalls funktionieren).
   den Windows-Auswahldialog.
 - **Verlauf** besuchter Verzeichnisse und geöffneter Dateien:
   - Menü *Verlauf* und der Knopf ▾ neben der Pfadzeile
-  - unter *Optionen → Einstellungen* abschaltbar (dabei wird der gespeicherte Verlauf gelöscht)
+  - standardmäßig eingeschaltet; unter *Optionen → Einstellungen* abschaltbar (dabei wird der gespeicherte
+    Verlauf gelöscht)
+  - **Ordner ausnehmen:** Liegt in einem Verzeichnis oder einem übergeordneten eine Datei `.nohistory`,
+    kommen weder dieses Verzeichnis noch seine Unterordner oder die darin geöffneten Dateien in den Verlauf.
+    Ein früher gemerkter Eintrag darunter verschwindet beim nächsten Besuch. Zurück/Vor (Alt+←/→) gilt
+    weiter. Beispiel:
+
+    ```bash
+    touch ~/Privat/.nohistory      # ~/Privat und alles darunter: kein Verlauf
+    rm ~/Privat/.nohistory         # wieder normal
+    ```
   - die Anzahl der Einträge ist einstellbar
 
 ## Netzwerkverbindungen: Beispiele

@@ -282,6 +282,30 @@ def _duplicate():
     wait(100)
 
 
+@check("Verlauf: Standard ein, .nohistory nimmt Ordner aus")
+def _nohistory():
+    from PySide6.QtCore import QSettings
+    from mhsfm.history import History
+    s = QSettings(os.path.join(tmp, "hist.ini"), QSettings.IniFormat)
+    h = History(s)
+    assert h.enabled, "Verlauf ist nicht standardmäßig an"
+    d = os.path.join(tmp, "hist")
+    priv = os.path.join(d, "privat")
+    sub = os.path.join(priv, "unter", "tief")
+    os.makedirs(sub)
+    h.add_dir(d)
+    h.add_dir(sub)
+    assert h.dirs[:2] == [sub, d], h.dirs
+    open(os.path.join(priv, ".nohistory"), "w").close()
+    h.add_dir(priv)
+    h.add_file(os.path.join(sub, "geheim.txt"))
+    h.add_dir(sub)  # früher gemerkt: verschwindet
+    assert h.dirs == [d], h.dirs
+    assert h.files == [], h.files
+    h.add_file(os.path.join(d, "normal.txt"))
+    assert h.files == [os.path.join(d, "normal.txt")]
+
+
 @check("Lizenzen (MIT, Qt/LGPL, Bibliotheken)")
 def _licenses():
     from mhsfm import licenses as L
