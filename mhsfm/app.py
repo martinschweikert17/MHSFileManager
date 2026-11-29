@@ -26,7 +26,7 @@ from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, 
                        open_system_chooser, run_command, run_executable, save_rules)
 from .multirename import MultiRenameDialog
 from .output import OutputDock, OutputLog
-from .panel import DirTree, FilePanel, clean, native, net_icon
+from .panel import DirTree, FilePanel, clean, native, net_icon, same_dir
 from .properties import PropertiesDialog
 from .qtutil import run_modal
 from .settings_dialog import SettingsDialog
@@ -615,7 +615,7 @@ class MainWindow(QMainWindow):
         """Ansichten neu einlesen, die eines der Verzeichnisse zeigen (nach einer Dateioperation)."""
         dirs = {clean(d) for d in dirs if d}
         for p in self.panels:
-            if p.path and clean(p.path) in dirs:
+            if p.path and any(same_dir(p.path, d) for d in dirs):
                 p.reload()
         if dirs:
             self.tree.reload()
@@ -1025,7 +1025,7 @@ class MainWindow(QMainWindow):
         if not jobs:
             return
         panel = self.active
-        here = [os.path.basename(dst) for _src, dst in jobs if clean(os.path.dirname(dst)) == panel.path]
+        here = [os.path.basename(dst) for _src, dst in jobs if same_dir(os.path.dirname(dst), panel.path)]
         self._start("copy", jobs, False, on_done=(lambda: panel.select_names(here)) if here else None)
 
     def mkdir(self):

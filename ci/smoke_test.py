@@ -267,7 +267,7 @@ def _duplicate():
     assert names == ["a (Kopie 2).txt", "a (Kopie).txt", "a.txt", "ordner", "ordner (Kopie)"], names
     assert os.path.exists(os.path.join(d, "ordner (Kopie)", "inhalt.txt"))
     sel = sorted(os.path.basename(x) for x in p.selected_paths())
-    assert sel == ["a (Kopie 2).txt", "ordner (Kopie)"], sel
+    assert sel == ["a (Kopie 2).txt", "ordner (Kopie)"], (sel, p.path, d, p.selected_paths())
     # ohne Markierung: der Eintrag unter dem Cursor
     p.view.clearSelection()
     p.view.selectionModel().setCurrentIndex(p.model.index(os.path.join(d, "a.txt")), QItemSelectionModel.NoUpdate)

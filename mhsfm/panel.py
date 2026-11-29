@@ -29,6 +29,23 @@ def clean(path: str) -> str:
     return QDir.cleanPath(QDir.fromNativeSeparators(os.path.abspath(path)))
 
 
+def same_dir(a, b):
+    """Dasselbe Verzeichnis? Unter Windows auch bei anderer Schreibweise (Groß/klein, Kurznamen wie
+    RUNNER~1, die Qt und Python unterschiedlich liefern können)."""
+    if not a or not b:
+        return a == b
+    if clean(a) == clean(b):
+        return True
+    if not IS_WIN:
+        return False
+    if os.path.normcase(clean(a)) == os.path.normcase(clean(b)):
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
 def base_filter(show_hidden: bool, dirs_only=False) -> QDir.Filter:
     f = QDir.AllDirs | QDir.NoDotAndDotDot | QDir.Drives
     if not dirs_only:
