@@ -405,6 +405,7 @@ class MainWindow(QMainWindow):
         self.a_shell = A("Shellfenster", self.toggle_shell, "F12", checkable=True)
         self.a_term = A("Externes Terminal hier öffnen", self.open_external_terminal, "F9",
                         S.SP_ComputerIcon)
+        self.a_claude = A("Claude Code hier starten", self.open_claude_terminal, "Shift+F9")
         self.a_tree = A("Baumansicht", self.set_tree_visible, "Ctrl+B", checkable=True)
         self.a_bm_panel = A("Lesezeichen-Leiste", self.set_bookmarks_visible, None, checkable=True)
         self.a_vertical = A("Dateilisten untereinander", self.set_panels_vertical, "Ctrl+Shift+L",
@@ -472,7 +473,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&Datei")
         for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_multi_rename,
                   self.a_duplicate, self.a_desc, self.a_copy_to, self.a_move_to, None, self.a_pack, self.a_unpack, None,
-                  self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, None, self.a_quit):
+                  self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, self.a_claude, None, self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
         for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_name, self.a_full,
@@ -581,7 +582,13 @@ class MainWindow(QMainWindow):
             b.setFocusPolicy(Qt.NoFocus)  # Fokus bleibt in der Dateiansicht
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             b.setToolTip(act.text())
-            b.clicked.connect(act.trigger)
+            if act is self.a_term:
+                # Shift+Klick startet wie Shift+F9 ein Terminal mit Claude Code
+                b.setToolTip("Shift-F9 Claude")
+                b.clicked.connect(lambda: (self.a_claude if QApplication.keyboardModifiers() & Qt.ShiftModifier
+                                           else self.a_term).trigger())
+            else:
+                b.clicked.connect(act.trigger)
             lay.addWidget(b)
         bar.addWidget(w)
         self.addToolBar(Qt.BottomToolBarArea, bar)
@@ -1000,6 +1007,13 @@ class MainWindow(QMainWindow):
         if not open_terminal(path, self.settings.value("terminal_cmd", "")):
             QMessageBox.warning(self, APP_NAME, "Kein Terminal gefunden. Bitte unter Optionen festlegen.")
 
+    def open_claude_terminal(self):
+        """Shift+F9: Terminal im aktuellen Verzeichnis, darin läuft gleich `claude` (einstellbar)."""
+        path = self.active.path or os.path.expanduser("~")
+        cmd = self.settings.value("claude_cmd", "") or "claude"
+        if not open_terminal(path, self.settings.value("terminal_cmd", ""), cmd):
+            QMessageBox.warning(self, APP_NAME, "Kein Terminal gefunden. Bitte unter Optionen festlegen.")
+
     def show_settings(self):
         run_modal(SettingsDialog(self))
 
@@ -1368,6 +1382,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.a_auto)
         m.addAction(self.a_mkdir)
         m.addAction(self.a_term)
+        m.addAction(self.a_claude)
         m.addSeparator()
         if idx.isValid():
             m.addAction(self.a_desc)
@@ -1971,7 +1986,7 @@ Strg+D\tLesezeichen-Auswahl (dort 1…9), Strg+1…9 Lesezeichen direkt öffnen
 Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)
 Strg+Shift+L\tDateilisten untereinander / nebeneinander
 Strg+F1 … F4\tDarstellung: Details, Lang, Kurz, Kacheln
-F9\texternes Terminal, F12 Shellfenster (falls eingeschaltet)
+F9\texternes Terminal, Shift+F9 Terminal mit Claude Code, F12 Shellfenster (falls eingeschaltet)
 Strg+B\tBaumansicht ein/aus, Strg+U Ansichten tauschen
 """.strip())
 

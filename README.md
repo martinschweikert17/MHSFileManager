@@ -30,6 +30,12 @@ sollte ebenfalls funktionieren).
   - Beispiel: Paar „Fotos sichern“ mit `~/Bilder/Import` links und `/media/<Laufwerk>/Fotos` rechts.
     Einmal Strg+Shift+F, 1, schon kann mit F5 kopiert werden.
 - **Externes Terminal** (F9) im aktuellen Verzeichnis.
+- **Claude Code** (Shift+F9, Shift+Klick auf den Knopf *F9 Terminal*, *Datei* oder Kontextmenü): öffnet
+  ein Terminal im aktuellen Verzeichnis und startet darin gleich `claude`. Endet `claude`, bleibt das
+  Fenster mit einer normalen Shell im selben Verzeichnis offen. Der Befehl ist einstellbar unter
+  *Optionen → Einstellungen → Programme → Befehl im Terminal (Shift+F9)*, z.B. `claude --continue`
+  (letzte Unterhaltung fortsetzen) oder `htop`. Ist `claude` nicht installiert, meldet das Terminal
+  „command not found“ und bleibt offen.
 - **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
   Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
 - **Versteckte Dateien** mit Strg+H schnell ein- und ausblenden
@@ -267,7 +273,7 @@ sollte ebenfalls funktionieren).
   bleiben uneinheitliche Rechte („teilweise“ angehakt) unverändert. Unter Windows gibt es stattdessen
   das Attribut *Schreibgeschützt*.
 - **Funktionstastenleiste** unten wie bei Double Commander: F2 Umbenennen, F3 Ansehen, F4 Bearbeiten,
-  F5 Kopieren, F6 Verschieben, F7 Neuer Ordner, F8 Löschen, F9 Terminal (über *Ansicht* ausblendbar)
+  F5 Kopieren, F6 Verschieben, F7 Neuer Ordner, F8 Löschen, F9 Terminal (mit Shift: Claude Code; über *Ansicht* ausblendbar)
 - **Interner Viewer** (F3) für Text, Hex und Bilder:
   - erkennt UTF-8, UTF-16 und Windows-1252
   - Suche mit Strg+F, weitersuchen mit F3
@@ -623,6 +629,7 @@ lässt er sich mit Strg+Shift+C.
 | Strg+D | Lesezeichen-Auswahl (dort 1…9) |
 | Strg+1…9 | Lesezeichen direkt öffnen |
 | F9 | externes Terminal |
+| Shift+F9, Shift+Klick auf *F9 Terminal* | Terminal mit Claude Code (`claude`, einstellbar) |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
 | Strg+Shift+A | alle Markierungen löschen |
 | Strg+Shift+D | markierte Einträge duplizieren |
@@ -644,7 +651,11 @@ lässt er sich mit Strg+Shift+C.
   Standardeingabe. Strg+C oder „Stopp“ bricht ihn ab.
 - **Externes Terminal:** wird automatisch gesucht (Windows Terminal/cmd, unter Linux z.B. konsole,
   gnome-terminal, xfce4-terminal, xterm). Unter *Optionen → Einstellungen → Programme* lässt sich
-  ein eigener Befehl eintragen, z.B. `konsole --workdir {path}`.
+  ein eigener Befehl eintragen, z.B. `konsole --workdir {path}`. Für Shift+F9 setzt `{cmd}` den Befehl
+  ein, der im Terminal laufen soll, z.B. `konsole --workdir {path} -e {cmd}` (bei F9 steht dort die normale
+  Shell). Fehlt `{cmd}`, hängt Shift+F9 den passenden Schalter selbst an (`-e`, `-x` oder `--`, je nach
+  Terminal). Unter Linux läuft der Befehl in einer interaktiven Shell (`$SHELL -ic …`), damit
+  PATH-Ergänzungen aus `~/.bashrc` wie `~/.local/bin` gelten.
 - **Befehle für „Öffnen mit“ und den Editor:** Platzhalter für die Datei ist `{file}`. Fehlt er,
   wird der Dateipfad angehängt. Beispiel: `kate {file}` oder `"C:\Program Files\Notepad++\notepad++.exe"`.
 - **Verknüpfen unter Windows:** Symbolische Links brauchen dort Administratorrechte oder den

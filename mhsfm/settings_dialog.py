@@ -119,9 +119,13 @@ class SettingsDialog(QDialog):
         self.editor = QLineEdit(s.value("editor_cmd", ""))
         self.editor.setPlaceholderText("leer = System-Standard   (z.B. kate, gedit, notepad++)")
         self.terminal = QLineEdit(s.value("terminal_cmd", ""))
-        self.terminal.setPlaceholderText("leer = automatisch   (z.B. konsole --workdir {path}, wt -d {path})")
+        self.terminal.setPlaceholderText("leer = automatisch   (z.B. konsole --workdir {path} -e {cmd}, "
+                                         "wt -d {path})")
         f2.addRow("Editor (F4):", self.editor)
+        self.claude = QLineEdit(s.value("claude_cmd", ""))
+        self.claude.setPlaceholderText("leer = claude   (z.B. claude --continue)")
         f2.addRow("Externes Terminal (F9):", self.terminal)
+        f2.addRow("Befehl im Terminal (Shift+F9):", self.claude)
         pl.addLayout(f2)
 
         box = QGroupBox("Öffnen mit (Enter / Doppelklick)")
@@ -219,5 +223,6 @@ class SettingsDialog(QDialog):
         w.history.configure(self.hist_on.isChecked(), self.hist_max.value())
         s.setValue("editor_cmd", self.editor.text().strip())
         s.setValue("terminal_cmd", self.terminal.text().strip())
+        s.setValue("claude_cmd", self.claude.text().strip())
         save_rules(s, self.rules())
         super().accept()

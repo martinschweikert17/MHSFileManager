@@ -278,21 +278,74 @@ _LINUX_TERMINALS = [
 ]
 
 
-def open_terminal(path: str, custom_cmd: str = "") -> bool:
-    """Öffnet ein externes Terminal im Verzeichnis `path`.
-    custom_cmd darf den Platzhalter {path} enthalten, z.B. 'konsole --workdir {path}'."""
+# Wie man einem Terminal den auszuführenden Befehl übergibt: Schalter vor den Argumenten.
+# "str:" = das Terminal erwartet den Befehl als eine einzige Zeichenkette.
+_EXEC_FLAG = {
+    "gnome-terminal": "--", "xfce4-terminal": "-x", "mate-terminal": "-x", "terminator": "-x",
+    "konsole": "-e", "xterm": "-e", "alacritty": "-e", "x-terminal-emulator": "-e",
+    "tilix": "str:-e", "lxterminal": "str:-e", "wezterm": "start --", "kitty": "", "foot": "",
+}
+
+
+def _term_name(prog: str) -> str:
+    """Name des Terminals hinter `prog`, auch hinter x-terminal-emulator (Debian-Alternativen)."""
+    found = shutil.which(prog) or prog
+    name = os.path.basename(os.path.realpath(found))
+    name = name.removesuffix(".wrapper")
+    return name if name in _EXEC_FLAG else os.path.basename(prog)
+
+
+def _exec_args(term: str, argv: list) -> list:
+    """Argumente, mit denen das Terminal `term` den Befehl `argv` ausführt."""
     import shlex
+    flag = _EXEC_FLAG.get(_term_name(term), "-e")
+    if flag.startswith("str:"):
+        return [flag[4:], shlex.join(argv)]
+    return flag.split() + argv
+
+
+def _shell_argv(command: str) -> list:
+    """Befehl in einer interaktiven Shell ausführen (lädt ~/.bashrc, also auch PATH-Ergänzungen
+    wie ~/.local/bin); danach bleibt die Shell offen, das Terminal schließt sich also nicht."""
+    sh = os.environ.get("SHELL") or "/bin/sh"
+    return [sh, "-ic", f'{command}; exec "{sh}"']
+
+
+def open_terminal(path: str, custom_cmd: str = "", command: str = "") -> bool:
+    """Öffnet ein externes Terminal im Verzeichnis `path`.
+    custom_cmd darf die Platzhalter {path} und {cmd} enthalten, z.B. 'konsole --workdir {path} -e {cmd}'.
+    `command` (z.B. 'claude') wird im Terminal gleich ausgeführt; danach bleibt es offen."""
+    import shlex
+    win = sys.platform.startswith("win")
     if custom_cmd.strip():
-        parts = shlex.split(custom_cmd, posix=not sys.platform.startswith("win"))
+        parts = shlex.split(custom_cmd, posix=not win)
         parts = [p.replace("{path}", path) for p in parts]
+        if command:
+            run = ["cmd.exe", "/K", command] if win else _shell_argv(command)
+        else:  # F9 ohne Befehl: {cmd} wird zur normalen Shell
+            run = ["cmd.exe"] if win else [os.environ.get("SHELL") or "/bin/sh"]
+        if "{cmd}" in parts:
+            i = parts.index("{cmd}")
+            parts[i:i + 1] = run
+        elif command:
+            parts += _exec_args(parts[0], run)
         return QProcess.startDetached(parts[0], parts[1:], path)[0]
-    if sys.platform.startswith("win"):
+    if win:
+        run = ["cmd.exe", "/K", command] if command else []
         if shutil.which("wt"):
-            return QProcess.startDetached("wt", ["-d", path], path)[0]
-        return QProcess.startDetached("cmd.exe", ["/K"], path)[0]
+            return QProcess.startDetached("wt", ["-d", path] + run, path)[0]
+        return QProcess.startDetached("cmd.exe", ["/K"] + run[2:], path)[0]
     if sys.platform == "darwin":
+        if command:
+            script = f'tell application "Terminal" to do script "cd {shlex.quote(path)} && {command}"'
+            return QProcess.startDetached("osascript", ["-e", script, "-e",
+                                                        'tell application "Terminal" to activate'], path)[0]
         return QProcess.startDetached("open", ["-a", "Terminal", path], path)[0]
     for term in _LINUX_TERMINALS:
         if shutil.which(term):
-            return QProcess.startDetached(term, [], path)[0]
+            if not command:
+                return QProcess.startDetached(term, [], path)[0]
+            real = _term_name(term)  # x-terminal-emulator: gleich das Terminal dahinter starten
+            prog = real if real in _EXEC_FLAG and shutil.which(real) else term
+            return QProcess.startDetached(prog, _exec_args(prog, _shell_argv(command)), path)[0]
     return False
