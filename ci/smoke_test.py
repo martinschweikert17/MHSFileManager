@@ -325,7 +325,9 @@ def _filetype():
     t = {n: F.detect(os.path.join(d, n)) for n in list(files) + ["brief.docx"]}
     for n, ft in t.items():
         print(f"      {n:14} {ft.source:9} {ft.label(os.path.join(d, n))}")
-    assert t["rechnung.pdf"].mismatch and t["rechnung.pdf"].mime.name() == "application/x-ms-dos-executable"
+    exe = t["rechnung.pdf"].mime  # Linux: application/x-ms-dos-executable, Windows-Qt: application/x-msdownload
+    assert t["rechnung.pdf"].mismatch and {exe.name(), *exe.aliases()} & {
+        "application/x-ms-dos-executable", "application/x-msdownload"}, exe.name()
     assert t["bild.txt"].mismatch and t["bild.txt"].mime.name() == "image/png"
     assert not t["echt.pdf"].mismatch and t["echt.pdf"].mime.name() == "application/pdf"
     assert t["ohne"].mime.name() == "application/pdf"  # ohne Endung: Inhalt
