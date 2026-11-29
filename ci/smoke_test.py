@@ -306,6 +306,48 @@ def _nohistory():
     assert h.files == [os.path.join(d, "normal.txt")]
 
 
+@check("Dateityp aus dem Inhalt, Warnung bei falscher Endung")
+def _filetype():
+    import zipfile
+    from mhsfm import filetype as F
+    from mhsfm.app import MainWindow
+    import mhsfm.app as appmod
+    d = os.path.join(tmp, "typ")
+    os.makedirs(d)
+    files = {"rechnung.pdf": b"MZ\x90\x00\x03\x00\x00\x00", "bild.txt": b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR",
+             "echt.pdf": b"%PDF-1.4\n", "daten.csv": b"a,b\n1,2\n", "ohne": b"%PDF-1.4\n"}
+    for n, data in files.items():
+        with open(os.path.join(d, n), "wb") as f:
+            f.write(data)
+    with zipfile.ZipFile(os.path.join(d, "brief.docx"), "w") as z:
+        z.writestr("[Content_Types].xml", "<x/>")
+        z.writestr("word/document.xml", "<x/>")
+    t = {n: F.detect(os.path.join(d, n)) for n in list(files) + ["brief.docx"]}
+    for n, ft in t.items():
+        print(f"      {n:14} {ft.source:9} {ft.label(os.path.join(d, n))}")
+    assert t["rechnung.pdf"].mismatch and t["rechnung.pdf"].mime.name() == "application/x-ms-dos-executable"
+    assert t["bild.txt"].mismatch and t["bild.txt"].mime.name() == "image/png"
+    assert not t["echt.pdf"].mismatch and t["echt.pdf"].mime.name() == "application/pdf"
+    assert t["ohne"].mime.name() == "application/pdf"  # ohne Endung: Inhalt
+    assert not t["daten.csv"].mismatch and t["daten.csv"].source == "refined"
+    assert not t["brief.docx"].mismatch and "wordprocessing" in t["brief.docx"].mime.name()
+    # Öffnen fragt nach und öffnet bei „Abbrechen“ nichts
+    w = MainWindow([d])
+    asked, opened = [], []
+    orig, orig_open = appmod.run_modal, appmod.open_default
+    appmod.run_modal = lambda dlg, *a: asked.append(dlg.text()) or 0
+    appmod.open_default = lambda p: opened.append(p) or True
+    try:
+        w.open_file(os.path.join(d, "rechnung.pdf"))
+        assert asked and "Schadsoftware" in asked[0] and not opened, (asked, opened)
+        w.open_file(os.path.join(d, "echt.pdf"))
+        assert len(asked) == 1 and opened == [os.path.join(d, "echt.pdf")], (asked, opened)
+    finally:
+        appmod.run_modal, appmod.open_default = orig, orig_open
+        w.close()
+        w.deleteLater()
+
+
 @check("Lizenzen (MIT, Qt/LGPL, Bibliotheken)")
 def _licenses():
     from mhsfm import licenses as L

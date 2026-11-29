@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
-from . import APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, descriptions, desktop_entry, remote
+from . import APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, descriptions, desktop_entry, filetype, remote
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -635,6 +635,8 @@ class MainWindow(QMainWindow):
     def open_file(self, path):
         """Enter/Doppelklick: Programme starten (Skripte nach Rückfrage), sonst erste passende
         'Öffnen mit'-Regel, sonst System-Standard."""
+        if not self.confirm_file_type(path):
+            return
         kind = executable_kind(path)
         if kind == "script":
             box = QMessageBox(QMessageBox.Question, APP_NAME,
@@ -655,20 +657,39 @@ class MainWindow(QMainWindow):
             return
         rules = matching_rules(load_rules(self.settings), path)
         if rules:
-            self.open_with(rules[0]["command"], path)
+            self.open_with(rules[0]["command"], path, checked=True)
         elif archive.is_archive(path):
             self.open_archive(path)
         else:
-            self.open_default(path)
+            self.open_default(path, checked=True)
 
-    def open_default(self, path):
+    def confirm_file_type(self, path):
+        """Passt die Endung nicht zum Inhalt (oder würde Windows die Datei wegen ihrer Endung ausführen),
+        vor dem Öffnen nachfragen. True = öffnen."""
+        if not os.path.isfile(path):
+            return True
+        ft = filetype.detect(path)
+        if not ft.warning(path):
+            return True
+        box = QMessageBox(QMessageBox.Warning, APP_NAME, ft.warning(path) + "\n\nTrotzdem öffnen?", parent=self)
+        b_open = box.addButton("Trotzdem öffnen", QMessageBox.DestructiveRole)
+        cancel = box.addButton("Abbrechen", QMessageBox.RejectRole)
+        box.setDefaultButton(cancel)
+        run_modal(box)
+        return box.clickedButton() is b_open
+
+    def open_default(self, path, checked=False):
+        if not checked and not self.confirm_file_type(path):
+            return
         self.history.add_file(path)
         if not open_default(path):
             QMessageBox.warning(self, APP_NAME, f"Keine Anwendung zum Öffnen gefunden:\n{native(path)}")
 
-    def open_with(self, cmd, path):
+    def open_with(self, cmd, path, checked=False):
         if cmd.strip().lower() == INTERNAL:
             self.view_file(path)
+            return
+        if not checked and not self.confirm_file_type(path):
             return
         self.history.add_file(path)
         if not run_command(cmd, path, self.output.start):
@@ -763,8 +784,8 @@ class MainWindow(QMainWindow):
         if not path:
             return
         cmd = self.settings.value("editor_cmd", "")
-        if cmd:
-            self.open_with(cmd, path)
+        if cmd:  # eigener Editor zeigt den Inhalt nur an: keine Rückfrage wegen des Typs
+            self.open_with(cmd, path, checked=True)
         else:
             self.open_default(path)
 

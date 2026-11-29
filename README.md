@@ -166,6 +166,27 @@ sollte ebenfalls funktionieren).
     Beispiel: `bericht.odt` → `bericht (Kopie).odt`; gibt es die schon, `bericht (Kopie 2).odt`.
   - Fortschrittsanzeige mit Abbrechen; bei bereits vorhandenen Zielen wird gefragt, ob
     überschrieben oder übersprungen werden soll
+- **Dateityp aus dem Inhalt** (Spalte *Typ*, Eigenschaften, *Öffnen mit*): Der Typ wird aus den Kennungen
+  am Dateianfang ermittelt, nicht aus der Endung. Eine Endung, die nicht zum Inhalt passt, kann
+  Schadsoftware tarnen (z.B. ein Windows-Programm namens `rechnung.pdf`).
+  - Die Endung darf den Typ nur verfeinern, wenn sie zum Inhalt passt: Text + `.csv` → CSV-Dokument,
+    ZIP + `.docx` → Word-Dokument. Nur wenn der Inhalt gar nichts verrät, gilt die Endung allein.
+  - Passt die Endung nicht, zeigt die Spalte den echten Typ in Orange mit ⚠, der Tooltip erklärt es.
+    Beim Öffnen (Enter, Doppelklick, *Öffnen mit*) kommt vorher eine Rückfrage, vorausgewählt ist
+    *Abbrechen*. Der interne Viewer (F3) und ein eigener Editor (F4) zeigen nur an und fragen nicht.
+  - Unter Windows werden Skripte (`.bat`, `.ps1`, `.vbs`, `.js` …) zusätzlich als „wird ausgeführt“
+    markiert und vor dem Öffnen nachgefragt, weil Windows sie wegen der Endung ausführt.
+
+  | Datei | Inhalt | Spalte *Typ* |
+  |---|---|---|
+  | `bericht.pdf` | PDF | PDF-Dokument |
+  | `rechnung.pdf` | Windows-Programm | ⚠ DOS/Windows-Programmdatei (Endung .pdf passt nicht) |
+  | `foto.txt` | PNG | ⚠ PNG-Bild (Endung .txt passt nicht) |
+  | `daten.csv` | Text | CSV-Dokument |
+  | `notizen` (ohne Endung) | Text | Einfaches Textdokument |
+
+  Sortieren nach *Typ* richtet sich weiter nach Qts eigener Typbezeichnung (aus der Endung). Auf
+  Netzlaufwerken liest die Anzeige für jede sichtbare Datei deren Anfang über das Netz.
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
   Dateioperationen (Umbenennen, Papierkorb, Löschen, Neuer Ordner …)
 - **Eigenschaften** (Alt+Enter oder Kontextmenü): Typ, Ort, Größe (bei Ordnern samt Inhalt, wird im
@@ -574,6 +595,7 @@ mhsfm/licenses.py    Lizenztexte: eigene, Qt-Hinweis, mitgelieferte Bibliotheken
 mhsfm/license_dialog.py  Hilfe → Lizenzen
 LICENSE              MIT-Lizenz
 licenses/            Qt-Hinweis (QT-NOTICE.txt), LGPL-3.0, GPL-3.0
+mhsfm/filetype.py    Dateityp aus dem Inhalt, Warnung bei unpassender Endung
 mhsfm/descriptions.py  Beschreibungen: Dateiattribut/NTFS-Datenstrom, descript.ion
 mhsfm/desktop_entry.py  Startmenü-Eintrag (Linux .desktop, Windows .lnk), Standard-Dateimanager
 mhsfm/multirename.py Markierte umbenennen: Dialog, Namensbildung, Umbenennen in zwei Schritten

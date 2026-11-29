@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-from PySide6.QtCore import QMimeDatabase, QProcess, QUrl
+from PySide6.QtCore import QProcess, QUrl
 from PySide6.QtGui import QDesktopServices
 
 IS_WIN = sys.platform.startswith("win")
@@ -170,7 +170,8 @@ def desktop_apps_for(path):
         return []
     if _apps_cache is None:
         _apps_cache = _load_apps()
-    mt = QMimeDatabase().mimeTypeForFile(path)
+    from .filetype import mime_for
+    mt = mime_for(path)  # aus dem Inhalt, nicht aus der Endung
     mimes = {mt.name(), *mt.aliases(), *mt.allAncestors()}
     found = [a for a in _apps_cache.values() if a["mimes"] & mimes]
     default = None

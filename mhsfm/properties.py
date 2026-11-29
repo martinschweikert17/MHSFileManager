@@ -5,13 +5,13 @@ import sys
 import threading
 import time
 
-from PySide6.QtCore import QDateTime, QFileInfo, QMimeDatabase, QObject, QRegularExpression, Qt, Signal
+from PySide6.QtCore import QDateTime, QFileInfo, QObject, QRegularExpression, Qt, Signal
 from PySide6.QtGui import QFont, QGuiApplication, QRegularExpressionValidator
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileIconProvider, QFormLayout, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QTabWidget, QVBoxLayout,
                                QWidget)
 
-from . import APP_NAME, descriptions
+from . import APP_NAME, descriptions, filetype
 from .panel import human_size, native
 
 IS_WIN = sys.platform.startswith("win")
@@ -182,8 +182,15 @@ class PropertiesDialog(QDialog):
             elif n_dirs:
                 form.addRow("Typ:", sel("Ordner"))
             else:
-                mime = QMimeDatabase().mimeTypeForFile(p)
-                form.addRow("Typ:", sel(f"{mime.comment()} ({mime.name()})"))
+                ft = filetype.detect(p)
+                how = {"content": "aus dem Inhalt", "refined": "Inhalt + Endung",
+                       "extension": "nur Endung, Inhalt unbekannt"}[ft.source]
+                form.addRow("Typ:", sel(f"{ft.comment()} ({ft.mime.name()}; {how})"))
+                if ft.warning(p):
+                    warn = sel("⚠ " + ft.warning(p))
+                    warn.setWordWrap(True)
+                    warn.setStyleSheet("color: #d08000;")
+                    form.addRow("Achtung:", warn)
         else:
             form.addRow("Typ:", sel(f"{n_dirs} Ordner, {len(paths) - n_dirs} Dateien"))
         parents = {os.path.dirname(p.rstrip("/\\")) for p in paths}

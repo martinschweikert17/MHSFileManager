@@ -5,13 +5,13 @@ import time
 
 from PySide6.QtCore import (QDir, QEvent, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPointF, QRectF,
                             QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
-from PySide6.QtGui import (QDrag, QGuiApplication, QIcon, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPalette,
+from PySide6.QtGui import (QColor, QDrag, QGuiApplication, QIcon, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPalette,
                            QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMenu, QSizePolicy, QStackedWidget, QStyle,
                                QToolButton, QTreeView, QVBoxLayout, QWidget)
 
-from . import descriptions, remote
+from . import descriptions, filetype, remote
 from .theme import style_popup
 from .qtutil import run_modal
 
@@ -756,6 +756,8 @@ class MarkButton(BoxButton):
 
 
 DESC_COL = 4  # Spalte „Beschreibung“ hinter Name, Größe, Typ, Datum
+TYPE_COL = 2
+WARN_COLOR = "#d08000"
 
 
 class DescFileModel(QFileSystemModel):
@@ -790,11 +792,35 @@ class DescFileModel(QFileSystemModel):
             if role in (Qt.DisplayRole, Qt.ToolTipRole) and self.show_desc:
                 return self.description(index) or None
             return None
+        if index.column() == TYPE_COL and role in (Qt.DisplayRole, Qt.ToolTipRole, Qt.ForegroundRole):
+            ft = self.file_type(index)
+            if ft is not None:
+                path = self.filePath(index)
+                if role == Qt.DisplayRole:
+                    return ft.label(path)
+                if role == Qt.ToolTipRole:
+                    w = ft.warning(path)
+                    src = {"content": "aus dem Inhalt", "refined": "aus dem Inhalt, verfeinert durch die Endung",
+                           "extension": "nur aus der Endung (Inhalt unbekannt)"}[ft.source]
+                    return f"{ft.comment()} ({ft.mime.name()}) – ermittelt {src}" + (f"\n\n⚠ {w}" if w else "")
+                if ft.mismatch or ft.executes:
+                    return QColor(WARN_COLOR)
+                return None
         if role == Qt.ToolTipRole and index.column() == 0:
             d = self.description(index)
-            if d:
-                return f"{self.fileName(index)}\n{d}"
+            ft = self.file_type(index)
+            w = ft.warning(self.filePath(index)) if ft is not None else ""
+            tip = "\n".join(t for t in (d, f"⚠ {w}" if w else "") if t)
+            if tip:
+                return f"{self.fileName(index)}\n{tip}"
         return super().data(index, role)
+
+    def file_type(self, index):
+        """Typ aus dem Inhalt (filetype.py) – nur für Dateien, Ordner behalten Qts Bezeichnung."""
+        info = self.fileInfo(index.siblingAtColumn(0))
+        if not info.isFile():
+            return None
+        return filetype.detect(info.absoluteFilePath())
 
     def sort(self, column, order=Qt.AscendingOrder):
         if column != DESC_COL:
