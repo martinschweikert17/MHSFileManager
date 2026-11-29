@@ -696,6 +696,9 @@ def _broken_link():
     wait(400)
     m = w.panels[0].model
     i = m.index(os.path.join(d, "kaputt.txt"))
+    info = m.fileInfo(i)
+    print(f"      Index gültig: {i.isValid()}, isSymLink: {info.isSymLink()}, exists: {info.exists()}, "
+          f"Python islink: {os.path.islink(os.path.join(d, 'kaputt.txt'))}")
     assert m.is_broken_link(i)
     assert m.data(i.siblingAtColumn(1)) is None
     assert m.data(i.siblingAtColumn(2)) == BROKEN_TYPE

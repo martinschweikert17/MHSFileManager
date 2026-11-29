@@ -1209,7 +1209,9 @@ class DescFileModel(QFileSystemModel):
     def is_broken_link(self, index):
         """Symbolischer Link, dessen Ziel nicht existiert (gelöscht, verschoben, nicht eingehängt)."""
         info = self.fileInfo(index.siblingAtColumn(0))
-        return info.isSymLink() and not info.exists()
+        # isSymLink() kommt aus Qts Zwischenspeicher; ob das Ziel fehlt, prüft Python (Qts exists() verhält
+        # sich unter Windows bei Links anders) – nur für Links, also kaum zusätzliche Zugriffe
+        return info.isSymLink() and not os.path.exists(info.absoluteFilePath())
 
     def file_type(self, index):
         """Typ aus dem Inhalt (filetype.py) – nur für Dateien, Ordner behalten Qts Bezeichnung."""
