@@ -580,7 +580,7 @@ def _viewer_step():
     assert [os.path.basename(f) for f in files] == ["e.txt", "d.txt", "c.txt", "b.txt", "a.txt"], files
     v = Viewer(files[0], w, files=files)
     keys = {k.toString() for k in v.a_next.shortcuts()} | {k.toString() for k in v.a_prev.shortcuts()}
-    assert {"Right", "Space", "Left", "Backspace"} <= keys, keys
+    assert {"Right", "Down", "Space", "Left", "Up", "Backspace"} <= keys, keys
     v.step(1)
     assert v.path == files[1], v.path
     v.step(-1)
@@ -615,6 +615,92 @@ def _viewer_step():
     finally:
         appmod.Viewer = orig
     p.tree_view.sortByColumn(0, appmod.Qt.AscendingOrder)
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
+@check("Ziel existiert: Rückfrage mit Vorschau, ersetzen/umbenennen/überspringen/zusammenführen")
+def _conflicts():
+    import mhsfm.app as appmod
+    from PySide6.QtGui import QColor, QImage
+    from mhsfm import conflict
+    src, dst = os.path.join(tmp, "konflikt-q"), os.path.join(tmp, "konflikt-z")
+    for d in (src, dst):
+        os.makedirs(os.path.join(d, "ordner"))
+    for d, color, w in ((dst, "red", 80), (src, "blue", 120)):
+        img = QImage(w, 60, QImage.Format_RGB32)
+        img.fill(QColor(color))
+        assert img.save(os.path.join(d, "foto.png"))
+    for d, t in ((src, "neu"), (dst, "alt")):
+        for n in ("a.txt", "b.txt", os.path.join("ordner", "x.txt")):
+            with open(os.path.join(d, n), "w") as f:
+                f.write(t)
+    with open(os.path.join(src, "ordner", "nur_neu.txt"), "w") as f:
+        f.write("n")
+    pix, dims = conflict.preview(os.path.join(src, "foto.png"))
+    assert not pix.isNull() and dims == "120 × 60 Pixel", dims
+    dlg = conflict.ConflictDialog(os.path.join(src, "foto.png"), os.path.join(dst, "foto.png"), "copy", 2)
+    assert conflict.REPLACE in dlg.buttons and dlg.buttons[conflict.SKIP].isDefault()
+    dlg.deleteLater()
+    w = appmod.MainWindow([src, dst])
+    answers = {"foto.png": conflict.REPLACE, "a.txt": conflict.RENAME, "b.txt": conflict.SKIP,
+               "ordner": conflict.MERGE_KEEP}
+    asked = []
+    orig = appmod.ask_conflict
+    appmod.ask_conflict = lambda s, t, op, left, parent: (asked.append(os.path.basename(t))
+                                                          or (answers[os.path.basename(t)], False))
+    try:
+        w.run_op("copy", [os.path.join(src, n) for n in ("foto.png", "a.txt", "b.txt", "ordner")], dst)
+        for _ in range(50):
+            wait(100)
+            if not w.ops:
+                break
+        assert sorted(asked) == sorted(answers), asked
+
+        def read(p):
+            with open(os.path.join(dst, p)) as f:
+                return f.read()
+        assert QImage(os.path.join(dst, "foto.png")).width() == 120
+        assert read("a.txt") == "alt" and read("a (2).txt") == "neu" and read("b.txt") == "alt"
+        assert read(os.path.join("ordner", "x.txt")) == "alt"
+        assert os.path.isfile(os.path.join(dst, "ordner", "nur_neu.txt"))
+        # Abbrechen: gar nichts kopieren
+        appmod.ask_conflict = lambda *a: (conflict.CANCEL, False)
+        with open(os.path.join(src, "c.txt"), "w") as f:
+            f.write("c")
+        w.run_op("copy", [os.path.join(src, "c.txt"), os.path.join(src, "a.txt")], dst)
+        wait(300)
+        assert not os.path.exists(os.path.join(dst, "c.txt"))
+    finally:
+        appmod.ask_conflict = orig
+        w.close()
+        w.deleteLater()
+        wait(100)
+
+
+@check("Symbolischer Link ins Leere: rot, ohne Größe, eigener Typ")
+def _broken_link():
+    import mhsfm.app as appmod
+    from PySide6.QtCore import Qt
+    from mhsfm.panel import BROKEN_COLOR, BROKEN_TYPE
+    d = os.path.join(tmp, "links")
+    os.makedirs(d)
+    try:
+        os.symlink(os.path.join(d, "weg.txt"), os.path.join(d, "kaputt.txt"))
+    except (OSError, NotImplementedError) as e:  # Windows ohne Entwicklermodus/Adminrechte
+        print("      übersprungen, kein symbolischer Link möglich:", e)
+        return
+    w = appmod.MainWindow([d])
+    w.show()
+    wait(400)
+    m = w.panels[0].model
+    i = m.index(os.path.join(d, "kaputt.txt"))
+    assert m.is_broken_link(i)
+    assert m.data(i.siblingAtColumn(1)) is None
+    assert m.data(i.siblingAtColumn(2)) == BROKEN_TYPE
+    assert m.data(i, Qt.ForegroundRole).name() == BROKEN_COLOR
+    assert "weg.txt" in m.data(i, Qt.ToolTipRole)
     w.close()
     w.deleteLater()
     wait(100)

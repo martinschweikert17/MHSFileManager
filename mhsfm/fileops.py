@@ -55,8 +55,9 @@ def _tree_size(path: str) -> int:
 
 class FileOpWorker(QObject):
     """op: 'copy' | 'move' | 'trash' | 'delete'
-    jobs: Liste von (quelle, ziel) – bei trash/delete ist ziel None.
-    overwrite: vorhandene Ziele überschreiben (sonst überspringen)."""
+    jobs: Liste von (quelle, ziel) – bei trash/delete ist ziel None – oder (quelle, ziel, überschreiben)
+    mit eigener Entscheidung je Eintrag (Konfliktdialog).
+    overwrite: vorhandene Ziele überschreiben (sonst überspringen), für Einträge ohne eigene Entscheidung."""
 
     progress = Signal(int, str)  # Prozent, aktuelle Datei
     finished = Signal(str)       # Fehlermeldungen, durch Zeilenumbruch getrennt
@@ -64,6 +65,7 @@ class FileOpWorker(QObject):
     def __init__(self, op, jobs, overwrite=False):
         super().__init__()
         self.op, self.jobs, self.overwrite = op, jobs, overwrite
+        self._default_overwrite = overwrite
         self._cancel = False
         self._total = 1
         self._done = 0
@@ -91,10 +93,12 @@ class FileOpWorker(QObject):
     def run(self):
         try:
             if self.op in ("copy", "move"):
-                self._total = max(1, sum(_tree_size(s) for s, _ in self.jobs))
+                self._total = max(1, sum(_tree_size(job[0]) for job in self.jobs))
             else:
                 self._total = max(1, len(self.jobs))
-            for src, dst in self.jobs:
+            for job in self.jobs:
+                src, dst = job[0], job[1]
+                self.overwrite = job[2] if len(job) > 2 else self._default_overwrite
                 self._check()
                 try:
                     # Beschreibung vorher lesen (beim Verschieben ist die Quelle danach weg); übernommen wird

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QToolButton,
                                QVBoxLayout, QWidget)
 
-from . import APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, descriptions, desktop_entry, filetype, remote
+from . import APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, conflict, descriptions, desktop_entry, filetype, remote
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -21,6 +21,7 @@ from .archive_ui import stop_all as stop_archive_ops
 from .connections import ConnectionsDialog, fetch_shares
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import NO_HISTORY, History, excluded_by
+from .conflict import ask as ask_conflict
 from .license_dialog import LicensesDialog
 from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
@@ -228,8 +229,8 @@ class _OpProgress(QObject):
         self.win, self.title = win, self.TITLES[op]
         self.on_done = on_done
         # betroffene Verzeichnisse: Ziel und (bei Verschieben/Löschen) die Quellordner
-        self.dirs = {os.path.dirname(clean(src)) for src, _ in jobs}
-        self.dirs |= {os.path.dirname(clean(dst)) for _, dst in jobs if dst}
+        self.dirs = {os.path.dirname(clean(job[0])) for job in jobs}
+        self.dirs |= {os.path.dirname(clean(job[1])) for job in jobs if job[1]}
         self.dlg = QProgressDialog(f"{self.title} …", "Abbrechen", 0, 100, win)
         self.dlg.setWindowTitle(APP_NAME)
         self.dlg.setWindowModality(Qt.WindowModal)
@@ -1118,24 +1119,33 @@ class MainWindow(QMainWindow):
                 continue
             target = os.path.join(dest, name)
             if os.path.lexists(target):
-                conflicts.append(name)
-            jobs.append((src, target))
+                conflicts.append((src, target))
+            else:
+                jobs.append((src, target, False))
+        # vorhandene Ziele: je Element nachfragen (mit Vorschau), Antwort auf Wunsch für alle gleicher Art
+        def is_dir_pair(s, t):
+            return os.path.isdir(s) and os.path.isdir(t) and not os.path.islink(s) and not os.path.islink(t)
+        remembered = {}  # Art (Ordner/Datei) → Entscheidung für alle weiteren
+        for i, (src, target) in enumerate(conflicts):
+            kind = is_dir_pair(src, target)
+            choice = remembered.get(kind)
+            if choice is None:
+                left = sum(1 for s, t in conflicts[i + 1:] if is_dir_pair(s, t) == kind)
+                choice, for_all = ask_conflict(src, target, op, left, self)
+                if choice == conflict.CANCEL:
+                    return
+                if for_all:
+                    remembered[kind] = choice
+            if choice in (conflict.REPLACE, conflict.MERGE_REPLACE):
+                jobs.append((src, target, True))
+            elif choice == conflict.MERGE_KEEP:
+                jobs.append((src, target, False))
+            elif choice == conflict.RENAME:
+                new = conflict.free_name(dest, os.path.basename(target), os.path.isdir(src))
+                jobs.append((src, os.path.join(dest, new), False))
         if not jobs:
             return
-        overwrite = False
-        if conflicts:
-            box = QMessageBox(QMessageBox.Question, APP_NAME,
-                              f"{len(conflicts)} Element(e) existieren bereits im Ziel:\n"
-                              + "\n".join(conflicts[:10]) + ("\n…" if len(conflicts) > 10 else ""), parent=self)
-            b_over = box.addButton("Überschreiben", QMessageBox.DestructiveRole)
-            b_skip = box.addButton("Vorhandene überspringen", QMessageBox.AcceptRole)
-            box.addButton("Abbrechen", QMessageBox.RejectRole)
-            run_modal(box)
-            if box.clickedButton() is b_over:
-                overwrite = True
-            elif box.clickedButton() is not b_skip:
-                return
-        self._start(op, jobs, overwrite)
+        self._start(op, jobs, False)
 
     def delete(self, permanent):
         paths = self._focused_paths()
@@ -1955,7 +1965,7 @@ Alt+P / Alt+E\tArchiv erstellen / entpacken (auch Alt+F5 / Alt+F9; Enter öffnet
 F7\tneuer Ordner
 Entf, F8 / Alt+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
-  im Viewer\t→ / Leertaste nächste Datei, ← / Rücktaste vorige
+  im Viewer\t→ / ↓ / Leertaste nächste Datei, ← / ↑ / Rücktaste vorige
 Strg+Shift+N / C / P\tKopiere Name / Name mit Pfad / Pfad
 Strg+D\tLesezeichen-Auswahl (dort 1…9), Strg+1…9 Lesezeichen direkt öffnen
 Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)

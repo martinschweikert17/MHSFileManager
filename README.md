@@ -207,6 +207,17 @@ sollte ebenfalls funktionieren).
     Shift wird verschoben.
   - F5 / F6 kopiert bzw. verschiebt ins andere Fenster
   - Strg+C / Strg+X / Strg+V über die Zwischenablage (kompatibel mit KDE/GNOME-Dateimanagern)
+  - **Ziel existiert schon** (gilt für Drag & Drop, F5/F6 und Einfügen): Für jedes betroffene Element
+    erscheint eine Rückfrage, die vorhandene und neue Version nebeneinander zeigt. Bei Bildern sind das
+    Vorschaubilder mit den Maßen (z.B. „4032 × 3024 Pixel“), sonst Symbole. Darunter stehen Größe und
+    Änderungsdatum mit Vergleich, z.B. „2,4 MB (größer)“ und „geändert 12.11.26 18:03 (neuer)“.
+    - Dateien: *Ersetzen*, *Beide behalten* (die neue heißt dann z.B. `foto (2).jpg`), *Überspringen*,
+      *Abbrechen*
+    - Ordner: *Zusammenführen, gleichnamige Dateien ersetzen*, *Zusammenführen, vorhandene Dateien
+      behalten*, *Beide behalten* (`ordner (2)`), *Überspringen*, *Abbrechen*
+    - Vorausgewählt ist *Überspringen*, Esc bricht ab, ohne etwas zu kopieren.
+    - Mit *Für alle weiteren … übernehmen* gilt die Antwort für alle übrigen Dateien bzw. Ordner mit
+      vorhandenem Ziel dieses Vorgangs.
   - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
     (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Ordner an, wie Kopieren und Einfügen in einem
     Schritt. Ordner werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
@@ -243,6 +254,10 @@ sollte ebenfalls funktionieren).
 
   Sortieren nach *Typ* richtet sich weiter nach Qts eigener Typbezeichnung (aus der Endung). Auf
   Netzlaufwerken liest die Anzeige für jede sichtbare Datei deren Anfang über das Netz.
+- **Symbolische Links ins Leere** (das Ziel wurde gelöscht, verschoben oder ist nicht eingehängt) erscheinen
+  rot, ohne Größe, mit dem Typ *Symbolischer Link auf gelöschte Datei* und dem Datum des Links selbst; der
+  Tooltip nennt das fehlende Ziel. Beispiel: `ln -s ~/Downloads/bericht.pdf ~/Desktop/bericht.pdf`, danach
+  `bericht.pdf` in Downloads löschen → der Link auf dem Desktop wird rot.
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
   Dateioperationen (Umbenennen, Papierkorb, Löschen, Neuer Ordner …)
 - **Eigenschaften** (Alt+Enter oder Kontextmenü): Typ, Ort, Größe (bei Ordnern samt Inhalt, wird im
@@ -257,8 +272,9 @@ sollte ebenfalls funktionieren).
   - erkennt UTF-8, UTF-16 und Windows-1252
   - Suche mit Strg+F, weitersuchen mit F3
   - Zeilenumbruch mit W, Zoom mit + / - / 0
-  - Blättern mit den Knöpfen *◀ Vorige* / *Nächste ▶*, vor mit → / Leertaste / N / Alt+→, zurück mit
-    ← / Rücktaste / P / Alt+← (im Suchfeld gelten die Tasten dem Suchtext), in der Reihenfolge der
+  - Blättern mit den Knöpfen *◀ Vorige* / *Nächste ▶*, vor mit → / ↓ / Leertaste / N / Alt+→, zurück
+    mit ← / ↑ / Rücktaste / P / Alt+← (im Suchfeld gelten die Tasten dem Suchtext; Text rollen mit Bild↑/Bild↓,
+    Mausrad oder Rollbalken), in der Reihenfolge der
     Dateiliste (deren Sortierung, ohne ausgeblendete Dateien; Ordner werden übersprungen). Daneben steht
     die Position, z.B. „4 / 27 Dateien“.
   - Sind in der Dateiliste mindestens zwei Dateien markiert, blättert der Viewer nur durch die markierten
@@ -697,6 +713,7 @@ packaging/windows/MHSFileManager.iss  Inno-Setup-Skript für den Windows-Install
 mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Lesezeichen
 mhsfm/panel.py       Dateiansicht, Pfadzeile, Verzeichnisbaum, Drag & Drop
 mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Terminal
+mhsfm/conflict.py    Rückfrage bei vorhandenem Ziel (Vorschau, ersetzen/behalten/überspringen)
 mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten

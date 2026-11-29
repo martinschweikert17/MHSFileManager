@@ -5,7 +5,7 @@ import sys
 import time
 from functools import lru_cache
 
-from PySide6.QtCore import (QDir, QEvent, QFileInfo, QItemSelection, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPoint,
+from PySide6.QtCore import (QDateTime, QDir, QEvent, QFileInfo, QItemSelection, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPoint,
                             QPointF, QRect, QRectF, QSize, QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
 from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QMouseEvent,
                            QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
@@ -294,13 +294,19 @@ class _TileDelegate(QStyledItemDelegate):
             details = m.data(index.siblingAtColumn(3))
         else:
             info = m.data(type_idx)
-            details = f"{human_size(m.size(index))}, {m.data(index.siblingAtColumn(3))}"
+            nbytes = m.data(index.siblingAtColumn(1)) and human_size(max(0, m.size(index)))
+            details = ", ".join(t for t in (nbytes, m.data(index.siblingAtColumn(3))) if t)
         warn = m.data(type_idx, Qt.ForegroundRole)
         tx = r.left() + size.width() + 8
         tw = r.right() - tx
         bold = QFont(self.view.font())
         bold.setBold(True)
-        lines = [(text, bold, fg), (info or "", self.view.font(), warn if isinstance(warn, QColor) else dim),
+        name_fg = m.data(index, Qt.ForegroundRole)  # z.B. rot bei einem Link ins Leere
+        if not isinstance(name_fg, QColor) or selected:
+            name_fg = fg
+        if selected or not isinstance(warn, QColor):
+            warn = dim
+        lines = [(text, bold, name_fg), (info or "", self.view.font(), warn),
                  (details or "", self.view.font(), dim)]
         fm = QFontMetrics(self.view.font())
         y = r.top() + (r.height() - 3 * fm.height()) / 2
@@ -1104,6 +1110,8 @@ def long_info(path):
     return stat.filemode(st.st_mode), _user_name(st.st_uid), _group_name(st.st_gid)
 TYPE_COL = 2
 WARN_COLOR = "#d08000"
+BROKEN_COLOR = "#e03c3c"  # symbolischer Link, dessen Ziel nicht (mehr) existiert
+BROKEN_TYPE = "Symbolischer Link auf gelöschte Datei"
 
 
 class DescFileModel(QFileSystemModel):
@@ -1144,7 +1152,27 @@ class DescFileModel(QFileSystemModel):
                 return QFont("monospace")
             if role == Qt.ToolTipRole and index.column() == PERM_COL and IS_WIN:
                 return "R schreibgeschützt, H versteckt, S System, A Archiv, C komprimiert, E verschlüsselt"
+            if role == Qt.ForegroundRole and self.is_broken_link(index):
+                return QColor(BROKEN_COLOR)
             return None
+        if role in (Qt.DisplayRole, Qt.ToolTipRole, Qt.ForegroundRole) and index.column() <= 3 \
+                and self.is_broken_link(index):
+            # Link ins Leere: rot, ohne Größe (Qt zeigt sonst -1), eigener Typ, Ziel im Tooltip
+            if role == Qt.ForegroundRole:
+                return QColor(BROKEN_COLOR)
+            if role == Qt.ToolTipRole:
+                target = self.fileInfo(index.siblingAtColumn(0)).symLinkTarget()
+                return f"{self.fileName(index)}\n{BROKEN_TYPE}\nZiel: {native(target) if target else '?'}"
+            if index.column() == 1:
+                return None
+            if index.column() == TYPE_COL:
+                return BROKEN_TYPE
+            if index.column() == 3:  # Qt kennt kein Datum (Ziel fehlt): das des Links selbst
+                try:
+                    t = os.lstat(self.filePath(index.siblingAtColumn(0))).st_mtime
+                except OSError:
+                    return None
+                return QLocale().toString(QDateTime.fromSecsSinceEpoch(int(t)), QLocale.ShortFormat)
         if index.column() == DESC_COL:
             if role in (Qt.DisplayRole, Qt.ToolTipRole) and self.show_desc:
                 return self.description(index) or None
@@ -1177,6 +1205,11 @@ class DescFileModel(QFileSystemModel):
             if tip:
                 return f"{self.fileName(index)}\n{tip}"
         return super().data(index, role)
+
+    def is_broken_link(self, index):
+        """Symbolischer Link, dessen Ziel nicht existiert (gelöscht, verschoben, nicht eingehängt)."""
+        info = self.fileInfo(index.siblingAtColumn(0))
+        return info.isSymLink() and not info.exists()
 
     def file_type(self, index):
         """Typ aus dem Inhalt (filetype.py) – nur für Dateien, Ordner behalten Qts Bezeichnung."""
@@ -1756,7 +1789,7 @@ class FilePanel(QWidget):
         sel = self.view.selectionModel().selectedRows(0)
         text = f"{dirs} Ordner, {files} Dateien"
         if sel:
-            size = sum(self.model.size(i) for i in sel if not self.model.isDir(i))
+            size = sum(max(0, self.model.size(i)) for i in sel if not self.model.isDir(i))
             text += f" — {len(sel)} ausgewählt ({human_size(size)})"
         return text
 
