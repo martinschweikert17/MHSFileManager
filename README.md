@@ -414,6 +414,7 @@ pip install -r requirements-dev.txt
 python build.py           # eine Datei: dist/MHSFileManager bzw. dist\MHSFileManager.exe
 python build.py --dir     # Ordner dist/MHSFileManager/ (startet schneller)
 python build.py --install # bauen, nach ~/bin kopieren, Startmenü-Eintrag aktualisieren
+python build.py --dir --package  # nur Windows: dazu ZIP und Installer (braucht Inno Setup 6)
 ```
 
 *Hilfe → Über* zeigt Version, Autor, Kontaktadresse und den Link zum GitHub-Projekt. Die Version besteht
@@ -432,17 +433,43 @@ Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rech
    Verschlüsselung (7-Zip ist dort installiert), unzulässige Dateinamen, Schlüsselbund
    (Anmeldeinformationsverwaltung) und die Windows-Netzwerkfunktionen. Für den Netzwerktest wird eine
    Freigabe auf dem Testrechner selbst angelegt, verbunden, gelesen und wieder getrennt.
-2. `python build.py` → `dist\MHSFileManager.exe`
-3. Starttest: Die `.exe` wird gestartet und muss sich nach 5 s von selbst sauber beenden
-   (Umgebungsvariable `MHSFM_QUIT_AFTER=5000`). Ein Fehlerdialog beim Start fällt so auf.
+2. PyInstaller wird mit **selbst übersetztem Bootloader** neu installiert (siehe unten).
+3. `python build.py --dir --package` → Programmordner `dist\MHSFileManager\`, daraus
+   `MHSFileManager-<Version>-windows.zip` und mit Inno Setup `MHSFileManager-<Version>-setup.exe`
+4. Starttest: Die `.exe` wird gestartet und muss sich nach 5 s von selbst sauber beenden
+   (Umgebungsvariable `MHSFM_QUIT_AFTER=5000`). Ein Fehlerdialog beim Start fällt so auf. Geprüft werden
+   auch die Versionsangaben der `.exe`.
+5. Installer-Test: still installieren, das installierte Programm starten, wieder deinstallieren;
+   Programmordner und Startmenü-Eintrag müssen danach weg sein.
 
-Wann er läuft und wo die `.exe` landet:
+**Installer** (`…-setup.exe`): installiert ohne Administratorrechte nach
+`%LOCALAPPDATA%\Programs\MHSFileManager` (wahlweise für alle Benutzer nach *Programme*), legt den
+Startmenü-Eintrag an, auf Wunsch ein Desktop-Symbol, und trägt sich unter *Einstellungen → Apps* zum
+Deinstallieren ein. Eine neuere Version einfach darüber installieren. **ZIP**: derselbe Programmordner
+zum Auspacken an beliebiger Stelle, ohne Installation (Startmenü-Eintrag dann über *Optionen →
+Startmenü-Eintrag*).
+
+**Weniger Fehlalarme von Virenscannern** (z.B. Trend Micro, das unbekannte Programme gern als verdächtig
+einstuft):
+
+| Maßnahme | Warum |
+|---|---|
+| Selbst übersetzter PyInstaller-Bootloader | Der mitgelieferte steckt auch in Schadprogrammen und ist in Erkennungsmustern |
+| Programmordner statt Einzeldatei | Die Einzeldatei entpackt sich bei jedem Start in einen temporären Ordner, ein typisches Verhalten von Schadsoftware |
+| Versionsangaben in der `.exe` (Hersteller, Produkt, Version) | Programme ohne Angaben wirken anonym |
+| Kein UPX | Gepackte Programme gelten als besonders verdächtig |
+
+Ganz verschwinden die Warnungen erst mit einer digitalen Signatur (z.B. kostenlos für Open-Source-Projekte
+über die SignPath Foundation). Bis dahin: Programmordner im Virenscanner als Ausnahme eintragen oder die
+Datei beim Hersteller als Fehlalarm melden.
+
+Wann er läuft und wo die Dateien landen:
 
 | Auslöser | Ergebnis |
 |---|---|
-| Push auf `main` (nicht bei reinen README-Änderungen), Pull Request | *Actions* → Lauf anklicken → unten unter *Artifacts* `MHSFileManager-windows-<commit>` (ZIP mit der .exe und `licenses/`, 30 Tage) |
+| Push auf `main` (nicht bei reinen README-Änderungen), Pull Request | *Actions* → Lauf anklicken → unten unter *Artifacts* `MHSFileManager-windows-<commit>` (Installer, ZIP und `licenses/`, 30 Tage) |
 | von Hand: *Actions → Windows-Build → Run workflow* | wie oben |
-| Tag `v…` pushen | zusätzlich ein Release mit der .exe und den Lizenztexten unter *Releases* |
+| Tag `v…` pushen | zusätzlich ein Release mit Installer, ZIP und den Lizenztexten unter *Releases* |
 
 Beispiel Release:
 
@@ -596,7 +623,8 @@ Wer eine selbst gebaute Programmdatei weitergibt, legt einfach `dist/licenses/` 
 main.py              Startskript
 build.py             baut die Programmdatei (PyInstaller)
 ci/smoke_test.py     Funktionstest für die CI (Fenster, Archive, Schlüsselbund, Windows-Netzwerk)
-.github/workflows/windows-build.yml  baut und testet die Windows-.exe auf GitHub
+.github/workflows/windows-build.yml  baut und testet Windows-Installer und -ZIP auf GitHub
+packaging/windows/MHSFileManager.iss  Inno-Setup-Skript für den Windows-Installer
 mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Lesezeichen
 mhsfm/panel.py       Dateiansicht, Pfadzeile, Verzeichnisbaum, Drag & Drop
 mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Terminal

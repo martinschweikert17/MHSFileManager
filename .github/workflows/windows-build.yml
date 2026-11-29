@@ -1,6 +1,8 @@
-# Baut MHSFileManager.exe unter Windows.
-#  - jeder Push auf main und jeder Pull Request: Funktionstest + Build, die .exe liegt als Artefakt am Lauf
-#  - Tag v* (z.B. v0.1): zusätzlich GitHub-Release mit der .exe
+# Baut MHSFileManager für Windows: Installer (Inno Setup) und ZIP mit dem Programmordner.
+#  - jeder Push auf main und jeder Pull Request: Funktionstest + Build, Installer/ZIP liegen als Artefakt am Lauf
+#  - Tag v* (z.B. v0.1): zusätzlich GitHub-Release mit Installer, ZIP und Lizenztexten
+#  Gegen Fehlalarme von Virenscannern: selbst übersetzter PyInstaller-Bootloader, Versionsangaben in
+#  der .exe, kein UPX, Programmordner statt sich selbst entpackender Einzeldatei.
 #  - von Hand: Actions → „Windows-Build“ → Run workflow
 name: Windows-Build
 
@@ -35,33 +37,82 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      - name: PyInstaller mit selbst übersetztem Bootloader
+        # Der mitgelieferte Bootloader steckt auch in Schadprogrammen und ist deshalb in Erkennungsmustern
+        # von Virenscannern; ein selbst übersetzter unterscheidet sich davon (Visual C++ ist auf dem Runner).
+        shell: pwsh
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        run: |
+          $ver = python -c "import importlib.metadata as m; print(m.version('pyinstaller'))"
+          $boot = python -c "import os, PyInstaller; print(os.path.join(os.path.dirname(PyInstaller.__file__), 'bootloader', 'Windows-64bit-intel', 'runw.exe'))"
+          $before = (Get-FileHash $boot).Hash
+          pip install --force-reinstall --no-deps --no-binary pyinstaller "pyinstaller==$ver"
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller-Bootloader ließ sich nicht übersetzen" }
+          $after = (Get-FileHash $boot).Hash
+          "Bootloader runw.exe: vorher $before"
+          "                     jetzt  $after"
+          if ($before -eq $after) { throw "Bootloader ist unverändert – nicht selbst übersetzt?" }
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
       - name: Funktionstest (Fenster, Ausgabe, Archive, Schlüsselbund, Netzwerk-API)
         run: python ci/smoke_test.py
         env:
           PYTHONIOENCODING: ""  # gestartete Programme sollen wie beim Anwender in der Systemcodepage schreiben
           PYTHONUTF8: "0"
 
-      - name: Programmdatei bauen
-        run: python build.py
+      - name: Programmordner, ZIP und Installer bauen
+        run: python build.py --dir --package
 
       - name: Starttest der .exe
         shell: pwsh
         run: |
           $env:MHSFM_QUIT_AFTER = "5000"
-          $p = Start-Process dist\MHSFileManager.exe -PassThru
+          $exe = "dist\MHSFileManager\MHSFileManager.exe"
+          $p = Start-Process $exe -PassThru
           if (-not $p.WaitForExit(90000)) {
             Stop-Process -Id $p.Id -Force
             throw "MHSFileManager.exe hat sich nicht beendet (Fehlerdialog beim Start?)"
           }
           if ($p.ExitCode -ne 0) { throw "MHSFileManager.exe beendet mit Code $($p.ExitCode)" }
-          "Start OK, Größe: {0:N1} MB" -f ((Get-Item dist\MHSFileManager.exe).Length / 1MB)
+          "Start OK"
+          $v = (Get-Item $exe).VersionInfo
+          "Versionsangaben: $($v.CompanyName) | $($v.ProductName) $($v.ProductVersion) | $($v.FileDescription)"
+          if (-not $v.CompanyName) { throw "Versionsangaben fehlen in der .exe" }
+          Get-ChildItem dist\*.zip, dist\*-setup.exe | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+          if (-not (Get-ChildItem dist\*-setup.exe)) { throw "Installer fehlt" }
+
+      - name: Installer-Test (still installieren, starten, deinstallieren)
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\*-setup.exe).FullName
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installer beendet mit Code $($p.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\MHSFileManager"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\MHSFileManager.lnk"
+          if (-not (Test-Path "$app\MHSFileManager.exe")) { throw "nicht installiert: $app" }
+          if (-not (Test-Path $lnk)) { throw "Startmenü-Eintrag fehlt: $lnk" }
+          $env:MHSFM_QUIT_AFTER = "5000"
+          $r = Start-Process "$app\MHSFileManager.exe" -PassThru
+          if (-not $r.WaitForExit(90000)) { Stop-Process -Id $r.Id -Force; throw "installiertes Programm beendet sich nicht" }
+          if ($r.ExitCode -ne 0) { throw "installiertes Programm beendet mit Code $($r.ExitCode)" }
+          $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path "$app\MHSFileManager.exe") { throw "Deinstallation hat das Programm nicht entfernt" }
+          if (Test-Path $lnk) { throw "Deinstallation hat den Startmenü-Eintrag nicht entfernt" }
+          "Installieren, Starten, Deinstallieren OK"
 
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v7
         with:
           name: MHSFileManager-windows-${{ github.sha }}
           path: |
-            dist/MHSFileManager.exe
+            dist/*-setup.exe
+            dist/*-windows.zip
             dist/licenses/
           retention-days: 30
 
@@ -69,4 +120,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/MHSFileManager.exe (Get-ChildItem dist/licenses/*.txt).FullName --title "${{ github.ref_name }}" --generate-notes
+        run: gh release create "${{ github.ref_name }}" (Get-ChildItem dist/*-setup.exe).FullName (Get-ChildItem dist/*-windows.zip).FullName (Get-ChildItem dist/licenses/*.txt).FullName --title "${{ github.ref_name }}" --generate-notes

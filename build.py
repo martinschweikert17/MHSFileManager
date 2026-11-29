@@ -5,6 +5,14 @@
     python build.py --install  -> danach nach ~/bin/MHSFileManager kopieren (Windows:
                                   %LOCALAPPDATA%\Programs\MHSFileManager\MHSFileManager.exe) und den
                                   Startmenü-Eintrag darauf zeigen lassen
+    python build.py --dir --package
+                               -> Windows: zusätzlich dist/MHSFileManager-<Version>-windows.zip und, wenn
+                                  Inno Setup installiert ist, dist/MHSFileManager-<Version>-setup.exe
+
+Weniger Fehlalarme bei Virenscannern: Die Windows-.exe bekommt Versionsangaben (Hersteller, Produkt,
+Version), wird nie mit UPX gepackt, und für die Weitergabe gibt es den Programmordner (--dir) statt
+der Einzeldatei, die sich bei jedem Start in einen temporären Ordner entpackt. Der GitHub-Build
+übersetzt außerdem PyInstallers Startprogramm (Bootloader) selbst, siehe windows-build.yml.
 
 Voraussetzung: pip install -r requirements-dev.txt
 Gebaut wird immer für das laufende Betriebssystem; für Windows also unter Windows bauen.
@@ -52,6 +60,82 @@ def _license_files():
     return files
 
 
+def _version_file(gid):
+    """Windows-Versionsangaben für die .exe (Eigenschaften → Details). Programme ohne solche Angaben
+    wirken auf Virenscanner anonymer."""
+    from mhsfm import APP_NAME, AUTHOR, HOMEPAGE, __version__
+    nums = [int(x) for x in __version__.split(".") if x.isdigit()][:4]
+    nums += [0] * (4 - len(nums))
+    ver = __version__ + (f" ({gid})" if gid else "")
+
+    def entry(key, value):
+        return f"StringStruct({key!r}, {value!r})"
+    strings = ",\n          ".join([
+        entry("CompanyName", AUTHOR),
+        entry("FileDescription", f"{APP_NAME} - zweispaltiger Dateimanager"),
+        entry("FileVersion", ver),
+        entry("InternalName", APP_NAME),
+        entry("LegalCopyright", f"(c) 2026 {AUTHOR}, MIT-Lizenz"),
+        entry("OriginalFilename", APP_NAME + ".exe"),
+        entry("ProductName", APP_NAME),
+        entry("ProductVersion", ver),
+        entry("Comments", HOMEPAGE),
+    ])
+    text = f"""VSVersionInfo(
+  ffi=FixedFileInfo(filevers={tuple(nums)}, prodvers={tuple(nums)}, mask=0x3f, flags=0x0, OS=0x40004,
+                    fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040704B0', [
+          {strings}])]),
+    VarFileInfo([VarStruct('Translation', [0x0407, 1200])])
+  ]
+)
+"""
+    path = os.path.join(tempfile.mkdtemp(prefix="mhsfm-version-"), "version.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
+
+def _find_iscc():
+    """Inno-Setup-Compiler (ISCC.exe) oder None."""
+    found = shutil.which("iscc")
+    if found:
+        return found
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"),
+                 os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs")):
+        if base:
+            p = os.path.join(base, "Inno Setup 6", "ISCC.exe")
+            if os.path.exists(p):
+                return p
+    return None
+
+
+def package(app_dir, lic_files, ico):
+    """Windows-Weitergabe aus dem Programmordner: ZIP und (mit Inno Setup) Installer."""
+    from mhsfm import __version__
+    # Lizenztexte auch sichtbar in den Programmordner (stecken außerdem in _internal/licenses)
+    lic_dir = os.path.join(app_dir, "licenses")
+    os.makedirs(lic_dir, exist_ok=True)
+    for f in lic_files:
+        shutil.copy2(f, os.path.join(lic_dir, os.path.basename(f) + ("" if f.endswith(".txt") else ".txt")))
+    dist = os.path.dirname(app_dir)
+    base = os.path.join(dist, f"{NAME}-{__version__}-windows")
+    zip_path = shutil.make_archive(base, "zip", root_dir=dist, base_dir=os.path.basename(app_dir))
+    print(f"ZIP: {zip_path}")
+    iscc = _find_iscc()
+    if not iscc:
+        print("Inno Setup nicht gefunden – kein Installer (https://jrsoftware.org/isinfo.php)")
+        return
+    script = os.path.join(ROOT, "packaging", "windows", NAME + ".iss")
+    r = subprocess.run([iscc, "/Q", f"/DAppVersion={__version__}", f"/DSourceDir={app_dir}",
+                        f"/DOutputDir={dist}", f"/DIconFile={ico}",
+                        f"/DLicenseFile={os.path.join(ROOT, 'LICENSE')}", script])
+    if r.returncode:
+        sys.exit("Installer konnte nicht gebaut werden.")
+    print(f"Installer: {os.path.join(dist, f'{NAME}-{__version__}-setup.exe')}")
+
+
 def install_dir():
     if os.name == "nt":
         return os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", NAME)
@@ -80,6 +164,8 @@ def install(built):
 
 def main():
     onedir = "--dir" in sys.argv[1:]
+    if "--package" in sys.argv[1:] and not (onedir and os.name == "nt"):
+        sys.exit("--package geht nur unter Windows zusammen mit --dir.")
     if onedir and "--install" in sys.argv[1:]:
         sys.exit("--install geht nur mit der einzelnen Programmdatei (ohne --dir).")
     os.chdir(ROOT)
@@ -93,20 +179,23 @@ def main():
             "--onedir" if onedir else "--onefile",
             "--windowed",           # kein Konsolenfenster unter Windows
             "--noconfirm", "--clean",
+            "--noupx",              # gepackte Programme halten Virenscanner besonders oft für verdächtig
             "--distpath", os.path.join(ROOT, "dist"),
             "--workpath", os.path.join(ROOT, "build"),
             "--specpath", os.path.join(ROOT, "build")]
-    if os.name == "nt":  # Symbol der .exe (unter Linux setzt das Programm sein Fenstersymbol selbst)
-        args += ["--icon", _make_ico()]
+    from mhsfm.version import git_id
+    gid = git_id(ROOT)
+    ico = None
+    if os.name == "nt":  # Symbol und Versionsangaben der .exe (unter Linux setzt das Programm sein Symbol selbst)
+        ico = _make_ico()
+        args += ["--icon", ico, "--version-file", _version_file(gid)]
     for m in EXCLUDE:
         args += ["--exclude-module", m]
     lic_files = _license_files()
     for f in lic_files:  # im Programm unter Hilfe → Lizenzen
         args += ["--add-data", f + os.pathsep + "licenses"]
     # Git-ID ins Programm schreiben (dort gibt es kein git); danach wieder entfernen
-    from mhsfm.version import git_id
     info = os.path.join(ROOT, "mhsfm", "_build_info.py")
-    gid = git_id(ROOT)
     with open(info, "w", encoding="utf-8") as f:
         f.write(f"GIT_ID = {gid!r}\n")
     try:
@@ -121,6 +210,8 @@ def main():
     for f in lic_files:
         shutil.copy2(f, os.path.join(lic_out, os.path.basename(f) + ("" if f.endswith(".txt") else ".txt")))
     print(f"\nFertig: {out}  (Version {gid or '?'})")
+    if "--package" in sys.argv[1:]:
+        package(out, lic_files, ico)
     if "--install" in sys.argv[1:]:
         install(out)
 
