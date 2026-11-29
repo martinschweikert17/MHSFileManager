@@ -206,9 +206,10 @@ class _OpProgress(QObject):
     """Verbindet Worker-Thread und Fortschrittsdialog (Slots laufen im GUI-Thread)."""
     TITLES = {"copy": "Kopiere", "move": "Verschiebe", "trash": "Papierkorb", "delete": "Lösche"}
 
-    def __init__(self, win, op, jobs, overwrite):
+    def __init__(self, win, op, jobs, overwrite, on_done=None):
         super().__init__()  # ohne Qt-Parent: Lebensdauer über win.ops (Python) gesteuert
         self.win, self.title = win, self.TITLES[op]
+        self.on_done = on_done
         # betroffene Verzeichnisse: Ziel und (bei Verschieben/Löschen) die Quellordner
         self.dirs = {os.path.dirname(clean(src)) for src, _ in jobs}
         self.dirs |= {os.path.dirname(clean(dst)) for _, dst in jobs if dst}
@@ -240,6 +241,8 @@ class _OpProgress(QObject):
         if self in self.win.ops:
             self.win.ops.remove(self)
         self.win.refresh_dirs(self.dirs)
+        if self.on_done:
+            self.on_done()
         if errors:
             msg = "\n".join(errors[:20]) + ("\n…" if len(errors) > 20 else "")
             QMessageBox.warning(self.win, APP_NAME, f"Es sind Fehler aufgetreten:\n{msg}")
@@ -389,6 +392,7 @@ class MainWindow(QMainWindow):
         self.a_move_to = A("Verschieben ins andere Fenster", lambda: self.op_to_other("move"), "F6", local=True)
         self.a_mkdir = A("Neuer Ordner …", self.mkdir, "F7", S.SP_FileDialogNewFolder, local=True)
         self.a_rename = A("Umbenennen …", self.rename, "F2", local=True)
+        self.a_duplicate = A("Duplizieren", self.duplicate, "Ctrl+Shift+D", local=True)
         self.a_multi_rename = A("Markierte umbenennen …", self.multi_rename, "Shift+F2", local=True)
         self.a_trash = A("In den Papierkorb", lambda: self.delete(False), ["Del", "F8"], S.SP_TrashIcon,
                          local=True)
@@ -421,11 +425,11 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
         for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_multi_rename,
-                  self.a_desc, self.a_copy_to, self.a_move_to, None, self.a_pack, self.a_unpack, None,
+                  self.a_duplicate, self.a_desc, self.a_copy_to, self.a_move_to, None, self.a_pack, self.a_unpack, None,
                   self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, None, self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
-        for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, None, self.a_name, self.a_full,
+        for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_name, self.a_full,
                   self.a_dir, None, self.a_sel_all, self.a_clear_marks):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Ansicht")
@@ -995,8 +999,34 @@ class MainWindow(QMainWindow):
             return
         self._start("delete" if permanent else "trash", [(p, None) for p in paths], False)
 
-    def _start(self, op, jobs, overwrite):
-        _OpProgress(self, op, jobs, overwrite)
+    def _start(self, op, jobs, overwrite, on_done=None):
+        _OpProgress(self, op, jobs, overwrite, on_done)
+
+    def duplicate(self):
+        """Markierte Einträge (sonst den unter dem Cursor) im selben Ordner kopieren – wie Kopieren und
+        Einfügen: „name (Kopie).txt“, „name (Kopie 2).txt“ … Danach sind die Kopien markiert."""
+        paths = self._focused_paths()
+        if not paths and not self.tree.hasFocus():
+            cur = self.active.current_path()
+            paths = [cur] if cur else []
+        jobs, taken = [], set()
+        for src in paths:
+            src = clean(src)
+            d, name = os.path.dirname(src), os.path.basename(src)
+            if not name or d == src:  # Laufwerk/Wurzel
+                continue
+            is_dir, n = os.path.isdir(src), 2
+            new = unique_name(d, name, "Kopie", is_dir)
+            while os.path.join(d, new) in taken:  # zwei Quellen ergäben denselben Namen
+                new = unique_name(d, name, f"Kopie {n}", is_dir)
+                n += 1
+            taken.add(os.path.join(d, new))
+            jobs.append((src, os.path.join(d, new)))
+        if not jobs:
+            return
+        panel = self.active
+        here = [os.path.basename(dst) for _src, dst in jobs if clean(os.path.dirname(dst)) == panel.path]
+        self._start("copy", jobs, False, on_done=(lambda: panel.select_names(here)) if here else None)
 
     def mkdir(self):
         base = self.active.path
@@ -1144,7 +1174,8 @@ class MainWindow(QMainWindow):
             for a in (self.a_name, self.a_full, self.a_dir):
                 m.addAction(a)
             m.addSeparator()
-            for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, None, self.a_copy_to, self.a_move_to,
+            for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_copy_to,
+                      self.a_move_to,
                       self.a_pack, None, self.a_rename, self.a_multi_rename, self.a_trash, self.a_delete):
                 if a is self.a_multi_rename and len(panel.view.selectionModel().selectedRows(0)) < 2:
                     continue  # nur bei mehreren markierten Einträgen
@@ -1621,6 +1652,7 @@ Strg+L oder Klick auf Pfad\tPfad bearbeiten (z.B. ~/.config)
 Strg+H\tversteckte Dateien ein/aus
 Strg+Z\tBeschreibung der markierten Einträge bearbeiten
 Strg+Shift+A\talle Markierungen löschen
+Strg+Shift+D\tmarkierte Einträge duplizieren (Kopie im selben Ordner)
 Strg+Shift+O\tAusgabebereich ein/aus
 F5 / F6\tins andere Fenster kopieren / verschieben
 Drag & Drop\tkopieren (mit Shift: verschieben)

@@ -1057,6 +1057,9 @@ class FilePanel(QWidget):
 
     def _apply_selection(self):
         name = self._select_after_load
+        if isinstance(name, list):  # mehrere Einträge (select_names)
+            self._select_list(name)
+            return
         if not name or self.path is None:
             if not self.view.currentIndex().isValid() or self.view.currentIndex().parent() != self.view.rootIndex():
                 first = self.model.index(0, 0, self.view.rootIndex())
@@ -1071,23 +1074,34 @@ class FilePanel(QWidget):
             self._select_after_load = None
 
     def select_names(self, names, tries=20):
-        """Mehrere Einträge markieren (z.B. nach dem Umbenennen); wartet kurz, bis das Verzeichnis neu
-        eingelesen ist."""
-        if self.path is None:
+        """Mehrere Einträge markieren (z.B. nach dem Umbenennen oder Duplizieren). Sie bleiben vorgemerkt, bis
+        sie alle in der Ansicht stehen – auch über ein Neueinlesen des Verzeichnisses hinweg (das sonst die
+        Markierung durch den vorherigen Cursor-Eintrag ersetzen würde)."""
+        if self.path is None or not names:
             return
+        self._select_after_load = list(names)
+        self._retry_select(tries)
+
+    def _retry_select(self, tries):
+        if isinstance(self._select_after_load, list) and not self._select_list(self._select_after_load) \
+                and tries > 0:
+            QTimer.singleShot(100, lambda: self._retry_select(tries - 1))
+
+    def _select_list(self, names):
+        """True, wenn alle Namen gefunden und markiert sind (dann ist die Vormerkung erledigt)."""
         idxs = [self.model.index(os.path.join(self.path, n)) for n in names]
         idxs = [i for i in idxs if i.isValid() and i.parent() == self.view.rootIndex()]
-        if len(idxs) < len(names) and tries > 0:
-            QTimer.singleShot(100, lambda: self.select_names(names, tries - 1))
-            return
+        if len(idxs) < len(names):
+            return False
+        self._select_after_load = None
         sm = self.view.selectionModel()
         sm.clearSelection()
         for i in idxs:
             sm.select(i, QItemSelectionModel.Select | QItemSelectionModel.Rows)
-        if idxs:
-            first = min(idxs, key=lambda i: i.row())
-            sm.setCurrentIndex(first, QItemSelectionModel.NoUpdate)
-            self.view.scrollTo(first)
+        first = min(idxs, key=lambda i: i.row())
+        sm.setCurrentIndex(first, QItemSelectionModel.NoUpdate)
+        self.view.scrollTo(first)
+        return True
 
     def _up_clicked(self):
         self.go_up()

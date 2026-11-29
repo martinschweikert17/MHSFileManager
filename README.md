@@ -160,6 +160,10 @@ sollte ebenfalls funktionieren).
     Shift wird verschoben.
   - F5 / F6 kopiert bzw. verschiebt ins andere Fenster
   - Strg+C / Strg+X / Strg+V über die Zwischenablage (kompatibel mit KDE/GNOME-Dateimanagern)
+  - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
+    (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Ordner an, wie Kopieren und Einfügen in einem
+    Schritt. Ordner werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
+    Beispiel: `bericht.odt` → `bericht (Kopie).odt`; gibt es die schon, `bericht (Kopie 2).odt`.
   - Fortschrittsanzeige mit Abbrechen; bei bereits vorhandenen Zielen wird gefragt, ob
     überschrieben oder übersprungen werden soll
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
@@ -468,6 +472,7 @@ lässt er sich mit Strg+Shift+C.
 | F9 | externes Terminal |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
 | Strg+Shift+A | alle Markierungen löschen |
+| Strg+Shift+D | markierte Einträge duplizieren |
 | Strg+Z | Beschreibung bearbeiten |
 | Strg+Shift+O | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |

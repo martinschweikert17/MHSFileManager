@@ -239,6 +239,49 @@ def _descriptions():
     assert not os.path.exists(os.path.join(d, "descript.ion"))
 
 
+@check("Duplizieren: Kopie im selben Ordner, danach markiert")
+def _duplicate():
+    from PySide6.QtCore import QItemSelectionModel
+    from mhsfm.app import MainWindow
+    d = os.path.join(tmp, "dup")
+    os.makedirs(os.path.join(d, "ordner"))
+    for n in ("a.txt", "a (Kopie).txt", os.path.join("ordner", "inhalt.txt")):
+        with open(os.path.join(d, n), "w") as f:
+            f.write(n)
+    w = MainWindow([d])
+    w.show()
+    wait(500)
+    p = w.panels[0]
+    p.view.setFocus()
+    for n in ("a.txt", "ordner"):
+        p.view.selectionModel().select(p.model.index(os.path.join(d, n)),
+                                       QItemSelectionModel.Select | QItemSelectionModel.Rows)
+    w.a_duplicate.trigger()
+    for _ in range(50):
+        if not w.ops:
+            break
+        wait(100)
+    wait(800)
+    names = sorted(os.listdir(d))
+    print("      ", names)
+    assert names == ["a (Kopie 2).txt", "a (Kopie).txt", "a.txt", "ordner", "ordner (Kopie)"], names
+    assert os.path.exists(os.path.join(d, "ordner (Kopie)", "inhalt.txt"))
+    sel = sorted(os.path.basename(x) for x in p.selected_paths())
+    assert sel == ["a (Kopie 2).txt", "ordner (Kopie)"], sel
+    # ohne Markierung: der Eintrag unter dem Cursor
+    p.view.clearSelection()
+    p.view.selectionModel().setCurrentIndex(p.model.index(os.path.join(d, "a.txt")), QItemSelectionModel.NoUpdate)
+    w.duplicate()
+    for _ in range(50):
+        if not w.ops:
+            break
+        wait(100)
+    assert os.path.exists(os.path.join(d, "a (Kopie 3).txt"))
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
 @check("Lizenzen (MIT, Qt/LGPL, Bibliotheken)")
 def _licenses():
     from mhsfm import licenses as L
