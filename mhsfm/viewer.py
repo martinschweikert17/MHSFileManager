@@ -1,7 +1,8 @@
 """Interner Viewer (F3): Text, Hex und Bilder.
 
 Tasten: 1 = Text, 2 = Hex, 3 = Bild, W = Zeilenumbruch, Strg+F = Suchen,
-F3 / Shift+F3 = weitersuchen, N / P = nächste / vorige Datei im Verzeichnis,
+F3 / Shift+F3 = weitersuchen, N / P (Alt+→ / Alt+←) = nächste / vorige Datei in der Reihenfolge der
+Dateiliste – sind dort mehrere Dateien markiert, nur durch die markierten,
 + / - / 0 = Zoom bzw. Bild einpassen, Esc = schließen.
 """
 import codecs
@@ -10,7 +11,7 @@ import os
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QFontDatabase, QImageReader, QKeySequence, QPixmap, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
-                               QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                               QScrollArea, QStackedWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 TEXT_LIMIT = 32 * 1024 * 1024   # Text: höchstens so viel lesen
 HEX_LIMIT = 2 * 1024 * 1024     # Hex: höchstens so viel anzeigen
@@ -104,10 +105,14 @@ class ImageView(QScrollArea):
 
 
 class Viewer(QMainWindow):
-    def __init__(self, path, parent=None, history=None):
+    def __init__(self, path, parent=None, history=None, files=None, marked=None):
+        """files: Dateien in der Reihenfolge der Dateiliste (None: Verzeichnis alphabetisch);
+        marked: markierte Dateien – sind es mindestens zwei, blättert der Viewer nur durch diese."""
         super().__init__(parent, Qt.Window)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.history = history
+        self.files = list(files) if files else None
+        self.marked = list(marked) if marked and len(marked) >= 2 else None
         self.resize(1000, 750)
         self.path = None
         self.data = b""
@@ -169,8 +174,19 @@ class Viewer(QMainWindow):
     def _build_menu(self):
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
-        self._act(m, "Nächste Datei", lambda: self.step(1), ["N", "Alt+Right"])
-        self._act(m, "Vorige Datei", lambda: self.step(-1), ["P", "Alt+Left"])
+        self.a_next = self._act(m, "Nächste Datei", lambda: self.step(1), ["N", "Alt+Right"])
+        self.a_prev = self._act(m, "Vorige Datei", lambda: self.step(-1), ["P", "Alt+Left"])
+        tb = QToolBar("Blättern")
+        tb.setMovable(False)
+        tb.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.a_prev.setIconText("◀ Vorige")
+        self.a_next.setIconText("Nächste ▶")
+        tb.addAction(self.a_prev)
+        tb.addAction(self.a_next)
+        self.pos_label = QLabel()
+        self.pos_label.setContentsMargins(8, 0, 8, 0)
+        tb.addWidget(self.pos_label)
+        self.addToolBar(tb)
         m.addSeparator()
         self._act(m, "Schließen", self._escape, ["Esc", "Q"])
         m = mb.addMenu("&Ansicht")
@@ -222,6 +238,7 @@ class Viewer(QMainWindow):
         else:
             mode = "hex" if looks_binary(self.data) else "text"
         self.set_mode(mode)
+        self._update_position()
         if self.history is not None:
             self.history.add_file(path)
 
@@ -249,18 +266,45 @@ class Viewer(QMainWindow):
         self.setWindowTitle(f"{os.path.basename(self.path)} – Viewer")
         self.info.setText(f"{human(self.size)}   |   {extra}   |   {self.path}")
 
-    def step(self, delta):
+    def _order(self):
+        """Alle Dateien in Anzeigereihenfolge (Liste der Dateiansicht, sonst das Verzeichnis alphabetisch)."""
+        if self.files is not None:
+            return self.files
         d = os.path.dirname(self.path)
         try:
-            files = sorted((e.name for e in os.scandir(d) if e.is_file()), key=str.lower)
+            return [os.path.join(d, n) for n in sorted((e.name for e in os.scandir(d) if e.is_file()),
+                                                        key=str.lower)]
         except OSError:
-            return
-        name = os.path.basename(self.path)
-        if name not in files:
-            return
-        i = files.index(name) + delta
-        if 0 <= i < len(files):
-            self.load(os.path.join(d, files[i]))
+            return [self.path]
+
+    def _targets(self, delta):
+        """Mögliche Ziele in Blätterrichtung: die markierten (falls vorhanden), sonst alle Dateien – ab der
+        Position der aktuellen Datei in der Anzeigereihenfolge (sie selbst muss nicht markiert sein)."""
+        order = self._order()
+        rank = {p: i for i, p in enumerate(order)}
+        here = rank.get(self.path, -1)
+        pool = self.marked if self.marked is not None else order
+        pool = [p for p in pool if p in rank and p != self.path]
+        if delta > 0:
+            return sorted((p for p in pool if rank[p] > here), key=rank.get)
+        return sorted((p for p in pool if rank[p] < here), key=rank.get, reverse=True)
+
+    def step(self, delta):
+        for p in self._targets(delta):
+            if os.path.isfile(p):  # inzwischen gelöschte überspringen
+                self.load(p)
+                return
+
+    def _update_position(self):
+        pool = self.marked if self.marked is not None else self._order()
+        what = "markierte Dateien" if self.marked is not None else "Dateien"
+        if self.path in pool:
+            self.pos_label.setText(f"{pool.index(self.path) + 1} / {len(pool)} {what}")
+        else:
+            self.pos_label.setText(f"{len(pool)} {what}" + (" (diese ist nicht markiert)"
+                                                            if self.marked is not None else ""))
+        self.a_prev.setEnabled(bool(self._targets(-1)))
+        self.a_next.setEnabled(bool(self._targets(1)))
 
     # -- Ansicht ----------------------------------------------------------
     def toggle_wrap(self, on):

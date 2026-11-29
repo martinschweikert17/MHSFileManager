@@ -8,6 +8,11 @@ sollte ebenfalls funktionieren).
 
 - **Zwei Dateiansichten**, links davon auf Wunsch eine **Baumansicht** (Strg+B oder *Ansicht → Baumansicht*,
   beim Start immer aus)
+- **Anordnung der Dateilisten**: nebeneinander (Standard) oder untereinander. Umschalten mit dem Knopf
+  *Untereinander* in der Werkzeugleiste, mit Strg+Shift+L oder über *Ansicht → Dateilisten untereinander*.
+  Dauerhaft einstellbar unter *Optionen → Einstellungen → Dateilisten anordnen*. Die Wahl wird gespeichert
+  und gilt beim nächsten Start. Untereinander ist praktisch bei sehr langen Dateinamen oder einem
+  Hochformat-Bildschirm.
 - **Lesezeichen**:
   - Strg+D zeigt sie als Auswahlliste an der aktiven Ansicht. Die ersten neun lassen sich dort mit 1…9
     wählen, Strg+1…9 öffnet sie direkt.
@@ -16,6 +21,14 @@ sollte ebenfalls funktionieren).
     ändern, entfernen
   - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Lesezeichen-Leiste* (Standard: aus).
     Auch dort per Drag sortierbar, Kontextmenü zum Umbenennen und Entfernen.
+- **Verzeichnispaare** (Favoriten für beide Ansichten auf einmal):
+  - *Lesezeichen → Verzeichnispaare → Aktuelles Verzeichnispaar speichern …* merkt sich die beiden gerade
+    angezeigten Verzeichnisse unter einem Namen.
+  - Strg+Shift+F zeigt die gespeicherten Paare als Auswahlliste, 1…9 wählen direkt. Ein Paar setzt die
+    erste Ansicht (links bzw. oben) und die zweite (rechts bzw. unten) gleichzeitig.
+  - *Verzeichnispaare bearbeiten …*: Reihenfolge, Name, erstes oder zweites Verzeichnis ändern, entfernen
+  - Beispiel: Paar „Fotos sichern“ mit `~/Bilder/Import` links und `/media/<Laufwerk>/Fotos` rechts.
+    Einmal Strg+Shift+F, 1, schon kann mit F5 kopiert werden.
 - **Externes Terminal** (F9) im aktuellen Verzeichnis.
 - **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
   Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
@@ -106,13 +119,47 @@ sollte ebenfalls funktionieren).
   eingeschaltetem Markierungsmodus auch Strg+Klick auf dessen Schalter (der Modus bleibt dabei an).
   Beispiel: im Markierungsmodus verstreut Dateien markiert, F5 kopiert → Strg+Klick auf den Schalter,
   nächste Auswahl beginnen.
-- **Pfadzeile** über jeder Dateiansicht: Ein Klick darauf (oder Strg+L) macht sie editierbar.
+- **Pfadzeile** über jeder Dateiansicht:
+  - Ein Klick auf einen Teil des Pfads wechselt direkt in dieses Verzeichnis. Beispiel: Die Ansicht zeigt
+    `/home/<benutzer>/Projekte/web/css`, ein Klick auf `Projekte` wechselt nach `/home/<benutzer>/Projekte`,
+    und der Ordner `web`, aus dem man kam, ist markiert. Unter der Maus wird der Teil unterstrichen.
+  - Erst ein Klick hinter den Pfad (auf die freie Fläche rechts) oder Strg+L macht ihn editierbar.
+  - Ist der Pfad zu lang, wird er vorne mit `…` gekürzt; ein Klick auf `…` führt in das letzte
+    ausgeblendete Verzeichnis.
+
+  Beim Bearbeiten:
   - Beim Tippen wird der erste passende Ordner markiert ergänzt (`~/dow` → `~/Downloads`), darunter
     erscheint die Liste aller passenden. Groß-/Kleinschreibung muss nicht stimmen.
   - Tab oder → übernimmt den Vorschlag samt `/` und zeigt die Unterordner, Enter wechselt hin.
   - Versteckte Ordner erscheinen, sobald man mit `.` beginnt, auch wenn versteckte Dateien
     ausgeblendet sind (z.B. `~/.co` → `~/.config`).
   - `~` und Umgebungsvariablen werden aufgelöst.
+- **Zurück / Vor**: Die Knöpfe ◀ ▶ oben an jeder Dateiliste (neben „..“) gehen im Verlauf dieser Ansicht
+  einen Schritt zurück bzw. vor, wie Alt+← / Alt+→ und die Pfeile in der Werkzeugleiste. Der Tooltip
+  nennt das Ziel (z.B. „Zurück zu /home/<benutzer>/Projekte“); ohne vorheriges bzw. späteres Verzeichnis
+  ist der Knopf ausgegraut. Beispiel: `~/Projekte` → `~/Projekte/web` → `~/Projekte/web/css`, zweimal ◀
+  führt nach `~/Projekte`, ▶ wieder nach `~/Projekte/web`.
+- **Tauschen**: Der Knopf *Tauschen* (⇄, bei untereinander angeordneten Listen ⇅) in der Werkzeugleiste
+  oder Strg+U vertauscht die Verzeichnisse der beiden Dateilisten.
+- **Darstellung** je Dateiliste, über den Knopf *Darstellung* in der Werkzeugleiste, *Ansicht →
+  Darstellung*, das Kontextmenü einer freien Fläche oder Strg+F1 … Strg+F4. Sie gilt für die aktive Ansicht
+  und wird für jede Ansicht getrennt gespeichert.
+
+  | Darstellung | Kürzel | Inhalt |
+  |---|---|---|
+  | Details (Standard) | Strg+F1 | Name, Größe, Typ, Datum, auf Wunsch Beschreibung |
+  | Lang | Strg+F2 | Name, Größe, Datum, Rechte, Eigentümer, Gruppe wie `ls -l` (`-rw-r--r--  <benutzer>  <gruppe>`); unter Windows Attribute (`R` schreibgeschützt, `H` versteckt, `S` System, `A` Archiv, `C` komprimiert, `E` verschlüsselt) und Eigentümer |
+  | Kurz | Strg+F3 | nur Namen, spaltenweise von oben nach unten (Spaltenbreite nach dem längsten Namen, höchstens 60 Zeichen); ←/→ wechseln die Spalte |
+  | Kacheln | Strg+F4 | großes Symbol, daneben Name, Typ, Größe und Datum |
+
+  Auswahl, Markierungsmodus, Tastenkürzel, Drag & Drop und Kontextmenü funktionieren in allen
+  Darstellungen gleich. Sortieren geht über die Spaltenköpfe von Details/Lang (nach Name, Größe, Typ,
+  Datum); die Sortierung gilt auch für Kurz und Kacheln.
+- **Schrift und Symbolgröße** unter *Optionen → Einstellungen → Schrift und Symbole der Dateilisten*:
+  eigene Schriftart und -größe (z.B. „DejaVu Sans Mono, 12 pt“), Symbole in Listen 16 … 48 Pixel, bei
+  Kacheln 32 … 128 Pixel. Gilt für beide Dateilisten, den Verzeichnisbaum und die Lesezeichen-Leiste;
+  Menüs und Dialoge behalten die Systemschrift. Beim Ändern der Schriftgröße wachsen bzw. schrumpfen
+  die Spalten im selben Verhältnis.
 - **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
   Dunkel (FlatLaf Dark). Alle Menüs (Menüleiste, Kontextmenüs, Auswahllisten wie Strg+D) haben einen
   farbigen Rahmen und einen zart getönten Hintergrund, damit sie sich von der Dateiliste abheben.
@@ -171,6 +218,9 @@ sollte ebenfalls funktionieren).
   Schadsoftware tarnen (z.B. ein Windows-Programm namens `rechnung.pdf`).
   - Die Endung darf den Typ nur verfeinern, wenn sie zum Inhalt passt: Text + `.csv` → CSV-Dokument,
     ZIP + `.docx` → Word-Dokument. Nur wenn der Inhalt gar nichts verrät, gilt die Endung allein.
+  - **Textdateien dürfen jede Endung haben** (`.conf`, `.bak`, `.cfg`, `.old`, eigene Endungen von
+    Programmen oder Benutzern). Verdächtig ist Text nur, wenn die Endung ein Binärformat vorspiegelt:
+    Bild, Audio, Video, Schrift, PDF, Archiv, Office, Programm (z.B. ein Skript namens `foto.jpg`).
   - Passt die Endung nicht, zeigt die Spalte den echten Typ in Orange mit ⚠, der Tooltip erklärt es.
     Beim Öffnen (Enter, Doppelklick, *Öffnen mit*) kommt vorher eine Rückfrage, vorausgewählt ist
     *Abbrechen*. Der interne Viewer (F3) und ein eigener Editor (F4) zeigen nur an und fragen nicht.
@@ -183,6 +233,8 @@ sollte ebenfalls funktionieren).
   | `rechnung.pdf` | Windows-Programm | ⚠ DOS/Windows-Programmdatei (Endung .pdf passt nicht) |
   | `foto.txt` | PNG | ⚠ PNG-Bild (Endung .txt passt nicht) |
   | `daten.csv` | Text | CSV-Dokument |
+  | `einstellungen.bak`, `notiz.meinformat` | Text | Einfaches Textdokument |
+  | `urlaub.jpg` | Text | ⚠ Einfaches Textdokument (Endung .jpg passt nicht) |
   | `notizen` (ohne Endung) | Text | Einfaches Textdokument |
 
   Die Bezeichnungen sind deutsch: unter Linux aus der Systemdatenbank, unter Windows (Qt bringt dort nur
@@ -205,7 +257,14 @@ sollte ebenfalls funktionieren).
   - erkennt UTF-8, UTF-16 und Windows-1252
   - Suche mit Strg+F, weitersuchen mit F3
   - Zeilenumbruch mit W, Zoom mit + / - / 0
-  - N / P springen zur nächsten / vorigen Datei, Esc schließt
+  - Blättern mit den Knöpfen *◀ Vorige* / *Nächste ▶*, N / P oder Alt+→ / Alt+←, in der Reihenfolge der
+    Dateiliste (deren Sortierung, ohne ausgeblendete Dateien; Ordner werden übersprungen). Daneben steht
+    die Position, z.B. „4 / 27 Dateien“.
+  - Sind in der Dateiliste mindestens zwei Dateien markiert, blättert der Viewer nur durch die markierten
+    („2 / 5 markierte Dateien“). Beispiel: Fotos `IMG_0012.jpg`, `IMG_0040.jpg` und `IMG_0107.jpg` mit
+    Strg+Klick markieren, auf der ersten F3 drücken, mit N durch genau diese drei blättern. Ist die
+    angezeigte Datei selbst nicht markiert, geht es zur nächsten markierten davor bzw. danach.
+  - Esc schließt
 - **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
   gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten
   wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
@@ -224,8 +283,10 @@ sollte ebenfalls funktionieren).
   - Gestartete Programme laufen weiter, wenn der Dateimanager beendet wird; ihre Ausgabe wird dann
     nicht mehr angezeigt.
 - **Startverzeichnisse**: Standardmäßig starten beide Ansichten im persönlichen Ordner. Unter
-  *Optionen → Einstellungen* lässt sich einschalten, dass die zuletzt angezeigten Verzeichnisse wieder
-  geöffnet werden.
+  *Optionen → Einstellungen → Beim Start die zuletzt angezeigten Verzeichnisse öffnen* lässt sich
+  einschalten, dass die Verzeichnisse vom letzten Beenden wieder geöffnet werden. Gibt es eines davon
+  nicht mehr (z.B. ein abgezogener USB-Stick), startet diese Ansicht im persönlichen Ordner.
+  Beim Aufruf mit Verzeichnissen (`MHSFileManager <Verzeichnis1> <Verzeichnis2>`) gelten diese.
 - **Öffnen mit …**: Enter bzw. Doppelklick benutzt standardmäßig die System-Standardanwendung. Das lässt sich
   pro Dateityp ändern:
   - Kontextmenü → *Öffnen mit* → *Als Standard für \*.ext festlegen*
@@ -523,7 +584,9 @@ lässt er sich mit Strg+Shift+C.
 | Backspace, Alt+↑ | übergeordnetes Verzeichnis |
 | Alt+← / Alt+→ | zurück / vor |
 | Alt+Pos1 | persönlicher Ordner |
-| Strg+L, Klick auf Pfad | Pfad bearbeiten |
+| Strg+L, Klick hinter den Pfad | Pfad bearbeiten |
+| Klick auf einen Teil des Pfads | in dieses Verzeichnis wechseln |
+| Strg+F1 / F2 / F3 / F4 | Darstellung Details / Lang / Kurz / Kacheln |
 | Strg+H | versteckte Dateien ein/aus |
 | F5 / F6 | ins andere Fenster kopieren / verschieben |
 | Strg+C / Strg+X / Strg+V | Zwischenablage |
@@ -547,6 +610,8 @@ lässt er sich mit Strg+Shift+C.
 | Strg+Shift+O | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |
 | Strg+U | Ansichten tauschen |
+| Strg+Shift+L | Dateilisten untereinander / nebeneinander |
+| Strg+Shift+F | Verzeichnispaar-Auswahl (dort 1…9) |
 | Strg+= | gleiches Verzeichnis im anderen Fenster |
 | Strg+R | aktualisieren |
 | Strg+, | Einstellungen |

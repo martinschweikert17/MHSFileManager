@@ -8,8 +8,11 @@ Einfallstor für Schadsoftware. Deshalb:
    Endung .csv → „CSV-Dokument“, Inhalt „ZIP“ + Endung .docx → „Word-Dokument“ (DOCX ist ZIP).
 3. Nur wenn der Inhalt gar nichts verrät (unbekannte Binärdaten), gilt die Endung allein.
 4. Widerspricht die Endung dem Inhalt, wird der Inhaltstyp angezeigt und die Datei als verdächtig
-   markiert (``mismatch``). Ausnahme: beide sind Text (Endung .py, Inhalt sieht nach HTML aus) – Text wird
-   nicht anhand der Endung ausgeführt, dort gilt die Endung als Verfeinerung.
+   markiert (``mismatch``).
+   Ausnahme Text: Textdateien dürfen jede Endung haben (.conf, .bak, .ts, .nfo, eigene Endungen von
+   Programmen und Benutzern). Steht die Endung (auch) für eine Textart, gilt sie als Verfeinerung
+   (.ts → TypeScript statt MPEG-Video). Verdächtig ist Text nur, wenn die Endung ein Binärformat vorspiegelt
+   (Bild, Audio, Video, Schrift, PDF, Archiv, Office, Programm …), z.B. ein Skript namens „foto.jpg“.
 5. Windows führt Skripte allein wegen ihrer Endung aus (.bat, .ps1, .vbs …), obwohl ihr Inhalt wie
    harmloser Text aussieht. Das wird dort zusätzlich gemeldet (``executes``). Echte Programme (.exe) zeigt
    der Typ ohnehin als „Programmdatei“; tarnt sich eins mit anderer Endung, greift Punkt 4.
@@ -243,6 +246,33 @@ def database():
     return _db
 
 
+# Binärformate: Text mit einer dieser Endungen täuscht etwas vor (auch Untertypen, z.B. DOCX ⊂ ZIP)
+_BINARY_TOP = {"image", "audio", "video", "font", "model"}
+_BINARY = {
+    "application/pdf", "application/zip", "application/gzip", "application/x-gzip", "application/x-tar",
+    "application/x-compressed-tar", "application/x-7z-compressed", "application/vnd.rar", "application/x-rar",
+    "application/x-rar-compressed", "application/x-bzip", "application/x-bzip2", "application/x-xz",
+    "application/zstd", "application/x-zstd", "application/x-lzma", "application/x-cd-image",
+    "application/x-iso9660-image", "application/vnd.ms-cab-compressed", "application/x-cpio",
+    "application/x-rpm", "application/vnd.debian.binary-package", "application/x-deb",
+    "application/x-executable", "application/x-pie-executable", "application/x-sharedlib",
+    "application/x-object", "application/x-core", "application/x-ms-dos-executable", "application/x-msdownload",
+    "application/vnd.microsoft.portable-executable", "application/x-msi", "application/x-ole-storage",
+    "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/x-sqlite3",
+    "application/vnd.sqlite3", "application/java-archive", "application/x-java-archive", "application/x-java",
+    "application/vnd.android.package-archive", "application/x-shockwave-flash", "application/x-appimage",
+    "application/vnd.ms-fontobject", "application/x-font-ttf", "application/wasm", "application/x-mach-binary",
+}
+
+
+def is_binary_type(mime):
+    """Steht der Typ für ein Binärformat (und nicht für eine Textart)?"""
+    if not mime.isValid() or mime.inherits(_TEXT):
+        return False
+    names = {mime.name(), *mime.aliases(), *mime.allAncestors()}
+    return bool(names & _BINARY) or any(n.split("/")[0] in _BINARY_TOP for n in names)
+
+
 def _detect(path):
     db = database()
     content = db.mimeTypeForFile(path, QMimeDatabase.MatchContent)
@@ -257,8 +287,17 @@ def _detect(path):
         return FileType(content, "content", executes=executes)
     if by_ext.inherits(content.name()):  # Endung verfeinert: Text → CSV, ZIP → DOCX
         return FileType(by_ext, "refined", executes=executes)
-    if content.inherits(_TEXT) and by_ext.inherits(_TEXT):  # Text bleibt Text
-        return FileType(by_ext, "refined", executes=executes)
+    if content.inherits(_TEXT):
+        # Textdateien dürfen jede Endung haben. Kann die Endung (auch) eine Textart bedeuten, verfeinert sie
+        # (.ts: TypeScript statt MPEG-Video); verdächtig nur, wenn sie ausschließlich Binärformate meint.
+        candidates = db.mimeTypesForFileName(path) or [by_ext]
+        for cand in candidates:
+            if cand.inherits(_TEXT):
+                return FileType(cand, "refined", executes=executes)
+        binary = next((c for c in candidates if is_binary_type(c)), None)
+        if binary is None:
+            return FileType(content, "content", executes=executes)
+        return FileType(content, "content", ext_mime=binary, executes=executes)
     return FileType(content, "content", ext_mime=by_ext, executes=executes)
 
 

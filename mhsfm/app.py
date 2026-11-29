@@ -5,12 +5,13 @@ import subprocess
 import sys
 
 from PySide6.QtCore import (QEvent, QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
-                            Qt, Slot)
-from PySide6.QtGui import QAction, QActionGroup, QCursor, QGuiApplication, QIcon, QKeySequence
+                            QSize, Qt, Slot)
+from PySide6.QtGui import QAction, QActionGroup, QCursor, QFont, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
                                QDockWidget, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
-                               QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
+                               QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from . import APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, descriptions, desktop_entry, filetype, remote
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
@@ -26,7 +27,7 @@ from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, 
                        open_system_chooser, run_command, run_executable, save_rules)
 from .multirename import MultiRenameDialog
 from .output import OutputDock, OutputLog
-from .panel import DirTree, FilePanel, clean, native, net_icon, same_dir
+from .panel import VIEW_MODES, DirTree, FilePanel, clean, native, net_icon, same_dir, swap_icon
 from .properties import PropertiesDialog
 from .qtutil import run_modal
 from .settings_dialog import SettingsDialog
@@ -100,9 +101,10 @@ class BookmarkList(QListWidget):
 class BookmarkEditor(QDialog):
     """Lesezeichen bearbeiten: Reihenfolge (Drag oder Knöpfe), Name, Pfad, Entfernen."""
 
-    def __init__(self, bookmarks, parent=None):
+    def __init__(self, bookmarks, parent=None, pairs=False):
         super().__init__(parent)
-        self.setWindowTitle("Lesezeichen bearbeiten")
+        self.pairs = pairs  # True: Verzeichnispaare (zwei Pfade je Eintrag)
+        self.setWindowTitle("Verzeichnispaare bearbeiten" if pairs else "Lesezeichen bearbeiten")
         self.list = QListWidget()
         self.list.setDragDropMode(QAbstractItemView.InternalMove)
         self.list.itemDoubleClicked.connect(lambda _it: self._rename())
@@ -110,7 +112,7 @@ class BookmarkEditor(QDialog):
         for bm in bookmarks:
             it = QListWidgetItem()
             it.setIcon(self.style().standardIcon(QStyle.SP_DirIcon))
-            self._set(it, bm["name"], bm["path"])
+            self._set(it, bm["name"], (bm["left"], bm["right"]) if pairs else bm["path"])
             self.list.addItem(it)
         if self.list.count():
             self.list.setCurrentRow(0)
@@ -120,7 +122,9 @@ class BookmarkEditor(QDialog):
                                 ("Nach unten", lambda: self._move(1), "Ctrl+Down"),
                                 (None, None, None),
                                 ("Umbenennen …", self._rename, "F2"),
-                                ("Pfad ändern …", self._change_path, None),
+                                *((("Erstes Verzeichnis ändern …", lambda: self._change_path(0), None),
+                                   ("Zweites Verzeichnis ändern …", lambda: self._change_path(1), None))
+                                  if pairs else (("Pfad ändern …", self._change_path, None),)),
                                 ("Entfernen", self._remove, "Del")):
             if text is None:
                 buttons.addSpacing(10)
@@ -161,10 +165,12 @@ class BookmarkEditor(QDialog):
 
     @staticmethod
     def _set(it, name, path):
-        it.setData(Qt.UserRole, path)
+        """path: Verzeichnis oder bei Paaren (erstes, zweites)."""
+        it.setData(Qt.UserRole, list(path) if isinstance(path, (tuple, list)) else path)
         it.setData(Qt.UserRole + 1, name)
-        it.setText(f"{name}    —    {native(path)}")
-        it.setToolTip(native(path))
+        shown = "  ⇄  ".join(native(p) for p in path) if isinstance(path, (tuple, list)) else native(path)
+        it.setText(f"{name}    —    {shown}")
+        it.setToolTip(shown.replace("  ⇄  ", "\n"))
 
     def _move(self, step):
         row = self.list.currentRow()
@@ -179,17 +185,25 @@ class BookmarkEditor(QDialog):
         it = self.list.currentItem()
         if it is None:
             return
-        name, ok = QInputDialog.getText(self, "Lesezeichen umbenennen", "Name:", text=it.data(Qt.UserRole + 1))
+        name, ok = QInputDialog.getText(self, self.windowTitle().replace(" bearbeiten", " umbenennen"), "Name:",
+                                        text=it.data(Qt.UserRole + 1))
         if ok and name.strip():
             self._set(it, name.strip(), it.data(Qt.UserRole))
 
-    def _change_path(self):
+    def _change_path(self, which=None):
         it = self.list.currentItem()
         if it is None:
             return
-        path = QFileDialog.getExistingDirectory(self, "Verzeichnis wählen", it.data(Qt.UserRole))
+        old = it.data(Qt.UserRole)
+        start = old[which] if self.pairs else old
+        path = QFileDialog.getExistingDirectory(self, "Verzeichnis wählen", start)
         if path:
-            self._set(it, it.data(Qt.UserRole + 1), clean(path))
+            if self.pairs:
+                old = list(old)
+                old[which] = clean(path)
+                self._set(it, it.data(Qt.UserRole + 1), old)
+            else:
+                self._set(it, it.data(Qt.UserRole + 1), clean(path))
 
     def _remove(self):
         row = self.list.currentRow()
@@ -197,8 +211,11 @@ class BookmarkEditor(QDialog):
             self.list.takeItem(row)
 
     def bookmarks(self):
-        return [{"name": self.list.item(i).data(Qt.UserRole + 1), "path": self.list.item(i).data(Qt.UserRole)}
-                for i in range(self.list.count())]
+        items = [self.list.item(i) for i in range(self.list.count())]
+        if self.pairs:
+            return [{"name": it.data(Qt.UserRole + 1), "left": it.data(Qt.UserRole)[0],
+                     "right": it.data(Qt.UserRole)[1]} for it in items]
+        return [{"name": it.data(Qt.UserRole + 1), "path": it.data(Qt.UserRole)} for it in items]
 
 
 # ---------------------------------------------------------------------------
@@ -294,16 +311,21 @@ class MainWindow(QMainWindow):
             p.pathChanged.connect(lambda path, p=p: self._on_path_changed(p, path))
             p.openFile.connect(self.open_file)
             p.statusChanged.connect(lambda p=p: self._update_status(p))
-            p.view.dropRequested.connect(self.handle_drop)
-            p.view.switchPanel.connect(lambda p=p: self._switch_from(p))
-            p.view.customContextMenuRequested.connect(lambda pos, p=p: self._file_menu(p, pos))
+            p.historyChanged.connect(lambda p=p: self._update_history_actions(p))
+            p.dropRequested.connect(self.handle_drop)
+            p.switchRequested.connect(lambda p=p: self._switch_from(p))
+            p.menuRequested.connect(lambda pos, p=p: self._file_menu(p, pos))
             p.hist_menu.aboutToShow.connect(lambda p=p: self._fill_panel_history(p))
 
+        # Dateilisten nebeneinander (Standard) oder untereinander, siehe set_panels_vertical
+        self.panel_split = QSplitter(Qt.Horizontal)
+        self.panel_split.addWidget(self.panels[0])
+        self.panel_split.addWidget(self.panels[1])
+        self.panel_split.setChildrenCollapsible(False)
         self.split = QSplitter(Qt.Horizontal)
         self.split.addWidget(left)
-        self.split.addWidget(self.panels[0])
-        self.split.addWidget(self.panels[1])
-        self.split.setSizes([220, 500, 500])
+        self.split.addWidget(self.panel_split)
+        self.split.setSizes([220, 1000])
         self.split.setChildrenCollapsible(False)
         self.setCentralWidget(self.split)
 
@@ -358,7 +380,7 @@ class MainWindow(QMainWindow):
             # in der Pfadzeile oder Shell keine Dateien löscht.
             a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
             for p in self.panels:
-                p.view.addAction(a)
+                p.add_view_action(a)
             self.tree.addAction(a)
         else:
             self.addAction(a)
@@ -384,7 +406,24 @@ class MainWindow(QMainWindow):
                         S.SP_ComputerIcon)
         self.a_tree = A("Baumansicht", self.set_tree_visible, "Ctrl+B", checkable=True)
         self.a_bm_panel = A("Lesezeichen-Leiste", self.set_bookmarks_visible, None, checkable=True)
-        self.a_swap = A("Ansichten tauschen", self.swap_panels, "Ctrl+U")
+        self.a_vertical = A("Dateilisten untereinander", self.set_panels_vertical, "Ctrl+Shift+L",
+                            checkable=True)
+        self.a_vertical.setToolTip("Dateilisten untereinander statt nebeneinander anordnen (Strg+Shift+L)")
+        self.mode_group = QActionGroup(self)
+        self.mode_actions = {}
+        tips = {"full": "Name, Größe, Typ, Datum (und Beschreibung)",
+                "long": "Name, Größe, Datum, Rechte, Eigentümer, Gruppe (wie ls -l)",
+                "brief": "nur Namen, in mehreren Spalten",
+                "tiles": "große Symbole mit Name, Typ, Größe und Datum"}
+        for n, (key, title) in enumerate(VIEW_MODES.items()):
+            a = A(title, lambda _=False, k=key: self.set_view_mode(k), f"Ctrl+F{n + 1}", checkable=True)
+            a.setToolTip(f"{title}: {tips[key]} (Strg+F{n + 1})")
+            a.setStatusTip(tips[key])
+            self.mode_group.addAction(a)
+            self.mode_actions[key] = a
+        self.a_swap = A("Ansichten tauschen", self.swap_panels, "Ctrl+U", swap_icon(self.palette()))
+        self.a_swap.setIconText("Tauschen")
+        self.a_swap.setToolTip("Verzeichnisse der beiden Dateilisten vertauschen (Strg+U)")
         self.a_same = A("Gleiches Verzeichnis im anderen Fenster", self.same_dir, "Ctrl+=")
 
         self.a_open = A("Öffnen", self.open_selected, None, local=True)
@@ -417,6 +456,9 @@ class MainWindow(QMainWindow):
         self.a_bm_add = A("Aktuelles Verzeichnis als Lesezeichen …", self.add_bookmark)
         self.a_bm_edit = A("Lesezeichen bearbeiten …", self.edit_bookmarks)
         self.a_bm_popup = A("Lesezeichen-Auswahl", self.show_bookmark_popup, "Ctrl+D")
+        self.a_pair_add = A("Aktuelles Verzeichnispaar speichern …", self.add_pair)
+        self.a_pair_edit = A("Verzeichnispaare bearbeiten …", self.edit_pairs)
+        self.a_pair_popup = A("Verzeichnispaar-Auswahl", self.show_pair_popup, "Ctrl+Shift+F")
         self.a_quit = A("Beenden", self.close, "Ctrl+Q")
         self.a_settings = A("Einstellungen …", self.show_settings, "Ctrl+,")
         for i in range(9):
@@ -433,10 +475,17 @@ class MainWindow(QMainWindow):
                   self.a_dir, None, self.a_sel_all, self.a_clear_marks):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Ansicht")
-        for a in (self.a_hidden, self.a_desc_col, self.a_tree, self.a_bm_panel, self.a_shell, None, self.a_edit_path, self.a_back, self.a_fwd,
+        for a in (self.a_hidden, self.a_desc_col, self.a_tree, self.a_bm_panel, self.a_shell, None, self.a_vertical,
+                  None, self.a_edit_path, self.a_back, self.a_fwd,
                   self.a_up, self.a_home, None, self.a_swap, self.a_same, self.a_refresh, self.a_auto):
             m.addSeparator() if a is None else m.addAction(a)
         self.view_menu = m
+        mm = QMenu("Darstellung", self)
+        mm.setToolTipsVisible(True)
+        for a in self.mode_actions.values():
+            mm.addAction(a)
+        self.mode_menu = mm
+        m.insertMenu(self.a_vertical, mm)
         self.bm_menu = mb.addMenu("&Lesezeichen")
         self.bm_menu.aboutToShow.connect(self._fill_bm_menu)
         if remote.available():
@@ -491,14 +540,22 @@ class MainWindow(QMainWindow):
         tb.setObjectName("toolbar")
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        for a in (self.a_back, self.a_fwd, self.a_up, self.a_home, self.a_refresh, None, self.a_hidden,
-                  self.a_shell, self.a_term):
+        for a in (self.a_back, self.a_fwd, self.a_up, self.a_home, self.a_refresh, None, self.a_swap, self.a_hidden,
+                  self.a_vertical, self.a_shell, self.a_term):
             tb.addSeparator() if a is None else tb.addAction(a)
         for a in (self.a_back, self.a_fwd, self.a_up, self.a_home, self.a_refresh):
             tb.widgetForAction(a).setToolButtonStyle(Qt.ToolButtonIconOnly)
         self.a_hidden.setIconText("Versteckte")
+        self.a_vertical.setIconText("Untereinander")
         self.a_shell.setIconText("Shell")
         self.a_term.setIconText("Terminal")
+        # Darstellung der aktiven Ansicht als Knopf mit Auswahlmenü
+        self.mode_btn = QToolButton()
+        self.mode_btn.setPopupMode(QToolButton.InstantPopup)
+        self.mode_btn.setMenu(self.mode_menu)
+        self.mode_btn.setToolTip("Darstellung der aktiven Dateiliste (Strg+F1 … Strg+F4)")
+        self.mode_btn.setFocusPolicy(Qt.NoFocus)
+        tb.insertWidget(self.a_vertical, self.mode_btn)
         self.addToolBar(tb)
         self._build_fkey_bar()
 
@@ -540,6 +597,8 @@ class MainWindow(QMainWindow):
         self.active = panel
         for p in self.panels:
             p.set_active(p is panel)
+        self._show_view_mode()
+        self._update_history_actions(panel)
         if panel.path is not None:
             self.shell.set_cwd(panel.path)
             self.tree.reveal(panel.path)
@@ -570,6 +629,62 @@ class MainWindow(QMainWindow):
     def navigate(self, path):
         if path is not None and not self.active.set_path(path):
             QMessageBox.warning(self, APP_NAME, f"Verzeichnis nicht gefunden:\n{native(path)}")
+
+    def _update_history_actions(self, panel):
+        """Zurück/Vor in Werkzeugleiste und Menü: aktiv nur mit Ziel, Tooltip nennt das Verzeichnis."""
+        if panel is not self.active or not hasattr(self, "a_back"):
+            return
+        self.a_back.setEnabled(bool(panel._back))
+        self.a_fwd.setEnabled(bool(panel._fwd))
+        self.a_back.setToolTip(panel.history_tip(False))
+        self.a_fwd.setToolTip(panel.history_tip(True))
+
+    def changeEvent(self, e):
+        if e.type() == QEvent.PaletteChange and hasattr(self, "a_swap"):
+            self.a_swap.setIcon(swap_icon(self.palette(), self.a_vertical.isChecked()))
+        super().changeEvent(e)
+
+    def set_view_mode(self, mode, panel=None):
+        """Darstellung einer Ansicht (Standard: der aktiven) ändern und merken."""
+        panel = panel or self.active
+        panel.set_view_mode(mode)
+        self.settings.setValue(f"view_mode{self.panels.index(panel)}", panel.view_mode)
+        self._show_view_mode()
+
+    def _show_view_mode(self):
+        if not hasattr(self, "mode_btn"):
+            return
+        mode = self.active.view_mode
+        self.mode_actions[mode].setChecked(True)
+        self.mode_btn.setText(f"Darstellung: {VIEW_MODES[mode]}")
+
+    def apply_look(self):
+        """Schrift und Symbolgrößen aus den Einstellungen auf Dateilisten, Baum und Lesezeichen anwenden."""
+        s = self.settings
+        font = None
+        if s.value("list_font", ""):
+            font = QFont()
+            if not font.fromString(s.value("list_font")):
+                font = None
+        icon = s.value("icon_size", 16, type=int)
+        tile = s.value("tile_icon_size", 48, type=int)
+        for p in self.panels:
+            p.set_look(font, icon, tile)
+        for w in (self.tree, self.bookmarks):
+            w.setFont(font if font is not None else QFont())
+            w.setIconSize(QSize(icon, icon))
+
+    def set_panels_vertical(self, on):
+        """Dateilisten untereinander (on) oder nebeneinander anordnen; wird gespeichert."""
+        on = bool(on)
+        self.a_vertical.setChecked(on)
+        self.settings.setValue("panels_vertical", on)
+        self.a_swap.setIcon(swap_icon(self.palette(), on))
+        orient = Qt.Vertical if on else Qt.Horizontal
+        if self.panel_split.orientation() != orient:
+            self.panel_split.setOrientation(orient)
+            total = sum(self.panel_split.sizes()) or 1000
+            self.panel_split.setSizes([total // 2, total - total // 2])
 
     def swap_panels(self):
         a, b = self.panels[0].path, self.panels[1].path
@@ -699,7 +814,12 @@ class MainWindow(QMainWindow):
         if archive.is_archive(path):
             self.open_archive(path)
         elif os.path.isfile(path):
-            Viewer(path, self, self.history).show()
+            # Blättern im Viewer in der Reihenfolge der Ansicht, aus der die Datei stammt
+            panel = next((p for p in [self.active, *self.panels] if p.path
+                          and same_dir(p.path, os.path.dirname(path))), None)
+            files = panel.displayed_files() if panel else None
+            marked = panel.marked_files() if panel else None
+            Viewer(path, self, self.history, files=files, marked=marked).show()
 
     # -- Archive ------------------------------------------------------------
     def open_archive(self, path):
@@ -1218,6 +1338,8 @@ class MainWindow(QMainWindow):
             m.addAction(self.a_dir)
             m.addAction(self.a_cb_paste)
             m.addAction(self.a_bm_add)
+            m.addSeparator()
+            m.addMenu(self.mode_menu)
         m.addSeparator()
         self.a_clear_marks.setEnabled(panel.view.selectionModel().hasSelection())
         m.addAction(self.a_clear_marks)
@@ -1317,6 +1439,13 @@ class MainWindow(QMainWindow):
         m.addAction(self.a_bm_popup)
         m.addAction(self.a_bm_add)
         m.addAction(self.a_bm_edit)
+        pm = m.addMenu("Verzeichnispaare")
+        pm.setToolTipsVisible(True)
+        pm.addAction(self.a_pair_popup)
+        pm.addAction(self.a_pair_add)
+        pm.addAction(self.a_pair_edit)
+        pm.addSeparator()
+        self._pair_actions(pm)
         m.addSeparator()
         for i, bm in enumerate(self.bookmarks.items_data()):
             a = m.addAction(bm["name"], lambda p=bm["path"]: self.navigate(p))
@@ -1324,6 +1453,71 @@ class MainWindow(QMainWindow):
             if i < 9:
                 a.setShortcut(QKeySequence(f"Ctrl+{i + 1}"))
                 a.setShortcutContext(Qt.WidgetShortcut)  # eigentliche Kürzel: siehe _open_bookmark
+
+    # -- Verzeichnispaare ---------------------------------------------------
+    def pairs(self):
+        try:
+            data = json.loads(self.settings.value("dir_pairs", "[]")) or []
+        except (TypeError, ValueError):
+            return []
+        return [d for d in data if isinstance(d, dict) and d.get("left") and d.get("right")]
+
+    def save_pairs(self, pairs):
+        self.settings.setValue("dir_pairs", json.dumps(pairs))
+
+    @staticmethod
+    def pair_tip(pair):
+        return f"{native(pair['left'])}\n{native(pair['right'])}"
+
+    def add_pair(self):
+        left, right = self.panels[0].path, self.panels[1].path
+        if not left or not right:
+            return
+        default = f"{os.path.basename(left) or native(left)} ⇄ {os.path.basename(right) or native(right)}"
+        name, ok = QInputDialog.getText(self, "Verzeichnispaar speichern",
+                                        f"Name für das Paar\n{native(left)}\n{native(right)}", text=default)
+        if ok and name.strip():
+            self.save_pairs(self.pairs() + [{"name": name.strip(), "left": left, "right": right}])
+            self.statusBar().showMessage(f"Verzeichnispaar „{name.strip()}“ gespeichert", 4000)
+
+    def edit_pairs(self):
+        dlg = BookmarkEditor(self.pairs(), self, pairs=True)
+        if run_modal(dlg):
+            self.save_pairs(dlg.bookmarks())
+
+    def open_pair(self, pair):
+        """Beide Ansichten auf das gespeicherte Paar setzen (erstes Verzeichnis links bzw. oben)."""
+        missing = []
+        for p, path in zip(self.panels, (pair["left"], pair["right"])):
+            if not p.set_path(path):
+                missing.append(native(path))
+        if missing:
+            QMessageBox.warning(self, APP_NAME, "Verzeichnis nicht gefunden:\n" + "\n".join(missing))
+
+    def _pair_actions(self, m, numbered=False):
+        data = self.pairs()
+        for i, pair in enumerate(data):
+            name = pair["name"].replace("&", "&&")
+            a = m.addAction(f"&{i + 1}  {name}" if numbered and i < 9 else name,
+                            lambda _=False, pr=pair: self.open_pair(pr))
+            a.setToolTip(self.pair_tip(pair))
+        if not data:
+            m.addAction("(keine Verzeichnispaare)").setEnabled(False)
+        return data
+
+    def show_pair_popup(self):
+        """Strg+Shift+F: gespeicherte Verzeichnispaare als Auswahlliste; 1…9 wählen direkt."""
+        m = QMenu(self)
+        m.setToolTipsVisible(True)
+        style_popup(m)
+        data = self._pair_actions(m, numbered=True)
+        m.addSeparator()
+        m.addAction(self.a_pair_add)
+        m.addAction(self.a_pair_edit)
+        if data:
+            m.setActiveAction(m.actions()[0])
+        view = self.active.view
+        run_modal(m, view.viewport().mapToGlobal(view.viewport().rect().topLeft()))
 
     # -- Netzwerk -----------------------------------------------------------
     def _connections(self):
@@ -1597,8 +1791,11 @@ class MainWindow(QMainWindow):
         if s.value("state"):
             self.restoreState(s.value("state"))
         self.output_dock.hide()  # Ausgabebereich beim Start immer zu (Höhe/Position bleiben); öffnet bei Ausgabe
-        if s.value("split"):
-            self.split.restoreState(s.value("split"))
+        if s.value("main_split"):
+            self.split.restoreState(s.value("main_split"))
+        if s.value("panel_split"):
+            self.panel_split.restoreState(s.value("panel_split"))
+        self.set_panels_vertical(s.value("panels_vertical", False, type=bool))
         if s.value("left_split"):
             self.left_split.restoreState(s.value("left_split"))
         self.a_shell.setChecked(self.shell_dock.isVisible())
@@ -1606,6 +1803,7 @@ class MainWindow(QMainWindow):
         self.set_shell_enabled(s.value("shell_enabled", False, type=bool))
         self.set_tree_visible(False)
         self.set_bookmarks_visible(s.value("bookmarks_visible", False, type=bool))
+        self.apply_look()
 
         try:
             bms = json.loads(s.value("bookmarks", "null"))
@@ -1635,6 +1833,7 @@ class MainWindow(QMainWindow):
             if not path or not os.path.isdir(path):
                 path = home
             p.set_path(path, record=False)
+            p.set_view_mode(s.value(f"view_mode{i}", "full"))
             if not p.restore_header(s.value(f"header{i}")):
                 # erster Start: Namensspalte füllt die Ansicht, sobald das Fenster steht
                 self._fit_pending.append(p)
@@ -1653,7 +1852,8 @@ class MainWindow(QMainWindow):
         s = self.settings
         s.setValue("geometry", self.saveGeometry())
         s.setValue("state", self.saveState())
-        s.setValue("split", self.split.saveState())
+        s.setValue("main_split", self.split.saveState())
+        s.setValue("panel_split", self.panel_split.saveState())
         s.setValue("left_split", self.left_split.saveState())
         for i, p in enumerate(self.panels):
             s.setValue(f"panel{i}", p.path)
@@ -1747,6 +1947,9 @@ Entf, F8 / Alt+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
 Strg+Shift+N / C / P\tKopiere Name / Name mit Pfad / Pfad
 Strg+D\tLesezeichen-Auswahl (dort 1…9), Strg+1…9 Lesezeichen direkt öffnen
+Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)
+Strg+Shift+L\tDateilisten untereinander / nebeneinander
+Strg+F1 … F4\tDarstellung: Details, Lang, Kurz, Kacheln
 F9\texternes Terminal, F12 Shellfenster (falls eingeschaltet)
 Strg+B\tBaumansicht ein/aus, Strg+U Ansichten tauschen
 """.strip())

@@ -1,15 +1,18 @@
 """Dateiansicht mit editierbarer Pfadzeile, Verlauf und Drag & Drop."""
 import os
+import stat
 import sys
 import time
+from functools import lru_cache
 
-from PySide6.QtCore import (QDir, QEvent, QFileInfo, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPointF,
-                            QRectF, QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
-from PySide6.QtGui import (QColor, QDrag, QGuiApplication, QIcon, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPalette,
-                           QPen, QPixmap, QPolygonF)
+from PySide6.QtCore import (QDir, QEvent, QFileInfo, QItemSelection, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPoint,
+                            QPointF, QRect, QRectF, QSize, QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
+from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QMouseEvent,
+                           QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QMenu, QSizePolicy, QStackedWidget, QStyle,
-                               QToolButton, QTreeView, QVBoxLayout, QWidget)
+                               QHeaderView, QLabel, QLineEdit, QListView, QMenu, QSizePolicy, QStackedWidget, QStyle,
+                               QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeView, QVBoxLayout,
+                               QWidget)
 
 from . import descriptions, filetype, remote
 from .theme import style_popup
@@ -147,23 +150,14 @@ class DropMixin:
         QTimer.singleShot(0, _flush_drops)
 
 
-class FileView(DropMixin, QTreeView):
-    dropRequested = Signal(list, str, bool)
-    openRequested = Signal(QModelIndex)
-    upRequested = Signal()
-    switchPanel = Signal()
-    focused = Signal()
+class _FileViewMixin(DropMixin):
+    """Gemeinsames Verhalten der Dateiansichten (Liste mit Spalten und QListView für Kurz/Kacheln):
+    Markierungsmodus, Tasten, Drag & Drop. Erwartet die Signale der Unterklasse."""
+    _add_rows = False  # QListView wählt nur Spalte 0 – für selectedRows() ganze Zeilen markieren
 
-    def __init__(self, panel):
-        super().__init__(panel)
+    def _init_view(self, panel):
         self.panel = panel
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.setRootIsDecorated(False)
-        self.setItemsExpandable(False)
-        self.setUniformRowHeights(True)
-        self.setSortingEnabled(True)
-        self.setAllColumnsShowFocus(True)
-        self.setAlternatingRowColors(True)
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self._init_dnd()
@@ -174,6 +168,12 @@ class FileView(DropMixin, QTreeView):
                  Qt.Key_PageDown}
 
     def selectionCommand(self, index, event=None):
+        cmd = self._selection_command(index, event)
+        if self._add_rows and cmd != QItemSelectionModel.NoUpdate:
+            cmd |= QItemSelectionModel.Rows
+        return cmd
+
+    def _selection_command(self, index, event):
         """Markierungsmodus: Mausklicks wirken wie mit gedrückter Strg-Taste (einzeln umschalten,
         Shift+Klick fügt einen Bereich hinzu), Pfeiltasten bewegen nur den Cursor, Leertaste markiert."""
         if not self.mark_mode or event is None:
@@ -222,6 +222,141 @@ class FileView(DropMixin, QTreeView):
     def focusInEvent(self, e):
         super().focusInEvent(e)
         self.focused.emit()
+
+
+class FileView(_FileViewMixin, QTreeView):
+    """Darstellungen „Details“ und „Lang“ (Spalten)."""
+    dropRequested = Signal(list, str, bool)
+    openRequested = Signal(QModelIndex)
+    upRequested = Signal()
+    switchPanel = Signal()
+    focused = Signal()
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self._init_view(panel)
+        self.setRootIsDecorated(False)
+        self.setItemsExpandable(False)
+        self.setUniformRowHeights(True)
+        self.setSortingEnabled(True)
+        self.setAllColumnsShowFocus(True)
+        self.setAlternatingRowColors(True)
+
+
+class _BriefDelegate(QStyledItemDelegate):
+    """Kurz: alle Einträge gleich breit (Breite aus dem längsten Namen, siehe FilePanel._fit_brief)."""
+
+    def __init__(self, view):
+        super().__init__(view)
+        self.width = 200
+
+    def sizeHint(self, option, index):
+        h = super().sizeHint(option, index).height()
+        return QSize(self.width, h)
+
+
+class _TileDelegate(QStyledItemDelegate):
+    """Kacheln: großes Symbol links, rechts Name (fett), Typ und Größe/Datum."""
+    CHARS = 28  # Textbreite in Zeichen
+
+    def __init__(self, view):
+        super().__init__(view)
+        self.view = view
+
+    def sizeHint(self, option, index):
+        fm = QFontMetrics(self.view.font())
+        icon = self.view.iconSize().width()
+        return QSize(icon + 18 + fm.averageCharWidth() * self.CHARS, max(icon, fm.height() * 3) + 12)
+
+    def paint(self, p, option, index):
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        style = self.view.style()
+        text, opt.text, opt.icon = opt.text, "", QIcon()
+        style.drawPrimitive(QStyle.PE_PanelItemViewItem, opt, p, self.view)
+        r = option.rect.adjusted(6, 6, -6, -6)
+        size = self.view.iconSize()
+        icon = index.data(Qt.DecorationRole)
+        if isinstance(icon, QIcon):
+            pm = icon.pixmap(size)
+            dpr = pm.devicePixelRatio() or 1
+            w, h = pm.width() / dpr, pm.height() / dpr
+            p.drawPixmap(QPointF(r.left() + (size.width() - w) / 2, r.top() + (r.height() - h) / 2), pm)
+        m = index.model()
+        selected = option.state & QStyle.State_Selected
+        pal = option.palette
+        fg = pal.color(QPalette.HighlightedText if selected else QPalette.Text)
+        dim = QColor(fg)
+        dim.setAlphaF(0.65)
+        type_idx = index.siblingAtColumn(TYPE_COL)
+        if m.isDir(index):
+            info = m.data(type_idx)
+            details = m.data(index.siblingAtColumn(3))
+        else:
+            info = m.data(type_idx)
+            details = f"{human_size(m.size(index))}, {m.data(index.siblingAtColumn(3))}"
+        warn = m.data(type_idx, Qt.ForegroundRole)
+        tx = r.left() + size.width() + 8
+        tw = r.right() - tx
+        bold = QFont(self.view.font())
+        bold.setBold(True)
+        lines = [(text, bold, fg), (info or "", self.view.font(), warn if isinstance(warn, QColor) else dim),
+                 (details or "", self.view.font(), dim)]
+        fm = QFontMetrics(self.view.font())
+        y = r.top() + (r.height() - 3 * fm.height()) / 2
+        p.save()
+        for t, font, color in lines:
+            p.setFont(font)
+            p.setPen(color)
+            line = QFontMetrics(font).elidedText(t, Qt.ElideMiddle if font is bold else Qt.ElideRight, tw)
+            p.drawText(QRectF(tx, y, tw, fm.height()), Qt.AlignLeft | Qt.AlignVCenter, line)
+            y += fm.height()
+        p.restore()
+
+
+class FileListView(_FileViewMixin, QListView):
+    """Darstellungen „Kurz“ (nur Namen, mehrere Spalten) und „Kacheln“."""
+    dropRequested = Signal(list, str, bool)
+    openRequested = Signal(QModelIndex)
+    upRequested = Signal()
+    switchPanel = Signal()
+    focused = Signal()
+    _add_rows = True
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self._init_view(panel)
+        self.setUniformItemSizes(True)
+        self.setResizeMode(QListView.Adjust)
+        self.setMovement(QListView.Static)
+        self.setLayoutMode(QListView.Batched)  # große Ordner: in Portionen anordnen
+        self.setBatchSize(500)
+        self.setWrapping(True)
+        self.setSelectionRectVisible(True)
+        self.brief = _BriefDelegate(self)
+        self.tiles = _TileDelegate(self)
+        self.mode = None
+
+    def set_mode(self, mode):
+        """'brief': Namen spaltenweise von oben nach unten; 'tiles': Kacheln zeilenweise."""
+        self.mode = mode
+        if mode == "brief":
+            self.setFlow(QListView.TopToBottom)
+            self.setItemDelegate(self.brief)
+            self.setSpacing(0)
+        else:
+            self.setFlow(QListView.LeftToRight)
+            self.setItemDelegate(self.tiles)
+            self.setSpacing(3)
+        self.setWrapping(True)
+
+    def selectAll(self):
+        root = self.rootIndex()
+        m = self.model()
+        n = m.rowCount(root) if m is not None else 0
+        if n:
+            sel = QItemSelection(m.index(0, 0, root), m.index(n - 1, 0, root))
+            self.selectionModel().select(sel, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
 
 
 class DirTree(DropMixin, QTreeView):
@@ -454,26 +589,160 @@ class PathEdit(QLineEdit):
             self.cancelled.emit()
 
 
-class ClickLabel(QLabel):
-    clicked = Signal()
-
-    def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self.clicked.emit()
-        super().mousePressEvent(e)
-
-
-class PathBar(QStackedWidget):
-    pathEntered = Signal(str)
+class PathCrumbs(QWidget):
+    """Pfadanzeige: Klick auf einen Teil des Pfads wechselt in dieses Verzeichnis, Klick hinter den Pfad
+    (oder Strg+L) macht ihn editierbar."""
+    dirClicked = Signal(str)
+    editRequested = Signal()
+    PAD = 4
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._path = ""
-        self.label = ClickLabel()
-        self.label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.label.setCursor(Qt.IBeamCursor)
-        self.label.setToolTip("Klicken zum Bearbeiten (Strg+L)")
-        self.label.clicked.connect(self.start_edit)
+        self._active = False
+        self._hover = -1
+        self._pieces = []  # [(QRect, Text, Ziel oder None, ist Trenner)]
+        self.setMouseTracking(True)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.setCursor(Qt.IBeamCursor)
+        self.setToolTip("Klick auf einen Teil des Pfads: dorthin wechseln\n"
+                        "Klick hinter den Pfad: Pfad bearbeiten (Strg+L)")
+
+    def _font(self):
+        f = QFont(self.font())
+        f.setBold(self._active)
+        return f
+
+    def sizeHint(self):
+        return QSize(100, QFontMetrics(self._font()).height() + 2 * self.PAD + 2)
+
+    minimumSizeHint = sizeHint
+
+    @staticmethod
+    def segments(path):
+        """[(Anzeigetext, Zielpfad)] von der Wurzel bis zum Verzeichnis selbst."""
+        if not path:
+            return [(native(path), None)]
+        out = []
+        p = clean(path)
+        while True:
+            parent = clean(os.path.dirname(p))
+            if not parent or parent == p:
+                out.append((native(p), p))
+                break
+            out.append((os.path.basename(p), p))
+            p = parent
+        out.reverse()
+        return out
+
+    def set_path(self, path):
+        self._path = path
+        self._hover = -1
+        self._relayout()
+        self.update()
+
+    def set_active(self, active):
+        self._active = active
+        self.updateGeometry()
+        self._relayout()
+        self.update()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._relayout()
+
+    def _relayout(self):
+        fm = QFontMetrics(self._font())
+        segs = self.segments(self._path)
+        items = []  # (Text, Ziel, Trenner?)
+        for i, (text, target) in enumerate(segs):
+            if i and not items[-1][0].endswith(os.sep):
+                items.append((os.sep, segs[i - 1][1], True))
+            items.append((text, target, False))
+        avail = self.width() - 2 * self.PAD
+        widths = [fm.horizontalAdvance(t) for t, _, _ in items]
+        dropped = None
+        # zu lang: vorne kürzen („…“ führt in das letzte ausgeblendete Verzeichnis)
+        while len(items) > 1 and sum(widths) + fm.horizontalAdvance("…" + os.sep) > avail and sum(widths) > avail:
+            t, target, sep = items.pop(0)
+            widths.pop(0)
+            if not sep:
+                dropped = target
+        if dropped is not None:
+            if items and items[0][2]:
+                items.pop(0)
+                widths.pop(0)
+            items.insert(0, (os.sep, dropped, True))
+            widths.insert(0, fm.horizontalAdvance(os.sep))
+            items.insert(0, ("…", dropped, False))
+            widths.insert(0, fm.horizontalAdvance("…"))
+        x = self.PAD
+        self._pieces = []
+        for (t, target, sep), w in zip(items, widths):
+            self._pieces.append((QRect(x, 0, w, self.height()), t, target, sep))
+            x += w
+
+    def _piece_at(self, pos):
+        for i, (r, _t, target, _sep) in enumerate(self._pieces):
+            if r.left() <= pos.x() < r.right() + 1 and target is not None:
+                return i
+        return -1
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        pal = self.palette()
+        bg = pal.color(QPalette.Highlight if self._active else QPalette.Button)
+        fg = pal.color(QPalette.HighlightedText if self._active else QPalette.ButtonText)
+        p.setPen(Qt.NoPen)
+        p.setBrush(bg)
+        p.drawRoundedRect(QRectF(self.rect()), 3, 3)
+        font = self._font()
+        for i, (r, t, _target, sep) in enumerate(self._pieces):
+            f = QFont(font)
+            if i == self._hover and not sep:
+                f.setUnderline(True)
+            p.setFont(f)
+            p.setPen(fg)
+            p.drawText(r, Qt.AlignLeft | Qt.AlignVCenter, t)
+
+    def mouseMoveEvent(self, e):
+        i = self._piece_at(e.position().toPoint())
+        if i >= 0 and self._pieces[i][3]:
+            i = -1  # Trenner: kein Unterstrich, aber klickbar wie der Teil davor
+            self.setCursor(Qt.PointingHandCursor)
+        else:
+            self.setCursor(Qt.PointingHandCursor if i >= 0 else Qt.IBeamCursor)
+        if i != self._hover:
+            self._hover = i
+            self.update()
+
+    def leaveEvent(self, e):
+        super().leaveEvent(e)
+        if self._hover != -1:
+            self._hover = -1
+            self.update()
+
+    def mousePressEvent(self, e):
+        if e.button() != Qt.LeftButton:
+            return super().mousePressEvent(e)
+        i = self._piece_at(e.position().toPoint())
+        if i >= 0:
+            self.dirClicked.emit(self._pieces[i][2])
+        else:
+            self.editRequested.emit()
+
+
+class PathBar(QStackedWidget):
+    pathEntered = Signal(str)
+    dirClicked = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._path = ""
+        self.label = PathCrumbs()
+        self.label.editRequested.connect(self.start_edit)
+        self.label.dirClicked.connect(self.dirClicked.emit)
         self.edit = PathEdit()
         self.edit.returnPressed.connect(self._commit)
         self.edit.cancelled.connect(self._cancel)
@@ -488,14 +757,10 @@ class PathBar(QStackedWidget):
 
     def set_path(self, path):
         self._path = path
-        self.label.setText(" " + native(path))
+        self.label.set_path(path)
 
     def set_active(self, active):
-        if active:
-            self.label.setStyleSheet("QLabel { background: palette(highlight); color: palette(highlighted-text);"
-                                     " padding: 3px; border-radius: 3px; font-weight: bold; }")
-        else:
-            self.label.setStyleSheet("QLabel { background: palette(button); padding: 3px; border-radius: 3px; }")
+        self.label.set_active(active)
 
     def start_edit(self):
         text = native(self._path) if self._path else ""
@@ -706,6 +971,48 @@ def mark_mode_icon(palette: QPalette) -> QIcon:
     return _box_icon(palette, _draw_cursor, ((QIcon.Off, False), (QIcon.On, True)))
 
 
+def _draw_arrow(left):
+    def draw(p, fg, _bg):
+        p.setPen(Qt.NoPen)
+        p.setBrush(fg)
+        pts = ((10.5, 4.5), (5, 8), (10.5, 11.5)) if left else ((5.5, 4.5), (11, 8), (5.5, 11.5))
+        p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in pts]))
+    return draw
+
+
+def back_icon(palette: QPalette) -> QIcon:
+    return _box_icon(palette, _draw_arrow(True))
+
+
+def fwd_icon(palette: QPalette) -> QIcon:
+    return _box_icon(palette, _draw_arrow(False))
+
+
+def swap_icon(palette: QPalette, vertical=False) -> QIcon:
+    """Zwei gegenläufige Pfeile (⇄, untereinander ⇅) für „Ansichten tauschen“."""
+    icon = QIcon()
+    for size in (16, 22, 24, 32, 48):
+        pm = QPixmap(size, size)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.scale(size / 16, size / 16)
+        if vertical:  # um 90° gedreht
+            p.translate(16, 0)
+            p.rotate(90)
+        fg = palette.color(QPalette.WindowText)
+        p.setPen(QPen(fg, 1.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawLine(QPointF(2.5, 5), QPointF(12, 5))
+        p.drawLine(QPointF(13.5, 11), QPointF(4, 11))
+        p.setPen(Qt.NoPen)
+        p.setBrush(fg)
+        p.drawPolygon(QPolygonF([QPointF(14, 5), QPointF(10.5, 2), QPointF(10.5, 8)]))
+        p.drawPolygon(QPolygonF([QPointF(2, 11), QPointF(5.5, 8), QPointF(5.5, 14)]))
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
 def up_icon(palette: QPalette) -> QIcon:
     """Kästchen mit „..“: eine Ebene höher."""
     return _box_icon(palette, _draw_dotdot)
@@ -757,6 +1064,44 @@ class MarkButton(BoxButton):
 
 
 DESC_COL = 4  # Spalte „Beschreibung“ hinter Name, Größe, Typ, Datum
+PERM_COL, OWNER_COL, GROUP_COL = 5, 6, 7  # nur in der Darstellung „Lang“ (wie ls -l)
+COLS = 8
+# Darstellungen: Schlüssel → Bezeichnung
+VIEW_MODES = {"full": "Details", "long": "Lang", "brief": "Kurz", "tiles": "Kacheln"}
+
+
+@lru_cache(maxsize=256)
+def _user_name(uid):
+    try:
+        import pwd
+        return pwd.getpwuid(uid).pw_name
+    except (ImportError, KeyError):
+        return str(uid)
+
+
+@lru_cache(maxsize=256)
+def _group_name(gid):
+    try:
+        import grp
+        return grp.getgrgid(gid).gr_name
+    except (ImportError, KeyError):
+        return str(gid)
+
+
+_WIN_ATTRS = (("R", 0x1), ("H", 0x2), ("S", 0x4), ("A", 0x20), ("C", 0x800), ("E", 0x4000))
+
+
+def long_info(path):
+    """(Rechte bzw. Attribute, Eigentümer, Gruppe) für die Darstellung „Lang“."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return "", "", ""
+    if IS_WIN:
+        attrs = getattr(st, "st_file_attributes", 0)
+        text = "".join(c if attrs & bit else "-" for c, bit in _WIN_ATTRS)
+        return text, QFileInfo(path).owner(), ""
+    return stat.filemode(st.st_mode), _user_name(st.st_uid), _group_name(st.st_gid)
 TYPE_COL = 2
 WARN_COLOR = "#d08000"
 
@@ -775,11 +1120,14 @@ class DescFileModel(QFileSystemModel):
 
     def columnCount(self, parent=QModelIndex()):
         # wird sehr oft aufgerufen (große Ordner): ohne Umweg über die Basisklasse, die immer 4 liefert
-        return 0 if parent.column() > 0 else 5
+        return 0 if parent.column() > 0 else COLS
+
+    HEADERS = {DESC_COL: "Beschreibung", PERM_COL: "Attribute" if IS_WIN else "Rechte", OWNER_COL: "Eigentümer",
+               GROUP_COL: "Gruppe"}
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
-        if section == DESC_COL and orientation == Qt.Horizontal:
-            return "Beschreibung" if role == Qt.DisplayRole else None
+        if section in self.HEADERS and orientation == Qt.Horizontal:
+            return self.HEADERS[section] if role == Qt.DisplayRole else None
         return super().headerData(section, orientation, role)
 
     def description(self, index):
@@ -789,6 +1137,14 @@ class DescFileModel(QFileSystemModel):
         return self._desc[path]
 
     def data(self, index, role=Qt.DisplayRole):
+        if index.column() > DESC_COL:
+            if role == Qt.DisplayRole:
+                return long_info(self.filePath(index.siblingAtColumn(0)))[index.column() - PERM_COL] or None
+            if role == Qt.FontRole and index.column() == PERM_COL:
+                return QFont("monospace")
+            if role == Qt.ToolTipRole and index.column() == PERM_COL and IS_WIN:
+                return "R schreibgeschützt, H versteckt, S System, A Archiv, C komprimiert, E verschlüsselt"
+            return None
         if index.column() == DESC_COL:
             if role in (Qt.DisplayRole, Qt.ToolTipRole) and self.show_desc:
                 return self.description(index) or None
@@ -830,7 +1186,7 @@ class DescFileModel(QFileSystemModel):
         return filetype.detect(info.absoluteFilePath())
 
     def sort(self, column, order=Qt.AscendingOrder):
-        if column != DESC_COL:
+        if column < DESC_COL:  # sortieren kann QFileSystemModel nur die eigenen Spalten
             super().sort(column, order)
 
     def refresh_descriptions(self, paths=None):
@@ -853,6 +1209,11 @@ class FilePanel(QWidget):
     activated = Signal(object)
     openFile = Signal(str)
     statusChanged = Signal()
+    historyChanged = Signal()  # Zurück/Vor möglich oder nicht
+    # von der jeweils sichtbaren Ansicht weitergereicht
+    dropRequested = Signal(list, str, bool)
+    switchRequested = Signal()
+    menuRequested = Signal(QPoint)
 
     def __init__(self, show_hidden=False, auto_refresh=True, parent=None):
         super().__init__(parent)
@@ -867,15 +1228,31 @@ class FilePanel(QWidget):
         self._select_after_load = None
         self.show_hidden = show_hidden
         self.auto_refresh = auto_refresh
+        self.view_mode = "full"
+        self.icon_size, self.tile_icon_size = 16, 48
 
         self.drive = DriveButton()
         self.drive.driveSelected.connect(self._on_drive_selected)
         self.bar = PathBar()
         self.bar.pathEntered.connect(self._on_path_entered)
-        self.view = FileView(self)
+        self.bar.dirClicked.connect(self._on_crumb)
+        # Details/Lang: Liste mit Spalten; Kurz/Kacheln: QListView – beide am selben Modell und mit derselben
+        # Auswahl, self.view ist die gerade sichtbare
+        self.tree_view = FileView(self)
+        self.list_view = FileListView(self)
+        self.view = self.tree_view
+        self.stack = QStackedWidget()
+        for v in (self.tree_view, self.list_view):
+            self.stack.addWidget(v)
+            v.openRequested.connect(self._open_index)
+            v.upRequested.connect(self.go_up)
+            v.focused.connect(lambda: self.activated.emit(self))
+            v.dropRequested.connect(self.dropRequested.emit)
+            v.switchPanel.connect(self.switchRequested.emit)
+            v.customContextMenuRequested.connect(self.menuRequested.emit)
         self._install_model()
-        self.view.sortByColumn(0, Qt.AscendingOrder)
-        hdr = self.view.header()
+        self.tree_view.sortByColumn(0, Qt.AscendingOrder)
+        hdr = self.tree_view.header()
         # Alle Spalten (auch "Name") per Maus verstellbar; passt die Summe nicht in die
         # Ansicht, erscheint unten ein Rollbalken.
         hdr.setStretchLastSection(False)
@@ -888,9 +1265,9 @@ class FilePanel(QWidget):
         hdr.resizeSection(1, 90)
         hdr.resizeSection(2, 110)
         hdr.resizeSection(3, 140)
-        self.view.openRequested.connect(self._open_index)
-        self.view.upRequested.connect(self.go_up)
-        self.view.focused.connect(lambda: self.activated.emit(self))
+        for c, w in ((PERM_COL, 100), (OWNER_COL, 90), (GROUP_COL, 90)):
+            hdr.resizeSection(c, w)
+        self._apply_columns()
 
         # Verlaufs-Knopf rechts neben der Pfadzeile (Menü wird vom Hauptfenster gefüllt)
         self.hist_menu = QMenu(self)
@@ -908,6 +1285,10 @@ class FilePanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
+        self.back_btn = BoxButton(back_icon, "")
+        self.back_btn.clicked.connect(lambda: (self.back(), self.view.setFocus()))
+        self.fwd_btn = BoxButton(fwd_icon, "")
+        self.fwd_btn.clicked.connect(lambda: (self.forward(), self.view.setFocus()))
         self.up_btn = BoxButton(up_icon, "Eine Ebene höher (Alt+↑, Rücktaste)")
         self.up_btn.clicked.connect(self._up_clicked)
         self.mark_btn = MarkButton(
@@ -921,11 +1302,13 @@ class FilePanel(QWidget):
         drive_row.setContentsMargins(0, 0, 0, 0)
         drive_row.setSpacing(2)
         drive_row.addWidget(self.drive, 1)
+        drive_row.addWidget(self.back_btn)
+        drive_row.addWidget(self.fwd_btn)
         drive_row.addWidget(self.up_btn)
         drive_row.addWidget(self.mark_btn)
         lay.addLayout(drive_row)
         lay.addLayout(top)
-        lay.addWidget(self.view, 1)
+        lay.addWidget(self.stack, 1)
 
     def _install_model(self):
         """(Neues) Dateisystem-Modell an die Ansicht hängen. Wird auch zum vollständigen
@@ -940,28 +1323,34 @@ class FilePanel(QWidget):
         m.rowsInserted.connect(lambda *_: self._status_soon(rows=True))
         m.rowsRemoved.connect(lambda *_: self._status_soon(rows=True))
         self.model = m
-        hdr = self.view.header()
+        tv, lv = self.tree_view, self.list_view
+        hdr = tv.header()
         state = hdr.saveState() if old is not None else None  # Spaltenbreiten, Sortierung
-        old_sel = self.view.selectionModel()
-        self.view.setModel(m)
+        old_sel = tv.selectionModel()
+        tv.setModel(m)
+        lv.setModel(m)
+        own = lv.selectionModel()
+        lv.setSelectionModel(tv.selectionModel())  # eine Auswahl für beide Ansichten
+        own.deleteLater()
         if old is not None:
             hdr.restoreState(state)
-            self.view.sortByColumn(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
+            tv.sortByColumn(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
             old.deleteLater()
             if old_sel is not None:
                 old_sel.deleteLater()
-        self.view.selectionModel().selectionChanged.connect(lambda *_: self._status_soon())
+        tv.selectionModel().selectionChanged.connect(lambda *_: self._status_soon())
         self._counts = None
-        hdr.setSectionHidden(DESC_COL, not self.show_desc)
+        self._apply_columns()
         if old is None:
             hdr.resizeSection(DESC_COL, 260)
             self._sort_guard = (0, Qt.AscendingOrder)
             hdr.sortIndicatorChanged.connect(self._sort_changed)
 
     def _sort_changed(self, section, order):
-        """Nach der Beschreibung lässt sich nicht sortieren: Anzeige auf die bisherige Sortierung zurück."""
-        hdr = self.view.header()
-        if section == DESC_COL:
+        """Nach Beschreibung, Rechten, Eigentümer, Gruppe lässt sich nicht sortieren: Anzeige auf die bisherige
+        Sortierung zurück."""
+        hdr = self.tree_view.header()
+        if section >= DESC_COL:
             col, o = self._sort_guard
             hdr.blockSignals(True)
             hdr.setSortIndicator(col, o)
@@ -974,10 +1363,7 @@ class FilePanel(QWidget):
         Start, da gilt die gespeicherte Spaltenanordnung)."""
         self.show_desc = on
         self.model.show_desc = on
-        hdr = self.view.header()
-        hdr.setSectionHidden(DESC_COL, not on)
-        if on and hdr.sectionSize(DESC_COL) < 40:
-            hdr.resizeSection(DESC_COL, 260)
+        self._apply_columns()
         self.model.refresh_descriptions()
         self.view.viewport().update()
         if on:
@@ -985,13 +1371,94 @@ class FilePanel(QWidget):
         if fit:
             QTimer.singleShot(0, self.fit_name_column)
 
+    def _apply_columns(self):
+        """Sichtbare Spalten je Darstellung: Details mit Typ, Lang mit Rechten/Eigentümer/Gruppe
+        (unter Windows Attribute/Eigentümer); Beschreibung nach Ansicht-Einstellung."""
+        hdr = self.tree_view.header()
+        long = self.view_mode == "long"
+        shown = {0, 1, 3}
+        shown |= {PERM_COL, OWNER_COL} | (set() if IS_WIN else {GROUP_COL}) if long else {TYPE_COL}
+        if self.show_desc:
+            shown.add(DESC_COL)
+        for c in range(1, COLS):
+            hdr.setSectionHidden(c, c not in shown)
+        for c in (DESC_COL, PERM_COL, OWNER_COL, GROUP_COL):
+            if c in shown and hdr.sectionSize(c) < 40:
+                hdr.resizeSection(c, 260 if c == DESC_COL else 90)
+
+    # -- Darstellung --------------------------------------------------------
+    def set_view_mode(self, mode):
+        """Details (Standard), Lang, Kurz oder Kacheln. Auswahl, Cursor und Fokus bleiben erhalten."""
+        if mode not in VIEW_MODES:
+            mode = "full"
+        had_focus = self.view.hasFocus()
+        self.view_mode = mode
+        new = self.tree_view if mode in ("full", "long") else self.list_view
+        if new is self.list_view:
+            new.set_mode(mode)
+            self._apply_icon_sizes()
+            if mode == "brief":
+                self._fit_brief()
+        else:
+            self._apply_columns()
+        self.view = new
+        self.stack.setCurrentWidget(new)
+        cur = new.currentIndex()
+        if cur.isValid():
+            QTimer.singleShot(0, lambda: new.scrollTo(new.currentIndex()))
+        if had_focus:
+            new.setFocus()
+        if mode in ("full", "long"):
+            QTimer.singleShot(0, self.fit_name_column)
+
+    def set_look(self, font=None, icon_size=16, tile_icon_size=48):
+        """Schrift (None = Standard) und Symbolgrößen der Dateilisten."""
+        old_h = self.tree_view.fontMetrics().height()
+        self.icon_size, self.tile_icon_size = icon_size, tile_icon_size
+        for v in (self.tree_view, self.list_view):
+            v.setFont(font if font is not None else QFont())
+        self.tree_view.setIconSize(QSize(icon_size, icon_size))
+        new_h = self.tree_view.fontMetrics().height()
+        if new_h != old_h and self.path is not None:
+            # andere Schriftgröße: Spaltenbreiten im selben Verhältnis mitwachsen bzw. schrumpfen lassen
+            hdr = self.tree_view.header()
+            for c in range(COLS):
+                hdr.resizeSection(c, max(40, round(hdr.sectionSize(c) * new_h / old_h)))
+        self._apply_icon_sizes()
+        if self.view_mode == "brief":
+            self._fit_brief()
+
+    def _apply_icon_sizes(self):
+        n = self.tile_icon_size if self.view_mode == "tiles" else self.icon_size
+        self.list_view.setIconSize(QSize(n, n))
+        self.list_view.doItemsLayout()
+
+    def _fit_brief(self):
+        """Kurz: Spaltenbreite nach dem längsten Namen (höchstens 60 Zeichen), damit nichts abgeschnitten wird."""
+        if self.view_mode != "brief":
+            return
+        fm = QFontMetrics(self.list_view.font())
+        root = self.list_view.rootIndex()
+        m = self.model
+        widest = fm.averageCharWidth() * 12
+        limit = fm.averageCharWidth() * 60
+        deadline = time.monotonic() + 0.2
+        for r in range(m.rowCount(root)):
+            widest = max(widest, fm.horizontalAdvance(m.fileName(m.index(r, 0, root))))
+            if widest >= limit or (not r % 500 and time.monotonic() > deadline):
+                break
+        width = min(widest, limit) + self.icon_size + 20
+        if width != self.list_view.brief.width:
+            self.list_view.brief.width = width
+            self.list_view.doItemsLayout()
+
     def fit_desc_column(self):
         """Spalte „Beschreibung“ so breit wie die längste Beschreibung im Ordner (mindestens 120 Pixel) –
         ist das breiter als die Ansicht, erscheint unten der Rollbalken statt abgeschnittenem Text."""
         if not self.show_desc:
             return
         root = self.view.rootIndex()
-        fm = self.view.fontMetrics()
+        fm = self.tree_view.fontMetrics()
         widest = 0
         # Zeitlimit: auf langsamen Netzlaufwerken kostet jede Beschreibung einen Zugriff; was in 0,3 s nicht
         # gelesen ist, kommt beim Anzeigen dran (die Spalte ist dann evtl. etwas zu schmal)
@@ -1002,31 +1469,29 @@ class FilePanel(QWidget):
                 widest = max(widest, fm.horizontalAdvance(d))
             if not r % 200 and time.monotonic() > deadline:
                 break
-        header_w = self.view.header().sectionSizeFromContents(DESC_COL).width()
-        self.view.header().resizeSection(DESC_COL, max(120, header_w, widest + 24))
+        header_w = self.tree_view.header().sectionSizeFromContents(DESC_COL).width()
+        self.tree_view.header().resizeSection(DESC_COL, max(120, header_w, widest + 24))
 
     def fit_name_column(self):
         """Namensspalte so breit machen, dass die Spalten die Ansicht genau füllen."""
-        hdr = self.view.header()
+        hdr = self.tree_view.header()
         others = sum(hdr.sectionSize(c) for c in range(1, hdr.count()) if not hdr.isSectionHidden(c))
-        hdr.resizeSection(0, max(150, self.view.viewport().width() - others))
+        hdr.resizeSection(0, max(150, self.tree_view.viewport().width() - others))
 
     def header_state(self):
-        return self.view.header().saveState()
+        return self.tree_view.header().saveState()
 
     def restore_header(self, state):
-        hdr = self.view.header()
+        hdr = self.tree_view.header()
         if state and hdr.restoreState(state):
             for c in range(hdr.count()):  # ältere Zustände hatten "Name" auf Stretch
                 hdr.setSectionResizeMode(c, QHeaderView.Interactive)
             hdr.setStretchLastSection(False)
-            if hdr.sortIndicatorSection() == DESC_COL:
+            if hdr.sortIndicatorSection() >= DESC_COL:
                 hdr.setSortIndicator(0, Qt.AscendingOrder)
             self._sort_guard = (hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
-            self.view.sortByColumn(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
-            hdr.setSectionHidden(DESC_COL, not self.show_desc)  # gilt die Ansicht-Einstellung
-            if hdr.sectionSize(DESC_COL) < 40:
-                hdr.resizeSection(DESC_COL, 260)
+            self.tree_view.sortByColumn(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
+            self._apply_columns()  # sichtbare Spalten bestimmt die Darstellung
             return True
         return False
 
@@ -1048,7 +1513,7 @@ class FilePanel(QWidget):
 
     def set_mark_mode(self, on):
         """Markierungsmodus ein/aus; vorhandene Markierungen bleiben erhalten."""
-        self.view.mark_mode = on
+        self.tree_view.mark_mode = self.list_view.mark_mode = on
         if self.mark_btn.isChecked() != on:
             self.mark_btn.setChecked(on)
 
@@ -1066,17 +1531,35 @@ class FilePanel(QWidget):
             self._fwd.clear()
         self.path = path
         self.model.setRootPath(path)
-        self.view.setRootIndex(self.model.index(path) if path else QModelIndex())
+        root = self.model.index(path) if path else QModelIndex()
+        self.tree_view.setRootIndex(root)
+        self.list_view.setRootIndex(root)
         self.view.clearSelection()
         self.bar.set_path(path)
         self.drive.set_path(path)
         self.up_btn.setEnabled(bool(path) and (IS_WIN or clean(os.path.dirname(path)) != path))
+        self._update_history_buttons()
         self._select_after_load = select
         QTimer.singleShot(0, self._apply_selection)
         self.pathChanged.emit(path)
         self._counts = None
         self.statusChanged.emit()
         return True
+
+    def _on_crumb(self, path):
+        """Klick auf einen Teil der Pfadanzeige: dorthin wechseln, der bisherige Ordner wird markiert."""
+        cur = self.path
+        if path != cur:
+            sub = None
+            if cur and cur.startswith(path.rstrip("/") + "/"):
+                sub = cur[len(path.rstrip("/")) + 1:].split("/")[0]
+            self.set_path(path, select=sub)
+        self.view.setFocus()  # macht diese Ansicht zur aktiven
+
+    def add_view_action(self, action):
+        """Tastenkürzel, die nur gelten, wenn eine Dateiansicht den Fokus hat (beide Darstellungsarten)."""
+        self.tree_view.addAction(action)
+        self.list_view.addAction(action)
 
     def _on_drive_selected(self, root):
         self.set_path(root)
@@ -1101,9 +1584,10 @@ class FilePanel(QWidget):
 
     def _on_loaded(self, loaded):
         if self.path is not None and clean(loaded) == self.path:
-            hdr = self.view.header()
+            hdr = self.tree_view.header()
             self.model.sort(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
             self.fit_desc_column()
+            self._fit_brief()
             self._apply_selection()
             self._counts = None
             self.statusChanged.emit()
@@ -1174,6 +1658,21 @@ class FilePanel(QWidget):
             return
         self.set_path(parent, select=os.path.basename(self.path))
 
+    def history_tip(self, forward):
+        """Tooltip für Zurück/Vor mit dem Zielverzeichnis."""
+        stack = self._fwd if forward else self._back
+        word, key = ("Vor", "Alt+→") if forward else ("Zurück", "Alt+←")
+        if not stack:
+            return f"{word} ({key}) – kein {'späteres' if forward else 'vorheriges'} Verzeichnis"
+        return f"{word} zu {native(stack[-1])} ({key})"
+
+    def _update_history_buttons(self):
+        self.back_btn.setEnabled(bool(self._back))
+        self.fwd_btn.setEnabled(bool(self._fwd))
+        self.back_btn.setToolTip(self.history_tip(False))
+        self.fwd_btn.setToolTip(self.history_tip(True))
+        self.historyChanged.emit()
+
     def back(self):
         if self._back:
             self._fwd.append(self.path)
@@ -1208,6 +1707,22 @@ class FilePanel(QWidget):
     def current_path(self):
         idx = self.view.currentIndex()
         return self.model.filePath(idx) if idx.isValid() else None
+
+    def displayed_files(self):
+        """Dateien (ohne Ordner) in der angezeigten Reihenfolge."""
+        root = self.view.rootIndex()
+        m = self.model
+        out = []
+        for r in range(m.rowCount(root)):
+            i = m.index(r, 0, root)
+            if not m.isDir(i):
+                out.append(m.filePath(i))
+        return out
+
+    def marked_files(self):
+        """Markierte Dateien (ohne Ordner) in der angezeigten Reihenfolge."""
+        rows = sorted(self.view.selectionModel().selectedRows(0), key=lambda i: i.row())
+        return [self.model.filePath(i) for i in rows if not self.model.isDir(i)]
 
     def is_hidden_now(self, path):
         """Versteckt (Punkt am Anfang bzw. Windows-Attribut), während versteckte Dateien ausgeblendet sind."""

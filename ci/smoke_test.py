@@ -315,7 +315,9 @@ def _filetype():
     d = os.path.join(tmp, "typ")
     os.makedirs(d)
     files = {"rechnung.pdf": b"MZ\x90\x00\x03\x00\x00\x00", "bild.txt": b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR",
-             "echt.pdf": b"%PDF-1.4\n", "daten.csv": b"a,b\n1,2\n", "ohne": b"%PDF-1.4\n"}
+             "echt.pdf": b"%PDF-1.4\n", "daten.csv": b"a,b\n1,2\n", "ohne": b"%PDF-1.4\n",
+             # Text darf jede Endung haben – außer einer, die ein Binärformat vorspiegelt
+             "notiz.meinformat": b"hallo\nwelt\n", "einstellung.bak": b"a=1\nb=2\n", "text.jpg": b"hallo\nwelt\n"}
     for n, data in files.items():
         with open(os.path.join(d, n), "wb") as f:
             f.write(data)
@@ -332,6 +334,8 @@ def _filetype():
     assert not t["echt.pdf"].mismatch and t["echt.pdf"].mime.name() == "application/pdf"
     assert t["ohne"].mime.name() == "application/pdf"  # ohne Endung: Inhalt
     assert not t["daten.csv"].mismatch and t["daten.csv"].source == "refined"
+    assert not t["notiz.meinformat"].mismatch and not t["einstellung.bak"].mismatch
+    assert t["text.jpg"].mismatch and t["text.jpg"].mime.inherits("text/plain")
     assert not t["brief.docx"].mismatch and "wordprocessing" in t["brief.docx"].mime.name()
     # deutsche Bezeichnungen auch unter Windows (dort mit der Ersatzliste)
     assert t["echt.pdf"].comment() == "PDF-Dokument", t["echt.pdf"].comment()
@@ -433,6 +437,167 @@ def _exclude_menu():
     next(a for a in w.hist_menu.actions() if a.text() == "Dieses Verzeichnis wieder aufnehmen").trigger()
     assert not os.path.exists(marker)
     assert "Dieses Verzeichnis ausnehmen" in entries(), entries()
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
+@check("Anordnung, Verzeichnispaare, zuletzt angezeigte Verzeichnisse")
+def _layout_pairs():
+    import mhsfm.app as appmod
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QInputDialog
+    a, b = os.path.join(tmp, "paar-a"), os.path.join(tmp, "paar-b")
+    os.makedirs(a)
+    os.makedirs(b)
+    w = appmod.MainWindow([a, b])
+    w.show()
+    wait(300)
+    assert w.panel_split.orientation() == Qt.Horizontal and not w.a_vertical.isChecked()
+    w.a_vertical.trigger()
+    assert w.panel_split.orientation() == Qt.Vertical
+    old = QInputDialog.getText
+    QInputDialog.getText = staticmethod(lambda *x, **k: ("Mein Paar", True))
+    try:
+        w.add_pair()
+    finally:
+        QInputDialog.getText = old
+    assert w.pairs() == [{"name": "Mein Paar", "left": appmod.clean(a), "right": appmod.clean(b)}], w.pairs()
+    w._fill_bm_menu()
+    pm = next(x.menu() for x in w.bm_menu.actions() if x.text() == "Verzeichnispaare")
+    entry = next(x for x in pm.actions() if x.text() == "Mein Paar")
+    w.panels[0].set_path(tmp)
+    w.panels[1].set_path(tmp)
+    entry.trigger()
+    assert appmod.same_dir(w.panels[0].path, a) and appmod.same_dir(w.panels[1].path, b)
+    w.panels[0].set_path(tmp)
+    w.settings.setValue("restore_dirs", True)
+    w.close()
+    w.deleteLater()
+    wait(100)
+    w = appmod.MainWindow()  # ohne Startpfade: zuletzt angezeigte Verzeichnisse, Anordnung gemerkt
+    w.show()
+    wait(300)
+    assert w.panel_split.orientation() == Qt.Vertical and w.a_vertical.isChecked()
+    assert appmod.same_dir(w.panels[0].path, tmp) and appmod.same_dir(w.panels[1].path, b)
+    w.set_panels_vertical(False)
+    w.settings.setValue("restore_dirs", False)
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
+@check("Darstellungen, Pfad anklicken, Schrift")
+def _view_modes():
+    import mhsfm.app as appmod
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QFont, QMouseEvent
+    base = os.path.join(tmp, "darstellung")
+    deep = os.path.join(base, "unter ordner", "tief")
+    os.makedirs(deep)
+    for i in range(30):
+        with open(os.path.join(base, f"datei{i}.txt"), "w") as f:
+            f.write("x" * i)
+    w = appmod.MainWindow([base, deep])
+    w.show()
+    wait(400)
+    p = w.panels[0]
+    for mode in ("brief", "tiles", "long", "full"):
+        w.set_view_mode(mode)
+        wait(150)
+        assert p.view_mode == mode and (p.view is p.list_view) == (mode in ("brief", "tiles"))
+        assert w.mode_actions[mode].isChecked()
+        p.view.setFocus()
+        w.a_sel_all.trigger()
+        assert len(p.selected_paths()) == 31, (mode, len(p.selected_paths()))
+        p.view.clearSelection()
+    w.set_view_mode("brief")
+    assert w.settings.value("view_mode0") == "brief"
+    # Pfad anklicken: im rechten Fenster auf „darstellung“
+    q = w.panels[1]
+    crumbs = q.bar.label
+    r = next(r for r, t, _target, _sep in crumbs._pieces if t == "darstellung")
+    pos = QPointF(r.center())
+    QApplication.sendEvent(crumbs, QMouseEvent(QEvent.MouseButtonPress, pos, crumbs.mapToGlobal(pos), Qt.LeftButton,
+                                               Qt.LeftButton, Qt.NoModifier))
+    wait(300)
+    assert appmod.same_dir(q.path, base), q.path
+    assert w.active is q and q.bar.currentWidget() is not q.bar.edit
+    pos = QPointF(crumbs.width() - 3, crumbs.height() / 2)  # hinter den Pfad: bearbeiten
+    QApplication.sendEvent(crumbs, QMouseEvent(QEvent.MouseButtonPress, pos, crumbs.mapToGlobal(pos), Qt.LeftButton,
+                                               Qt.LeftButton, Qt.NoModifier))
+    assert q.bar.currentWidget() is q.bar.edit
+    q.bar._cancel()
+    # Zurück/Vor-Knöpfe an der Ansicht, Tauschen
+    q.set_path(deep)
+    assert q.back_btn.isEnabled() and not q.fwd_btn.isEnabled() and w.a_back.isEnabled()
+    q.back_btn.click()
+    assert appmod.same_dir(q.path, base) and q.fwd_btn.isEnabled() and w.a_fwd.isEnabled()
+    assert "tief" in q.fwd_btn.toolTip(), q.fwd_btn.toolTip()
+    q.fwd_btn.click()
+    assert appmod.same_dir(q.path, deep)
+    left = p.path
+    w.a_swap.trigger()
+    assert appmod.same_dir(p.path, deep) and appmod.same_dir(q.path, left)
+    w.settings.setValue("list_font", QFont("Serif", 15).toString())
+    w.settings.setValue("icon_size", 32)
+    w.apply_look()
+    assert p.tree_view.font().pointSize() == 15 and p.tree_view.iconSize().width() == 32
+    w.settings.setValue("list_font", "")
+    w.settings.setValue("icon_size", 16)
+    w.close()
+    w.deleteLater()
+    wait(100)
+    w = appmod.MainWindow([base, deep])  # Darstellung je Ansicht gemerkt
+    w.show()
+    wait(200)
+    assert w.panels[0].view_mode == "brief" and w.panels[1].view_mode == "full"
+    w.set_view_mode("full", w.panels[0])
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
+@check("Viewer: blättern in Anzeigereihenfolge, nur durch markierte")
+def _viewer_step():
+    import mhsfm.app as appmod
+    from PySide6.QtCore import QItemSelectionModel
+    from mhsfm.viewer import Viewer
+    d = os.path.join(tmp, "viewer")
+    os.makedirs(os.path.join(d, "ordner"))
+    for n in ("a.txt", "b.txt", "c.txt", "d.txt", "e.txt"):
+        with open(os.path.join(d, n), "w") as f:
+            f.write(n)
+    w = appmod.MainWindow([d])
+    w.show()
+    wait(400)
+    p = w.panels[0]
+    p.tree_view.sortByColumn(0, appmod.Qt.DescendingOrder)  # e … a
+    wait(200)
+    files = p.displayed_files()
+    assert [os.path.basename(f) for f in files] == ["e.txt", "d.txt", "c.txt", "b.txt", "a.txt"], files
+    v = Viewer(files[0], w, files=files)
+    v.step(1)
+    assert v.path == files[1], v.path
+    v.step(-1)
+    v.step(-1)  # am Anfang bleibt er stehen
+    assert v.path == files[0] and not v.a_prev.isEnabled()
+    v.close()
+    sm = p.view.selectionModel()
+    for n in ("e.txt", "c.txt", "a.txt"):
+        sm.select(p.model.index(os.path.join(d, n)), QItemSelectionModel.Select | QItemSelectionModel.Rows)
+    marked = p.marked_files()
+    v = Viewer(files[1], w, files=files, marked=marked)  # d.txt ist nicht markiert
+    v.step(1)
+    assert os.path.basename(v.path) == "c.txt", v.path
+    v.step(1)
+    assert os.path.basename(v.path) == "a.txt" and not v.a_next.isEnabled()
+    v.step(-1)
+    v.step(-1)
+    assert os.path.basename(v.path) == "e.txt", v.path
+    assert v.pos_label.text() == "1 / 3 markierte Dateien", v.pos_label.text()
+    v.close()
+    p.tree_view.sortByColumn(0, appmod.Qt.AscendingOrder)
     w.close()
     w.deleteLater()
     wait(100)

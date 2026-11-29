@@ -1,5 +1,7 @@
 """Einstellungsdialog: Erscheinungsbild, Verlauf, Programme (Öffnen mit, Editor, Terminal)."""
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFontComboBox,
+                               QFormLayout,
                                QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSpinBox,
                                QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
@@ -25,6 +27,45 @@ class SettingsDialog(QDialog):
             self.theme.addItem(title, key)
         self.theme.setCurrentIndex(max(0, self.theme.findData(s.value("theme", "system"))))
         form.addRow("Erscheinungsbild:", self.theme)
+        self.layout_box = QComboBox()
+        self.layout_box.addItem("nebeneinander", False)
+        self.layout_box.addItem("untereinander", True)
+        self.layout_box.setCurrentIndex(1 if win.a_vertical.isChecked() else 0)
+        self.layout_box.setToolTip("Umschalten auch mit dem Knopf „Untereinander“ in der Werkzeugleiste "
+                                   "oder Strg+Shift+L")
+        form.addRow("Dateilisten anordnen:", self.layout_box)
+
+        look = QGroupBox("Schrift und Symbole der Dateilisten (auch Verzeichnisbaum und Lesezeichen)")
+        ll = QFormLayout(look)
+        self.own_font = QCheckBox("Eigene Schrift")
+        self.font_box = QFontComboBox()
+        self.font_size = QSpinBox(minimum=6, maximum=48, suffix=" pt")
+        font = QFont()
+        if s.value("list_font", "") and font.fromString(s.value("list_font")):
+            self.own_font.setChecked(True)
+        else:
+            font = QFont()  # Standardschrift des Systems als Vorschlag
+        self.font_box.setCurrentFont(font)
+        self.font_size.setValue(max(6, round(font.pointSizeF())) if font.pointSizeF() > 0 else 10)
+        row = QHBoxLayout()
+        row.addWidget(self.font_box, 1)
+        row.addWidget(self.font_size)
+        self.own_font.toggled.connect(self.font_box.setEnabled)
+        self.own_font.toggled.connect(self.font_size.setEnabled)
+        self.font_box.setEnabled(self.own_font.isChecked())
+        self.font_size.setEnabled(self.own_font.isChecked())
+        ll.addRow(self.own_font, row)
+        self.icon_size = QComboBox()
+        for n in (16, 20, 24, 32, 48):
+            self.icon_size.addItem(f"{n} Pixel", n)
+        self.icon_size.setCurrentIndex(max(0, self.icon_size.findData(s.value("icon_size", 16, type=int))))
+        ll.addRow("Symbole in Listen:", self.icon_size)
+        self.tile_size = QComboBox()
+        for n in (32, 48, 64, 96, 128):
+            self.tile_size.addItem(f"{n} Pixel", n)
+        self.tile_size.setCurrentIndex(max(0, self.tile_size.findData(s.value("tile_icon_size", 48, type=int))))
+        ll.addRow("Symbole bei Kacheln:", self.tile_size)
+        form.addRow(look)
         self.fkeys = QCheckBox("Funktionstastenleiste anzeigen (F2 … F9)")
         self.fkeys.setChecked(not win.fkey_bar.isHidden())
         form.addRow("", self.fkeys)
@@ -157,6 +198,16 @@ class SettingsDialog(QDialog):
         w, s = self.win, self.win.settings
         w.set_theme(self.theme.currentData())
         w.fkey_bar.setVisible(self.fkeys.isChecked())
+        w.set_panels_vertical(self.layout_box.currentData())
+        if self.own_font.isChecked():
+            f = QFont(self.font_box.currentFont())
+            f.setPointSize(self.font_size.value())
+            s.setValue("list_font", f.toString())
+        else:
+            s.setValue("list_font", "")
+        s.setValue("icon_size", self.icon_size.currentData())
+        s.setValue("tile_icon_size", self.tile_size.currentData())
+        w.apply_look()
         if self.auto.isChecked() != w.auto_refresh:
             w.set_auto_refresh(self.auto.isChecked())
         s.setValue("drop_ask", self.drop_ask.isChecked())
