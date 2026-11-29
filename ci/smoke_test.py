@@ -579,6 +579,8 @@ def _viewer_step():
     files = p.displayed_files()
     assert [os.path.basename(f) for f in files] == ["e.txt", "d.txt", "c.txt", "b.txt", "a.txt"], files
     v = Viewer(files[0], w, files=files)
+    keys = {k.toString() for k in v.a_next.shortcuts()} | {k.toString() for k in v.a_prev.shortcuts()}
+    assert {"Right", "Space", "Left", "Backspace"} <= keys, keys
     v.step(1)
     assert v.path == files[1], v.path
     v.step(-1)

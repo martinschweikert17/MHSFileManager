@@ -1,7 +1,8 @@
 """Interner Viewer (F3): Text, Hex und Bilder.
 
 Tasten: 1 = Text, 2 = Hex, 3 = Bild, W = Zeilenumbruch, Strg+F = Suchen,
-F3 / Shift+F3 = weitersuchen, N / P (Alt+→ / Alt+←) = nächste / vorige Datei in der Reihenfolge der
+F3 / Shift+F3 = weitersuchen, → / Leertaste / N / Alt+→ = nächste, ← / Rücktaste / P / Alt+← = vorige
+Datei in der Reihenfolge der
 Dateiliste – sind dort mehrere Dateien markiert, nur durch die markierten,
 + / - / 0 = Zoom bzw. Bild einpassen, Esc = schließen.
 """
@@ -174,8 +175,8 @@ class Viewer(QMainWindow):
     def _build_menu(self):
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
-        self.a_next = self._act(m, "Nächste Datei", lambda: self.step(1), ["N", "Alt+Right"])
-        self.a_prev = self._act(m, "Vorige Datei", lambda: self.step(-1), ["P", "Alt+Left"])
+        self.a_next = self._act(m, "Nächste Datei", lambda: self.step(1), ["Right", "Space", "N", "Alt+Right"])
+        self.a_prev = self._act(m, "Vorige Datei", lambda: self.step(-1), ["Left", "Backspace", "P", "Alt+Left"])
         tb = QToolBar("Blättern")
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonTextOnly)

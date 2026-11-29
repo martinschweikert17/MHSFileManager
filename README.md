@@ -257,7 +257,8 @@ sollte ebenfalls funktionieren).
   - erkennt UTF-8, UTF-16 und Windows-1252
   - Suche mit Strg+F, weitersuchen mit F3
   - Zeilenumbruch mit W, Zoom mit + / - / 0
-  - Blättern mit den Knöpfen *◀ Vorige* / *Nächste ▶*, N / P oder Alt+→ / Alt+←, in der Reihenfolge der
+  - Blättern mit den Knöpfen *◀ Vorige* / *Nächste ▶*, vor mit → / Leertaste / N / Alt+→, zurück mit
+    ← / Rücktaste / P / Alt+← (im Suchfeld gelten die Tasten dem Suchtext), in der Reihenfolge der
     Dateiliste (deren Sortierung, ohne ausgeblendete Dateien; Ordner werden übersprungen). Daneben steht
     die Position, z.B. „4 / 27 Dateien“.
   - Sind in der Dateiliste mindestens zwei Dateien markiert, blättert der Viewer nur durch die markierten

@@ -1955,6 +1955,7 @@ Alt+P / Alt+E\tArchiv erstellen / entpacken (auch Alt+F5 / Alt+F9; Enter öffnet
 F7\tneuer Ordner
 Entf, F8 / Alt+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
+  im Viewer\t→ / Leertaste nächste Datei, ← / Rücktaste vorige
 Strg+Shift+N / C / P\tKopiere Name / Name mit Pfad / Pfad
 Strg+D\tLesezeichen-Auswahl (dort 1…9), Strg+1…9 Lesezeichen direkt öffnen
 Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)
