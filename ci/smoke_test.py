@@ -454,7 +454,9 @@ def _layout_pairs():
     w.show()
     wait(300)
     assert w.panel_split.orientation() == Qt.Horizontal and not w.a_vertical.isChecked()
-    w.a_vertical.trigger()
+    assert w.a_layout.text() == "Untereinander"
+    w.a_layout.trigger()
+    assert w.a_layout.text() == "Nebeneinander" and w.a_vertical.isChecked()
     assert w.panel_split.orientation() == Qt.Vertical
     old = QInputDialog.getText
     QInputDialog.getText = staticmethod(lambda *x, **k: ("Mein Paar", True))
@@ -597,6 +599,19 @@ def _viewer_step():
     assert os.path.basename(v.path) == "e.txt", v.path
     assert v.pos_label.text() == "1 / 3 markierte Dateien", v.pos_label.text()
     v.close()
+    # F3 bei einer markierten Datei, Cursor auf einem Ordner bzw. einer anderen Datei: die markierte
+    shown = []
+    orig = appmod.Viewer
+    appmod.Viewer = lambda path, *a, **k: type("V", (), {"show": lambda self: shown.append(path)})()
+    try:
+        for cur in ("ordner", "d.txt"):
+            p.view.clearSelection()
+            sm.select(p.model.index(os.path.join(d, "b.txt")), QItemSelectionModel.Select | QItemSelectionModel.Rows)
+            sm.setCurrentIndex(p.model.index(os.path.join(d, cur)), QItemSelectionModel.NoUpdate)
+            w.view_selected()
+            assert shown and os.path.basename(shown[-1]) == "b.txt", (cur, shown)
+    finally:
+        appmod.Viewer = orig
     p.tree_view.sortByColumn(0, appmod.Qt.AscendingOrder)
     w.close()
     w.deleteLater()

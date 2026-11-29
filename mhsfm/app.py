@@ -409,6 +409,9 @@ class MainWindow(QMainWindow):
         self.a_vertical = A("Dateilisten untereinander", self.set_panels_vertical, "Ctrl+Shift+L",
                             checkable=True)
         self.a_vertical.setToolTip("Dateilisten untereinander statt nebeneinander anordnen (Strg+Shift+L)")
+        # Knopf in der Werkzeugleiste: Beschriftung nennt die Anordnung, zu der ein Klick wechselt
+        self.a_layout = QAction("Untereinander", self)
+        self.a_layout.triggered.connect(lambda: self.set_panels_vertical(not self.a_vertical.isChecked()))
         self.mode_group = QActionGroup(self)
         self.mode_actions = {}
         tips = {"full": "Name, Größe, Typ, Datum (und Beschreibung)",
@@ -541,12 +544,11 @@ class MainWindow(QMainWindow):
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         for a in (self.a_back, self.a_fwd, self.a_up, self.a_home, self.a_refresh, None, self.a_swap, self.a_hidden,
-                  self.a_vertical, self.a_shell, self.a_term):
+                  self.a_layout, self.a_shell, self.a_term):
             tb.addSeparator() if a is None else tb.addAction(a)
         for a in (self.a_back, self.a_fwd, self.a_up, self.a_home, self.a_refresh):
             tb.widgetForAction(a).setToolButtonStyle(Qt.ToolButtonIconOnly)
         self.a_hidden.setIconText("Versteckte")
-        self.a_vertical.setIconText("Untereinander")
         self.a_shell.setIconText("Shell")
         self.a_term.setIconText("Terminal")
         # Darstellung der aktiven Ansicht als Knopf mit Auswahlmenü
@@ -555,7 +557,7 @@ class MainWindow(QMainWindow):
         self.mode_btn.setMenu(self.mode_menu)
         self.mode_btn.setToolTip("Darstellung der aktiven Dateiliste (Strg+F1 … Strg+F4)")
         self.mode_btn.setFocusPolicy(Qt.NoFocus)
-        tb.insertWidget(self.a_vertical, self.mode_btn)
+        tb.insertWidget(self.a_layout, self.mode_btn)
         self.addToolBar(tb)
         self._build_fkey_bar()
 
@@ -678,6 +680,9 @@ class MainWindow(QMainWindow):
         """Dateilisten untereinander (on) oder nebeneinander anordnen; wird gespeichert."""
         on = bool(on)
         self.a_vertical.setChecked(on)
+        self.a_layout.setText("Nebeneinander" if on else "Untereinander")
+        self.a_layout.setToolTip(("Dateilisten nebeneinander anordnen" if on else
+                                  "Dateilisten untereinander anordnen") + " (Strg+Shift+L)")
         self.settings.setValue("panels_vertical", on)
         self.a_swap.setIcon(swap_icon(self.palette(), on))
         orient = Qt.Vertical if on else Qt.Horizontal
@@ -888,9 +893,14 @@ class MainWindow(QMainWindow):
                     lambda job, pw: archive.extract(src, dest, None, overwrite, job, pw), done)
 
     def _selected_file(self):
+        """Datei für F3/F4: die unter dem Cursor, wenn sie markiert ist oder nichts markiert ist – sonst die
+        erste markierte Datei (der Cursor kann nach dem Markieren woanders stehen, z.B. auf einem Ordner)."""
         path = self.active.current_path()
+        marked = self.active.marked_files()
+        if marked and path not in marked:
+            path = marked[0]
         if not path or os.path.isdir(path):
-            self.statusBar().showMessage("Bitte eine Datei auswählen.", 3000)
+            self.statusBar().showMessage("Bitte eine Datei auswählen oder markieren.", 3000)
             return None
         return path
 

@@ -9,7 +9,7 @@ sollte ebenfalls funktionieren).
 - **Zwei Dateiansichten**, links davon auf Wunsch eine **Baumansicht** (Strg+B oder *Ansicht → Baumansicht*,
   beim Start immer aus)
 - **Anordnung der Dateilisten**: nebeneinander (Standard) oder untereinander. Umschalten mit dem Knopf
-  *Untereinander* in der Werkzeugleiste, mit Strg+Shift+L oder über *Ansicht → Dateilisten untereinander*.
+  in der Werkzeugleiste (er heißt *Untereinander* bzw. *Nebeneinander*, je nachdem, wohin er wechselt), mit Strg+Shift+L oder über *Ansicht → Dateilisten untereinander*.
   Dauerhaft einstellbar unter *Optionen → Einstellungen → Dateilisten anordnen*. Die Wahl wird gespeichert
   und gilt beim nächsten Start. Untereinander ist praktisch bei sehr langen Dateinamen oder einem
   Hochformat-Bildschirm.
@@ -264,6 +264,9 @@ sollte ebenfalls funktionieren).
     („2 / 5 markierte Dateien“). Beispiel: Fotos `IMG_0012.jpg`, `IMG_0040.jpg` und `IMG_0107.jpg` mit
     Strg+Klick markieren, auf der ersten F3 drücken, mit N durch genau diese drei blättern. Ist die
     angezeigte Datei selbst nicht markiert, geht es zur nächsten markierten davor bzw. danach.
+  - Welche Datei F3 (und F4) öffnet: die unter dem Cursor, wenn sie markiert ist oder nichts markiert
+    ist; sonst die erste markierte. Steht der Cursor nach dem Markieren z.B. auf einem Ordner, öffnet F3
+    trotzdem die markierte Datei.
   - Esc schließt
 - **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
   gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten

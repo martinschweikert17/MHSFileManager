@@ -31,7 +31,7 @@ class SettingsDialog(QDialog):
         self.layout_box.addItem("nebeneinander", False)
         self.layout_box.addItem("untereinander", True)
         self.layout_box.setCurrentIndex(1 if win.a_vertical.isChecked() else 0)
-        self.layout_box.setToolTip("Umschalten auch mit dem Knopf „Untereinander“ in der Werkzeugleiste "
+        self.layout_box.setToolTip("Umschalten auch mit dem Knopf „Untereinander“ / „Nebeneinander“ in der Werkzeugleiste "
                                    "oder Strg+Shift+L")
         form.addRow("Dateilisten anordnen:", self.layout_box)
 
