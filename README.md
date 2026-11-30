@@ -314,6 +314,25 @@ sollte ebenfalls funktionieren).
     Windows den API-Aufruf und das Ergebnis), *Verbunden* bzw. den Fehler, ebenso das Trennen.
     Passwörter erscheinen nie.
   - Jede Zeile hat Uhrzeit und Herkunft, z.B. `14:02:11 [NAS] gio mount smb://admin@diskstation/home`.
+  - protokolliert beim Kopieren und Verschieben zu oder von einem Netzlaufwerk (SFTP, SMB, FTP, WebDAV …)
+    jede Datei: hochgeladen, heruntergeladen oder übersprungen, mit dem Grund, am Ende eine Summe.
+    Fehler stehen ebenfalls hier. Beispiel für einen Upload mit dem Haken *Nur neue oder geänderte
+    Dateien kopieren*:
+
+    ```
+    14:20:03 [<user>@<server>:2222 (SFTP)] Kopiere nach /run/user/1000/gvfs/sftp:host=<server>,…/htdocs
+    14:20:04 [<user>@<server>:2222 (SFTP)] übersprungen (nicht neuer): Homepage/index.html
+    14:20:04 [<user>@<server>:2222 (SFTP)] hochgeladen: Homepage/de/Seite_DE.html
+    14:20:05 [<user>@<server>:2222 (SFTP)] Fertig: 1 hochgeladen, 1 übersprungen
+    ```
+
+    Ohne den Haken heißt es bei vorhandenen Dateien, die man nicht ersetzen wollte,
+    *übersprungen (vorhanden)*. Lokale Kopiervorgänge werden nicht protokolliert.
+  - **Als eigenes Fenster abkoppeln:** Doppelklick auf die Titelzeile *Ausgabe* oder auf das kleine
+    Fenstersymbol rechts darin, oder die Titelzeile aus dem Hauptfenster ziehen. Das Fenster lässt sich
+    frei verschieben, z.B. auf einen zweiten Bildschirm. Ein erneuter Doppelklick auf seine Titelzeile
+    setzt es wieder ein; zieht man es an den oberen oder unteren Rand des Hauptfensters, dockt es dort an.
+    Genauso lässt sich das Shellfenster (F12) abkoppeln.
   - Beim Programmstart ist er immer geschlossen und öffnet sich erst, wenn etwas ausgegeben wird. Das
     automatische Öffnen lässt sich im Kontextmenü des Bereichs abschalten (*Bei neuen Ausgaben
     automatisch einblenden*), dort gibt es auch *Leeren*. Höhe und Position (unten oder oben, auch als

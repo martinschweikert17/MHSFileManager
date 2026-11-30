@@ -240,11 +240,38 @@ class _OpProgress(QObject):
         self.dlg.setAutoReset(False)
         self.dlg.setValue(0)
         self.worker = FileOpWorker(op, jobs, overwrite)
+        self.log_source = self._network_log(op, jobs)
+        if self.log_source:
+            self.worker.logged.connect(self.on_logged, Qt.QueuedConnection)
         self.worker.progress.connect(self.on_progress, Qt.QueuedConnection)
         self.worker.finished.connect(self.on_finished, Qt.QueuedConnection)
         self.dlg.canceled.connect(self.worker.cancel)
         self.thread = start_worker(self.worker)
         win.ops.append(self)
+
+    def _network_log(self, op, jobs):
+        """Kopieren/Verschieben von oder zu einem Netzlaufwerk: jede Datei im Ausgabebereich protokollieren
+        (hochgeladen, heruntergeladen, übersprungen). Rückgabe: Herkunft für die Zeilen oder None."""
+        if op not in ("copy", "move") or not jobs:
+            return None
+        src, dst = jobs[0][0], jobs[0][1]
+        to_net, from_net = remote.entry_for(dst), remote.entry_for(src)
+        if to_net and from_net and to_net[0] == from_net[0]:
+            verb, entry = ("kopiert" if op == "copy" else "verschoben"), to_net
+        elif to_net:
+            verb, entry = "hochgeladen", to_net
+        elif from_net:
+            verb, entry = "heruntergeladen", from_net
+        else:
+            return None
+        self.worker.log_verb = verb
+        where = native(os.path.dirname(dst))
+        self.win.output.write(entry[1], f"{self.title} nach {where}")
+        return entry[1]
+
+    @Slot(str)
+    def on_logged(self, text):
+        self.win.output.write(self.log_source, text)
 
     @Slot(int, str)
     def on_progress(self, pct, name):
@@ -270,7 +297,7 @@ class _OpProgress(QObject):
         """Beim Beenden: abbrechen, warten und sofort abräumen (siehe archive_ui.dispose_progress)."""
         self.worker.cancel()
         self.thread.join(3)
-        dispose_progress(self.dlg, (self.worker.progress, self.worker.finished))
+        dispose_progress(self.dlg, (self.worker.progress, self.worker.finished, self.worker.logged))
         if self in self.win.ops:
             self.win.ops.remove(self)
 

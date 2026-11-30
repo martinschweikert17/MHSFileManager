@@ -78,6 +78,7 @@ class FileOpWorker(QObject):
 
     progress = Signal(int, str)  # Prozent, aktuelle Datei
     finished = Signal(str)       # Fehlermeldungen, durch Zeilenumbruch getrennt
+    logged = Signal(str)         # Protokollzeilen (nur mit log_verb), gebündelt
 
     def __init__(self, op, jobs, overwrite=False):
         super().__init__()
@@ -88,6 +89,13 @@ class FileOpWorker(QObject):
         self._done = 0
         self._last_emit = 0.0
         self.errors = []
+        # Protokoll je Datei (z.B. für den Ausgabebereich bei Netzlaufwerken): log_verb ist das Wort für eine
+        # übertragene Datei („hochgeladen“), None = kein Protokoll
+        self.log_verb = None
+        self.counts = {"done": 0, "skipped": 0}
+        self._log_buf = []
+        self._last_log = 0.0
+        self._base = ""
 
     def cancel(self):
         self._cancel = True
@@ -97,6 +105,27 @@ class FileOpWorker(QObject):
         if self.overwrite == NEWER:
             return is_newer(src, dst)
         return bool(self.overwrite)
+
+    # -- Protokoll ----------------------------------------------------------
+    def _note(self, what, path, skipped=False):
+        """Eine Datei protokollieren: übertragen oder übersprungen. Zeilen werden gesammelt und höchstens
+        ~5-mal pro Sekunde gemeldet, damit tausende Dateien den Ausgabebereich nicht lahmlegen."""
+        self.counts["skipped" if skipped else "done"] += 1
+        if not self.log_verb:
+            return
+        rel = os.path.relpath(path, self._base) if self._base else path
+        self._log_buf.append(f"{what}: {rel}")
+        self._flush_log()
+
+    def _flush_log(self, force=False):
+        now = time.monotonic()
+        if self._log_buf and (force or now - self._last_log >= 0.2):
+            self._last_log = now
+            self.logged.emit("\n".join(self._log_buf))
+            self._log_buf = []
+
+    def _skip_reason(self):
+        return "übersprungen (nicht neuer)" if self.overwrite == NEWER else "übersprungen (vorhanden)"
 
     # -- Fortschritt --------------------------------------------------------
     def _check(self):
@@ -122,6 +151,7 @@ class FileOpWorker(QObject):
             for job in self.jobs:
                 src, dst = job[0], job[1]
                 self.overwrite = job[2] if len(job) > 2 else self._default_overwrite
+                self._base = os.path.dirname(dst) if dst else ""
                 self._check()
                 try:
                     # Beschreibung vorher lesen (beim Verschieben ist die Quelle danach weg); übernommen wird
@@ -147,6 +177,13 @@ class FileOpWorker(QObject):
                     self.errors.append(f"{src}: {e.strerror or e}")
         except Cancelled:
             self.errors.append("Abgebrochen.")
+        if self.log_verb:
+            for err in self.errors:
+                self._log_buf.append(f"Fehler: {err}")
+            c = self.counts
+            self._log_buf.append(f"Fertig: {c['done']} {self.log_verb}, {c['skipped']} übersprungen"
+                                 + (f", {len(self.errors)} Fehler" if self.errors else ""))
+            self._flush_log(force=True)
         self.finished.emit("\n".join(self.errors))
 
     # -- Operationen --------------------------------------------------------
@@ -155,16 +192,19 @@ class FileOpWorker(QObject):
         if os.path.islink(src):
             if os.path.lexists(dst):
                 if not self._replace(src, dst):
+                    self._note(self._skip_reason(), dst, skipped=True)
                     return
                 self._remove(dst)
             try:
                 os.symlink(os.readlink(src), dst)
             except (OSError, NotImplementedError):
                 shutil.copy2(src, dst)
+            self._note(self.log_verb or "kopiert", dst)
             self._advance(0, src)
         elif os.path.isdir(src):
             if os.path.lexists(dst) and not os.path.isdir(dst):
                 if not self._replace(src, dst):
+                    self._note(self._skip_reason(), dst, skipped=True)
                     return
                 self._remove(dst)
             os.makedirs(dst, exist_ok=True)
@@ -184,11 +224,13 @@ class FileOpWorker(QObject):
         else:
             if os.path.lexists(dst):
                 if not self._replace(src, dst):
+                    self._note(self._skip_reason(), dst, skipped=True)
                     self._advance(_tree_size(src), src)
                     return
                 if os.path.isdir(dst) and not os.path.islink(dst):
                     shutil.rmtree(dst)
             self._copy_file(src, dst)
+            self._note(self.log_verb or "kopiert", dst)
 
     def _copy_file(self, src, dst):
         try:
@@ -224,11 +266,13 @@ class FileOpWorker(QObject):
         self._check()
         if os.path.lexists(dst):
             if not self.overwrite:
+                self._note(self._skip_reason(), dst, skipped=True)
                 self._advance(_tree_size(src), src)
                 return
             dirs = (os.path.isdir(src) and not os.path.islink(src)
                     and os.path.isdir(dst) and not os.path.islink(dst))
             if not dirs and not self._replace(src, dst):  # NEWER: nicht neuer → Quelle bleibt liegen
+                self._note(self._skip_reason(), dst, skipped=True)
                 self._advance(_tree_size(src), src)
                 return
             if dirs:
@@ -246,6 +290,7 @@ class FileOpWorker(QObject):
         size = _tree_size(src)
         try:
             os.rename(src, dst)
+            self._note(self.log_verb or "verschoben", dst)
             self._advance(size, src)
         except OSError:
             # z.B. anderes Dateisystem: kopieren und Quelle löschen

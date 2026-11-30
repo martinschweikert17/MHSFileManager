@@ -647,7 +647,8 @@ def _conflicts():
     answers = {"foto.png": conflict.REPLACE, "a.txt": conflict.RENAME, "b.txt": conflict.SKIP,
                "ordner": conflict.MERGE_KEEP}
     asked = []
-    orig = appmod.ask_conflict
+    orig, orig_entry = appmod.ask_conflict, appmod.remote.entry_for
+    from mhsfm.fileops import is_inside
     appmod.ask_conflict = lambda s, t, op, left, parent: (asked.append(os.path.basename(t))
                                                           or (answers[os.path.basename(t)], False, False))
     try:
@@ -702,17 +703,32 @@ def _conflicts():
         assert dlg.only_newer
         dlg.deleteLater()
         appmod.ask_conflict = lambda *a: (conflict.MERGE_REPLACE, False, True)
+        # Ziel als Netzlaufwerk ausgeben: dann wird jede Datei im Ausgabebereich protokolliert
+        appmod.remote.entry_for = lambda p: (dst, "test@server (SFTP)") if is_inside(p, dst) else None
+        lines = []
+        w.output.text.connect(lambda t: lines.extend(t.split("\n")))
         w.run_op("copy", [os.path.join(src, "sync")], dst)
         for _ in range(50):
             wait(100)
             if not w.ops:
                 break
+        wait(100)
+        log = [ln.split("] ", 1)[1] for ln in lines if "[test@server (SFTP)]" in ln]
+        assert log[0].startswith("Kopiere nach "), log
+        want = {"hochgeladen: " + os.path.join("sync", "alt", "tief", "neu.txt"),
+                "hochgeladen: " + os.path.join("sync", "alt", "geaendert.txt"),
+                "hochgeladen: " + os.path.join("sync", "groesse.txt"),
+                "übersprungen (nicht neuer): " + os.path.join("sync", "alt", "gleich.txt"),
+                "übersprungen (nicht neuer): " + os.path.join("sync", "alt", "aelter.txt")}
+        assert set(log[1:-1]) == want, log
+        assert log[-1] == "Fertig: 3 hochgeladen, 2 übersprungen", log
         got = {rel: read(os.path.join("sync", *rel.split("/"))) for rel in
                ("alt/tief/neu.txt", "alt/geaendert.txt", "alt/gleich.txt", "alt/aelter.txt", "groesse.txt")}
         assert got == {"alt/tief/neu.txt": "neu", "alt/geaendert.txt": "neu", "alt/gleich.txt": "gleich",
                        "alt/aelter.txt": "ziel", "groesse.txt": "andere Größe"}, got
     finally:
         appmod.ask_conflict = orig
+        appmod.remote.entry_for = orig_entry
         w.close()
         w.deleteLater()
         wait(100)
