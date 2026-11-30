@@ -22,6 +22,7 @@ from .connections import ConnectionsDialog, fetch_shares
 from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import NO_HISTORY, History, excluded_by
 from .conflict import ask as ask_conflict
+from .childenv import clean_environ
 from .license_dialog import LicensesDialog
 from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
@@ -1992,6 +1993,7 @@ Strg+B\tBaumansicht ein/aus, Strg+U Ansichten tauschen
 
 
 def main():
+    clean_environ()  # gestartete Programme sollen nichts von PyInstaller erben (siehe childenv.py)
     app = QApplication(sys.argv)
     # Qt-eigene Texte (Spaltenköpfe, Standarddialoge) in Systemsprache
     tr = QTranslator(app)

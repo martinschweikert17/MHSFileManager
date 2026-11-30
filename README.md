@@ -656,6 +656,19 @@ lässt er sich mit Strg+Shift+C.
   Shell). Fehlt `{cmd}`, hängt Shift+F9 den passenden Schalter selbst an (`-e`, `-x` oder `--`, je nach
   Terminal). Unter Linux läuft der Befehl in einer interaktiven Shell (`$SHELL -ic …`), damit
   PATH-Ergänzungen aus `~/.bashrc` wie `~/.local/bin` gelten.
+- **Umgebung gestarteter Programme:** Die Programmdatei (PyInstaller) setzt beim Start für sich selbst
+  `_PYI_*`-Variablen und unter Linux `LD_LIBRARY_PATH` auf ihren Programmordner (`/tmp/_MEI…`).
+  MHSFileManager entfernt sie gleich wieder bzw. stellt `LD_LIBRARY_PATH` wie vorher her, damit Terminal,
+  Shellfenster, „Öffnen mit“ usw. nichts davon erben. Sonst würden andere Programme Bibliotheken aus dem
+  Paket laden, und ein in so einem Terminal gestarteter MHSFileManager bräche nach Ende der alten
+  Instanz ab mit `Failed to load Python shared library '/tmp/_MEI…/libpython3.10.so.1.0'`. Ein Terminal,
+  das noch von einer älteren Version geöffnet wurde, hat die Variablen weiterhin. Dort hilft:
+
+  ```bash
+  env | grep -E '^_PYI|^LD_LIBRARY_PATH'      # nachsehen
+  unset ${!_PYI_*} LD_LIBRARY_PATH            # entfernen (bash)
+  ```
+
 - **Befehle für „Öffnen mit“ und den Editor:** Platzhalter für die Datei ist `{file}`. Fehlt er,
   wird der Dateipfad angehängt. Beispiel: `kate {file}` oder `"C:\Program Files\Notepad++\notepad++.exe"`.
 - **Verknüpfen unter Windows:** Symbolische Links brauchen dort Administratorrechte oder den
@@ -745,6 +758,7 @@ mhsfm/connections.py Dialog für Netzwerkverbindungen
 mhsfm/archive.py     Archive: auflisten, entpacken, erzeugen, ändern (zipfile/tarfile, 7z)
 mhsfm/archive_ui.py  Archivfenster, Dialoge Entpacken/Erstellen, Hintergrund-Lauf mit Fortschritt
 mhsfm/qtutil.py      run_modal(): modale Dialoge/Menüs nach Gebrauch löschen
+mhsfm/childenv.py    Umgebung gestarteter Programme bereinigen (PyInstaller-Variablen)
 mhsfm/icon.py        Programmsymbol (wird zur Laufzeit gezeichnet)
 mhsfm/settings_dialog.py  Einstellungsdialog
 mhsfm/theme.py       Erscheinungsbild (System / FlatLaf Light / FlatLaf Dark)

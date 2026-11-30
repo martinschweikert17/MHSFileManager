@@ -709,6 +709,24 @@ def _broken_link():
     wait(100)
 
 
+@check("Gestartete Programme erben nichts von PyInstaller")
+def _child_env():
+    from mhsfm.childenv import clean_environ
+    env = {"_PYI_ARCHIVE_FILE": "x", "_PYI_PARENT_PROCESS_LEVEL": "0", "_PYI_APPLICATION_HOME_DIR": "/tmp/_MEI1",
+           "LD_LIBRARY_PATH": "/tmp/_MEI1", "PATH": "/usr/bin"}
+    clean_environ(env, frozen=True)
+    want = {"PATH": "/usr/bin"}
+    if sys.platform.startswith("win"):
+        want["LD_LIBRARY_PATH"] = "/tmp/_MEI1"  # unter Windows gibt es kein LD_LIBRARY_PATH zu bereinigen
+    assert env == want, env
+    env = {"_PYI_X": "1", "LD_LIBRARY_PATH": "/tmp/_MEI1:/opt/lib", "LD_LIBRARY_PATH_ORIG": "/opt/lib"}
+    clean_environ(env, frozen=True)
+    if not sys.platform.startswith("win"):
+        assert env == {"LD_LIBRARY_PATH": "/opt/lib"}, env
+    env = {"_PYI_X": "1"}
+    assert clean_environ(env, frozen=False) == [] and env == {"_PYI_X": "1"}, "aus dem Quellcode: nichts ändern"
+
+
 @check("Lizenzen (MIT, Qt/LGPL, Bibliotheken)")
 def _licenses():
     from mhsfm import licenses as L
