@@ -560,6 +560,11 @@ Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rech
 5. Installer-Test: still installieren, das installierte Programm starten, wieder deinstallieren;
    Programmordner und Startmenü-Eintrag müssen danach weg sein.
 
+Jedes Release enthält den Installer zweimal: mit Versionsnummer und als `MHSFileManager-setup.exe`. Der
+zweite Name bleibt immer gleich, so führt ein fester Link stets zum neuesten Installer:
+`https://github.com/<Benutzer>/MHSFileManager/releases/latest/download/MHSFileManager-setup.exe`
+(die Release-Seite der neuesten Version: `…/releases/latest`).
+
 **Installer** (`…-setup.exe`): installiert ohne Administratorrechte nach
 `%LOCALAPPDATA%\Programs\MHSFileManager` (wahlweise für alle Benutzer nach *Programme*), legt den
 Startmenü-Eintrag an, auf Wunsch ein Desktop-Symbol, und trägt sich unter *Einstellungen → Apps* zum

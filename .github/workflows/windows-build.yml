@@ -120,4 +120,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" (Get-ChildItem dist/*-setup.exe).FullName (Get-ChildItem dist/*-windows.zip).FullName (Get-ChildItem dist/licenses/*.txt).FullName --title "${{ github.ref_name }}" --generate-notes
+        run: |
+          # zusätzlich ohne Versionsnummer: fester Link …/releases/latest/download/MHSFileManager-setup.exe
+          $setup = (Get-ChildItem dist/*-[0-9]*-setup.exe).FullName
+          Copy-Item $setup dist/MHSFileManager-setup.exe
+          gh release create "${{ github.ref_name }}" $setup dist/MHSFileManager-setup.exe (Get-ChildItem dist/*-windows.zip).FullName (Get-ChildItem dist/licenses/*.txt).FullName --title "${{ github.ref_name }}" --generate-notes
