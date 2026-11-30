@@ -117,7 +117,7 @@ class ConflictDialog(QDialog):
 
     def __init__(self, src, dst, op="copy", remaining=0, parent=None):
         super().__init__(parent)
-        self.choice, self.apply_all = CANCEL, False
+        self.choice, self.apply_all, self.only_newer = CANCEL, False, False
         name = os.path.basename(dst)
         dirs = os.path.isdir(src) and os.path.isdir(dst) and not os.path.islink(src) and not os.path.islink(dst)
         self.setWindowTitle("Ordner existiert bereits" if dirs else "Datei existiert bereits")
@@ -148,22 +148,38 @@ class ConflictDialog(QDialog):
                                  "mit vorhandenem Ziel übernehmen")
         self.all_box.setVisible(remaining > 0)
         lay.addWidget(self.all_box)
+        self.newer_box = QCheckBox("Nur neue oder geänderte Dateien " + ("verschieben" if op == "move" else "kopieren"))
+        self.newer_box.setToolTip(
+            "Vorhandene Dateien werden nur ersetzt, wenn die neue Datei neuer ist oder bei gleichem Datum eine "
+            "andere Größe hat.\nEine ältere Datei ersetzt nie eine neuere. "
+            + ("In Unterordner wird immer hineingeschaut, auch wenn der Ordner selbst alt ist." if dirs else ""))
+        self.newer_box.toggled.connect(self._update_labels)
+        lay.addWidget(self.newer_box)
         grid = QGridLayout()
         self.buttons = {}
         for i, (key, text) in enumerate(options):
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, k=key: self._choose(k))
             b.setAutoDefault(False)
-            grid.addWidget(b, i // 3, i % 3)
+            grid.addWidget(b, i // 2, i % 2)  # zwei Spalten, damit lange Beschriftungen ganz zu lesen sind
             self.buttons[key] = b
+        self._labels = dict(options)
         # Vorauswahl ist das Ungefährliche: nichts überschreiben
         self.buttons[SKIP].setDefault(True)
         self.buttons[SKIP].setFocus()
         lay.addLayout(grid)
 
+    def _update_labels(self, on):
+        newer = {REPLACE: "Ersetzen, wenn neu oder geändert",
+                 MERGE_REPLACE: "Zusammenführen, nur neue/geänderte Dateien"}
+        for key, text in newer.items():
+            if key in self.buttons:
+                self.buttons[key].setText(text if on else self._labels[key])
+
     def _choose(self, key):
         self.choice = key
         self.apply_all = self.all_box.isChecked() and key != CANCEL
+        self.only_newer = self.newer_box.isChecked() and key in (REPLACE, MERGE_REPLACE)
         self.accept() if key != CANCEL else self.reject()
 
     def reject(self):  # Esc / Fenster schließen = Abbrechen
@@ -173,7 +189,7 @@ class ConflictDialog(QDialog):
 
 
 def ask(src, dst, op, remaining, parent):
-    """Fragt nach und liefert (Entscheidung, für alle übernehmen)."""
+    """Fragt nach und liefert (Entscheidung, für alle übernehmen, nur neue oder geänderte Dateien)."""
     dlg = ConflictDialog(src, dst, op, remaining, parent)
     run_modal(dlg)
-    return dlg.choice, dlg.apply_all
+    return dlg.choice, dlg.apply_all, dlg.only_newer

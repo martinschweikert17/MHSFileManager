@@ -649,7 +649,7 @@ def _conflicts():
     asked = []
     orig = appmod.ask_conflict
     appmod.ask_conflict = lambda s, t, op, left, parent: (asked.append(os.path.basename(t))
-                                                          or (answers[os.path.basename(t)], False))
+                                                          or (answers[os.path.basename(t)], False, False))
     try:
         w.run_op("copy", [os.path.join(src, n) for n in ("foto.png", "a.txt", "b.txt", "ordner")], dst)
         for _ in range(50):
@@ -666,12 +666,51 @@ def _conflicts():
         assert read(os.path.join("ordner", "x.txt")) == "alt"
         assert os.path.isfile(os.path.join(dst, "ordner", "nur_neu.txt"))
         # Abbrechen: gar nichts kopieren
-        appmod.ask_conflict = lambda *a: (conflict.CANCEL, False)
+        appmod.ask_conflict = lambda *a: (conflict.CANCEL, False, False)
         with open(os.path.join(src, "c.txt"), "w") as f:
             f.write("c")
         w.run_op("copy", [os.path.join(src, "c.txt"), os.path.join(src, "a.txt")], dst)
         wait(300)
         assert not os.path.exists(os.path.join(dst, "c.txt"))
+
+        # „Nur neue oder geänderte Dateien“: auch in alte, unveränderte Unterordner hineinschauen
+        old, mid, new = 1_000_000_000, 1_500_000_000, 1_700_000_000
+        def put(root, rel, text, t):
+            p = os.path.join(root, *rel.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(text)
+            os.utime(p, (t, t))
+        for root, files in ((src, {"sync/alt/tief/neu.txt": ("neu", old),          # fehlt im Ziel
+                                   "sync/alt/geaendert.txt": ("neu", new),         # Quelle neuer
+                                   "sync/alt/gleich.txt": ("gleich", mid),         # unverändert
+                                   "sync/alt/aelter.txt": ("quelle", old),         # Quelle älter
+                                   "sync/groesse.txt": ("andere Größe", mid)}),     # gleiche Zeit, andere Größe
+                            (dst, {"sync/alt/geaendert.txt": ("alt", mid),
+                                   "sync/alt/gleich.txt": ("gleich", mid),
+                                   "sync/alt/aelter.txt": ("ziel", new),
+                                   "sync/groesse.txt": ("klein", mid)})):
+            for rel, (text, t) in files.items():
+                put(root, rel, text, t)
+            for d in ("sync/alt/tief", "sync/alt", "sync"):  # Ordner selbst alt: Datum sagt nichts
+                if os.path.isdir(os.path.join(root, d)):
+                    os.utime(os.path.join(root, d), (old, old))
+        dlg = conflict.ConflictDialog(os.path.join(src, "sync"), os.path.join(dst, "sync"), "copy", 0)
+        dlg.newer_box.setChecked(True)
+        assert "nur neue" in dlg.buttons[conflict.MERGE_REPLACE].text()
+        dlg._choose(conflict.MERGE_REPLACE)
+        assert dlg.only_newer
+        dlg.deleteLater()
+        appmod.ask_conflict = lambda *a: (conflict.MERGE_REPLACE, False, True)
+        w.run_op("copy", [os.path.join(src, "sync")], dst)
+        for _ in range(50):
+            wait(100)
+            if not w.ops:
+                break
+        got = {rel: read(os.path.join("sync", *rel.split("/"))) for rel in
+               ("alt/tief/neu.txt", "alt/geaendert.txt", "alt/gleich.txt", "alt/aelter.txt", "groesse.txt")}
+        assert got == {"alt/tief/neu.txt": "neu", "alt/geaendert.txt": "neu", "alt/gleich.txt": "gleich",
+                       "alt/aelter.txt": "ziel", "groesse.txt": "andere Größe"}, got
     finally:
         appmod.ask_conflict = orig
         w.close()

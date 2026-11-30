@@ -11,6 +11,20 @@ from PySide6.QtCore import QFile
 from . import descriptions
 
 CHUNK = 1024 * 1024
+NEWER = "newer"  # Überschreib-Modus: vorhandene Dateien nur ersetzen, wenn die Quelle neu oder geändert ist
+MTIME_SLACK = 2  # Sekunden; FAT/exFAT speichern die Zeit nur auf 2 s genau
+
+
+def is_newer(src: str, dst: str) -> bool:
+    """Ist die Quelle „neu oder geändert“ gegenüber dem vorhandenen Ziel? Ja, wenn sie neuer ist, oder bei
+    gleicher Zeit (±2 s) eine andere Größe hat. Eine ältere Quelle ersetzt nie ein neueres Ziel."""
+    try:
+        s, d = os.lstat(src), os.lstat(dst)
+    except OSError:
+        return True
+    if s.st_mtime > d.st_mtime + MTIME_SLACK:
+        return True
+    return abs(s.st_mtime - d.st_mtime) <= MTIME_SLACK and s.st_size != d.st_size
 
 
 class Cancelled(Exception):
@@ -57,7 +71,10 @@ class FileOpWorker(QObject):
     """op: 'copy' | 'move' | 'trash' | 'delete'
     jobs: Liste von (quelle, ziel) – bei trash/delete ist ziel None – oder (quelle, ziel, überschreiben)
     mit eigener Entscheidung je Eintrag (Konfliktdialog).
-    overwrite: vorhandene Ziele überschreiben (sonst überspringen), für Einträge ohne eigene Entscheidung."""
+    overwrite: vorhandene Ziele überschreiben (True), überspringen (False) oder nur ersetzen, wenn die Quelle
+    neu oder geändert ist (NEWER) – für Einträge ohne eigene Entscheidung. Bei NEWER wird nur bei Dateien
+    verglichen: In vorhandene Ordner wird immer hineingegangen, denn das Datum eines Ordners sagt nichts
+    darüber, ob Dateien darin neu oder geändert sind."""
 
     progress = Signal(int, str)  # Prozent, aktuelle Datei
     finished = Signal(str)       # Fehlermeldungen, durch Zeilenumbruch getrennt
@@ -74,6 +91,12 @@ class FileOpWorker(QObject):
 
     def cancel(self):
         self._cancel = True
+
+    def _replace(self, src, dst) -> bool:
+        """Soll das vorhandene Nicht-Ordner-Ziel `dst` durch `src` ersetzt werden?"""
+        if self.overwrite == NEWER:
+            return is_newer(src, dst)
+        return bool(self.overwrite)
 
     # -- Fortschritt --------------------------------------------------------
     def _check(self):
@@ -131,7 +154,7 @@ class FileOpWorker(QObject):
         self._check()
         if os.path.islink(src):
             if os.path.lexists(dst):
-                if not self.overwrite:
+                if not self._replace(src, dst):
                     return
                 self._remove(dst)
             try:
@@ -141,7 +164,7 @@ class FileOpWorker(QObject):
             self._advance(0, src)
         elif os.path.isdir(src):
             if os.path.lexists(dst) and not os.path.isdir(dst):
-                if not self.overwrite:
+                if not self._replace(src, dst):
                     return
                 self._remove(dst)
             os.makedirs(dst, exist_ok=True)
@@ -160,7 +183,7 @@ class FileOpWorker(QObject):
                 pass
         else:
             if os.path.lexists(dst):
-                if not self.overwrite:
+                if not self._replace(src, dst):
                     self._advance(_tree_size(src), src)
                     return
                 if os.path.isdir(dst) and not os.path.islink(dst):
@@ -203,8 +226,12 @@ class FileOpWorker(QObject):
             if not self.overwrite:
                 self._advance(_tree_size(src), src)
                 return
-            if (os.path.isdir(src) and not os.path.islink(src)
-                    and os.path.isdir(dst) and not os.path.islink(dst)):
+            dirs = (os.path.isdir(src) and not os.path.islink(src)
+                    and os.path.isdir(dst) and not os.path.islink(dst))
+            if not dirs and not self._replace(src, dst):  # NEWER: nicht neuer → Quelle bleibt liegen
+                self._advance(_tree_size(src), src)
+                return
+            if dirs:
                 # Verzeichnisse zusammenführen
                 with os.scandir(src) as it:
                     entries = list(it)

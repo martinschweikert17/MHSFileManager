@@ -19,7 +19,7 @@ from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
 from .archive_ui import stop_all as stop_archive_ops
 from .connections import ConnectionsDialog, fetch_shares
-from .fileops import FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
+from .fileops import NEWER, FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
 from .history import NO_HISTORY, History, excluded_by
 from .conflict import ask as ask_conflict
 from .childenv import clean_environ
@@ -1143,16 +1143,16 @@ class MainWindow(QMainWindow):
         remembered = {}  # Art (Ordner/Datei) → Entscheidung für alle weiteren
         for i, (src, target) in enumerate(conflicts):
             kind = is_dir_pair(src, target)
-            choice = remembered.get(kind)
+            choice, newer = remembered.get(kind, (None, False))
             if choice is None:
                 left = sum(1 for s, t in conflicts[i + 1:] if is_dir_pair(s, t) == kind)
-                choice, for_all = ask_conflict(src, target, op, left, self)
+                choice, for_all, newer = ask_conflict(src, target, op, left, self)
                 if choice == conflict.CANCEL:
                     return
                 if for_all:
-                    remembered[kind] = choice
+                    remembered[kind] = (choice, newer)
             if choice in (conflict.REPLACE, conflict.MERGE_REPLACE):
-                jobs.append((src, target, True))
+                jobs.append((src, target, NEWER if newer else True))
             elif choice == conflict.MERGE_KEEP:
                 jobs.append((src, target, False))
             elif choice == conflict.RENAME:

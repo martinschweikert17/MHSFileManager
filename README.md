@@ -224,6 +224,18 @@ sollte ebenfalls funktionieren).
     - Vorausgewählt ist *Überspringen*, Esc bricht ab, ohne etwas zu kopieren.
     - Mit *Für alle weiteren … übernehmen* gilt die Antwort für alle übrigen Dateien bzw. Ordner mit
       vorhandenem Ziel dieses Vorgangs.
+    - **Nur neue oder geänderte Dateien kopieren** (bzw. *verschieben*): Mit diesem Haken werden aus
+      *Ersetzen* und *Zusammenführen, gleichnamige Dateien ersetzen* die Knöpfe *Ersetzen, wenn neu oder
+      geändert* und *Zusammenführen, nur neue/geänderte Dateien*. Fehlende Dateien kommen immer dazu.
+      Eine vorhandene Datei wird nur ersetzt, wenn die neue jünger ist oder bei gleichem Datum (±2 s, wegen
+      FAT/exFAT) eine andere Größe hat. Eine ältere Datei überschreibt nie eine neuere. Verglichen wird nur
+      bei Dateien: In Ordner wird immer hineingeschaut, auch wenn der Ordner selbst alt oder unverändert
+      ist, denn sein Datum sagt nichts über die Dateien darin. Beim Verschieben bleiben nicht übernommene
+      Dateien in der Quelle liegen.
+
+      Beispiel: Ordner `Fotos` auf einen USB-Stick kopieren, auf dem schon eine ältere Sicherung liegt →
+      *Zusammenführen, nur neue/geänderte Dateien*. Neu dazugekommene Bilder, auch tief in
+      `Fotos/2024/Rom/`, werden kopiert, bearbeitete ersetzt, unveränderte übersprungen.
   - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
     (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Ordner an, wie Kopieren und Einfügen in einem
     Schritt. Ordner werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
