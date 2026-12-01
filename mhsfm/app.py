@@ -1,6 +1,7 @@
 """Hauptfenster von MHSFileManager."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -1597,7 +1598,7 @@ class MainWindow(QMainWindow):
         if conns:
             m.addSection("Verbinden und öffnen")
             for c in conns:
-                a = m.addAction(net_icon(), c["name"], lambda c=c: self.connect_remote(c))
+                a = m.addAction(net_icon(), remote.connection_title(c), lambda c=c: self.connect_remote(c))
                 a.setToolTip(remote.build_url(c))
         net = remote.mounted()
         if net:
@@ -1616,7 +1617,10 @@ class MainWindow(QMainWindow):
                 self.connect_remote(dlg.result_connect)
 
     def connect_remote(self, conn):
-        """Verbindung herstellen (gio mount) und in der aktiven Ansicht öffnen."""
+        """Verbindung herstellen (gio mount) und in der aktiven Ansicht öffnen; SSH öffnet ein Terminal."""
+        if conn.get("scheme") == "ssh":
+            self.open_ssh_terminal(conn)
+            return
         # Passwort vom Abrufen der Freigaben bzw. aus dem Schlüsselbund – wird zuerst versucht
         known_pw = None
         if conn.get("scheme") == "smb" and not conn.get("path", "").strip("/"):
@@ -1710,6 +1714,19 @@ class MainWindow(QMainWindow):
         mounter.finished.connect(done)
         set_busy(True)
         mounter.start()
+
+    def open_ssh_terminal(self, conn):
+        """Externes Terminal mit `ssh` zum Server; Passwort/Passphrase fragt ssh dort selbst ab."""
+        src = conn.get("name") or conn.get("host") or "SSH"
+        if not shutil.which("ssh"):
+            QMessageBox.warning(self, APP_NAME, "Das Programm „ssh“ wurde nicht gefunden.\n\n"
+                                + ("Unter Windows: Einstellungen → Optionale Features → OpenSSH-Client."
+                                   if IS_WIN else "Bitte den OpenSSH-Client installieren (Paket openssh-client)."))
+            return
+        cmd = remote.ssh_command(conn)
+        self.output.write(src, cmd)
+        if not open_terminal(os.path.expanduser("~"), self.settings.value("terminal_cmd", ""), cmd):
+            QMessageBox.warning(self, APP_NAME, "Kein Terminal gefunden. Bitte unter Optionen festlegen.")
 
     def _choose_share(self, conn):
         """SMB ohne Freigabe: Freigaben des Servers abrufen und eine wählen lassen (wird gespeichert).

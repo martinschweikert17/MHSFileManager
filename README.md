@@ -191,7 +191,11 @@ sollte ebenfalls funktionieren).
 - **Netzwerk**: Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk* (Unterschiede unter Windows:
   siehe [Windows](#windows)):
   - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
-    und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer
+    und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer. Liste und Menü zeigen die Art
+    hinter dem Namen, z.B. „Homepage (SFTP)“.
+  - Art *SSH* hängt nichts ein, sondern öffnet ein externes Terminal mit einer Shell auf dem Server
+    (`ssh`, optional gleich im Startverzeichnis). Passwort bzw. Passphrase fragt `ssh` dort selbst ab;
+    der Befehl steht im Ausgabebereich.
   - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Die
     Verbindung bleibt bis zum Trennen oder Abmelden bestehen. Während des Verbindungsaufbaus zeigt der
     Mauszeiger eine Sanduhr (nicht bei Passwortabfragen).
@@ -424,6 +428,20 @@ Rückfrage. Ein hier eingetragener Benutzer oder Port würde die Angaben aus `~/
 → Adresse `sftp://deploy@www.example.com:2222/var/www/html`. Hochladen: lokalen Ordner in der einen Ansicht,
 Webserver in der anderen öffnen, Dateien markieren und F5 drücken.
 
+**Shell auf dem Webserver über SSH** – öffnet ein Terminal, kein Netzlaufwerk
+
+| Feld | Eintrag |
+|---|---|
+| Art | SSH (Terminal auf dem Server) |
+| Server | `www.example.com` oder ein Name aus `~/.ssh/config` |
+| Port | nur wenn abweichend, z.B. `2222` |
+| Pfad | optional: Startverzeichnis, z.B. `/var/www/html` oder `~/htdocs`; leer = Home-Verzeichnis |
+| Benutzer | z.B. `deploy`; leer = aus `~/.ssh/config` bzw. der lokale Benutzername |
+
+→ *Verbinden* (im Dialog: *Terminal öffnen*) startet im Terminal
+`ssh -p 2222 -t deploy@www.example.com 'cd /var/www/html && exec $SHELL -l'`. Ein Passwort lässt sich hier
+nicht speichern – dafür einen SSH-Schlüssel nehmen (`ssh-copy-id deploy@www.example.com`).
+
 **Nextcloud über WebDAV**
 
 | Feld | Eintrag |
@@ -613,6 +631,7 @@ Das Programm läuft auch unter Windows (Programmdatei mit `python build.py` unte
 | Netzwerk: SMB (z.B. Synology) | über gvfs | über die Windows-API (wie „Netzlaufwerk verbinden“, ohne Laufwerksbuchstaben) |
 | Netzwerk: WebDAV | über gvfs | über den Windows-Dienst „WebClient“ |
 | Netzwerk: SFTP, FTP, FTPS, NFS | über gvfs | nicht verfügbar (Windows kann sie nicht selbst einbinden) |
+| Netzwerk: SSH (Terminal) | `ssh` im externen Terminal | OpenSSH-Client von Windows in Windows Terminal bzw. `cmd` |
 | Passwörter | GNOME-Schlüsselbund / KWallet | Windows-Anmeldeinformationsverwaltung |
 | Eigenschaften | Zugriffsrechte wie `chmod` | Attribut „Schreibgeschützt“ |
 | Archive 7z/RAR/ISO | Paket `p7zip-full` | 7-Zip installieren (wird unter `C:\Program Files\7-Zip` gefunden) |

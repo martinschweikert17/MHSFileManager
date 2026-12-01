@@ -28,10 +28,55 @@ _SCHEMES_GIO = (
     ("dav", "WebDAV (unverschlüsselt)", 80),
     ("nfs", "NFS", 2049),
 )
-SCHEMES = remote_win.SCHEMES if IS_WIN else _SCHEMES_GIO
-_DEFAULT_PORTS = {s: p for s, _t, p in _SCHEMES_GIO}
+# SSH hängt nichts ein, sondern öffnet ein Terminal mit `ssh` – geht auch unter Windows (OpenSSH-Client)
+_SSH = ("ssh", "SSH (Terminal auf dem Server)", 22)
+SCHEMES = (remote_win.SCHEMES if IS_WIN else _SCHEMES_GIO) + (_SSH,)
+_DEFAULT_PORTS = {s: p for s, _t, p in _SCHEMES_GIO + (_SSH,)}
 SCHEME_NAMES = {"smb": "SMB", "smb-share": "SMB", "sftp": "SFTP", "ftp": "FTP", "ftps": "FTPS", "dav": "WebDAV",
-                "davs": "WebDAV", "nfs": "NFS", "afp-volume": "AFP"}
+                "davs": "WebDAV/HTTPS", "nfs": "NFS", "afp-volume": "AFP", "ssh": "SSH"}
+
+
+def connection_title(conn: dict) -> str:
+    """Name einer gespeicherten Verbindung mit ihrer Art, z.B. 'Homepage (SFTP)'."""
+    scheme = conn.get("scheme", "smb")
+    return f"{conn.get('name') or 'Verbindung'} ({SCHEME_NAMES.get(scheme, scheme.upper())})"
+
+
+def uses_password(conn: dict) -> bool:
+    """Fragt diese Verbindung ein Passwort ab? NFS nie, SSH fragt ssh selbst im Terminal."""
+    return not conn.get("anonymous") and conn.get("scheme", "smb") not in ("nfs", "ssh")
+
+
+def _ssh_target(conn: dict):
+    """(Ziel 'benutzer@server', Port oder 0, Startverzeichnis) einer SSH-Verbindung."""
+    user, host = conn.get("user", "").strip(), conn.get("host", "").strip()
+    port = int(conn.get("port") or 0)
+    return (f"{user}@{host}" if user else host), (port if port and port != 22 else 0), conn.get("path", "").strip()
+
+
+def ssh_argv(conn: dict) -> list:
+    """Befehl für eine SSH-Verbindung, z.B. ['ssh', '-p', '2222', '-t', 'deploy@server', "cd '/var/www' && …"].
+    Mit Startverzeichnis wechselt die Gegenseite dorthin und startet dann ihre Login-Shell."""
+    import shlex
+    target, port, path = _ssh_target(conn)
+    argv = ["ssh"] + (["-p", str(port)] if port else [])
+    if not path:
+        return argv + [target]
+    if path == "~" or path.startswith("~/"):  # ~ muss die Gegenseite auflösen, also nicht in Anführungszeichen
+        rest = path[2:]
+        where = "~/" + shlex.quote(rest) if rest else "~"
+    else:
+        where = shlex.quote(path)
+    # ohne doppelte Anführungszeichen, damit der Befehl auch durch cmd.exe (Windows) unverändert kommt
+    return argv + ["-t", target, f"cd {where} && exec $SHELL -l"]
+
+
+def ssh_command(conn: dict) -> str:
+    """ssh_argv als eine Befehlszeile für die Shell (Linux/macOS) bzw. cmd.exe (Windows)."""
+    if IS_WIN:
+        return subprocess.list2cmdline(ssh_argv(conn))
+    import shlex
+    return shlex.join(ssh_argv(conn))
 
 
 def available() -> bool:
@@ -45,7 +90,9 @@ def gvfs_dir() -> str:
 
 def build_url(conn: dict) -> str:
     """Verbindung → Adresse: unter Linux die gio-URL (smb://<benutzer>@diskstation/home/Fotos), unter Windows
-    der UNC-Pfad (\\\\diskstation\\home\\Fotos)."""
+    der UNC-Pfad (\\\\diskstation\\home\\Fotos). SSH: der ssh-Befehl (nur zur Anzeige)."""
+    if conn.get("scheme") == "ssh":
+        return ssh_command(conn)
     if IS_WIN:
         return remote_win.unc_parts(conn)[1]
     scheme = conn.get("scheme", "smb")
@@ -121,7 +168,7 @@ def forget_password(sid: str):
 
 def saved_password(conn: dict):
     """Gespeichertes Passwort einer Verbindung oder None."""
-    return load_password(secret_id(conn)) if conn.get("save_password") and not conn.get("anonymous") else None
+    return load_password(secret_id(conn)) if conn.get("save_password") and uses_password(conn) else None
 
 
 def _gio(*args, timeout=10):

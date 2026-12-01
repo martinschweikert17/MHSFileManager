@@ -383,6 +383,17 @@ def _shell_argv(command: str) -> list:
     return [sh, "-ic", f'{command}; exec "{sh}"']
 
 
+def _start_native(program: str, args: str, cwd: str) -> bool:
+    """Windows: Programm mit einer fertigen Befehlszeile starten. QProcess würde Anführungszeichen in den
+    Argumenten mit \\" maskieren – das versteht cmd.exe nicht."""
+    p = QProcess()
+    p.setProgram(program)
+    p.setNativeArguments(args)
+    p.setWorkingDirectory(cwd)
+    ok = p.startDetached()
+    return ok[0] if isinstance(ok, tuple) else bool(ok)
+
+
 def open_terminal(path: str, custom_cmd: str = "", command: str = "") -> bool:
     """Öffnet ein externes Terminal im Verzeichnis `path`.
     custom_cmd darf die Platzhalter {path} und {cmd} enthalten, z.B. 'konsole --workdir {path} -e {cmd}'.
@@ -403,10 +414,13 @@ def open_terminal(path: str, custom_cmd: str = "", command: str = "") -> bool:
             parts += _exec_args(parts[0], run)
         return QProcess.startDetached(parts[0], parts[1:], path)[0]
     if win:
-        run = ["cmd.exe", "/K", command] if command else []
+        if command:  # Befehlszeile unverändert durchreichen (sie kann eigene Anführungszeichen enthalten)
+            if shutil.which("wt"):
+                return _start_native("wt", f'-d "{path}" cmd.exe /K {command}', path)
+            return _start_native("cmd.exe", f"/K {command}", path)
         if shutil.which("wt"):
-            return QProcess.startDetached("wt", ["-d", path] + run, path)[0]
-        return QProcess.startDetached("cmd.exe", ["/K"] + run[2:], path)[0]
+            return QProcess.startDetached("wt", ["-d", path], path)[0]
+        return QProcess.startDetached("cmd.exe", ["/K"], path)[0]
     if sys.platform == "darwin":
         if command:
             script = f'tell application "Terminal" to do script "cd {shlex.quote(path)} && {command}"'

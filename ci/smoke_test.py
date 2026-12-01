@@ -797,6 +797,29 @@ def _licenses():
     dlg.deleteLater()
 
 
+@check("Netzwerkverbindungen: Art hinter dem Namen, SSH-Befehl")
+def _ssh_conn():
+    from mhsfm import remote
+    from mhsfm.connections import ConnectionsDialog
+    assert remote.connection_title({"name": "Homepage", "scheme": "sftp"}) == "Homepage (SFTP)"
+    assert remote.ssh_argv({"scheme": "ssh", "host": "srv"}) == ["ssh", "srv"]
+    argv = remote.ssh_argv({"scheme": "ssh", "host": "srv", "user": "deploy", "port": 2222, "path": "/var/www"})
+    assert argv == ["ssh", "-p", "2222", "-t", "deploy@srv", "cd /var/www && exec $SHELL -l"], argv
+    assert remote.ssh_argv({"scheme": "ssh", "host": "srv", "path": "~/a b"})[-1] == "cd ~/'a b' && exec $SHELL -l"
+    print("      ", remote.ssh_command({"scheme": "ssh", "host": "srv", "port": 22, "path": "/var/www"}))
+    ssh = {"name": "Shell", "scheme": "ssh", "host": "srv", "save_password": True}
+    assert not remote.uses_password(ssh) and remote.saved_password(ssh) is None
+    dlg = ConnectionsDialog([{"name": "Homepage", "scheme": "sftp", "host": "h"}, ssh])
+    assert [dlg.list.item(i).text() for i in range(2)] == ["Homepage (SFTP)", "Shell (SSH)"]
+    dlg.list.setCurrentRow(1)
+    assert not dlg.password.isEnabled() and dlg.b_connect.text() == "Terminal öffnen"
+    dlg.name.setText("Server")
+    assert dlg.list.item(1).text() == "Server (SSH)"
+    dlg.list.setCurrentRow(0)
+    assert dlg.b_connect.text() == "Verbinden"
+    dlg.deleteLater()
+
+
 @check("Schlüsselbund")
 def _keyring():
     import keyring

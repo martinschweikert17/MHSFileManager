@@ -8,8 +8,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from .remote import (SCHEMES, build_url, forget_password, keyring_available, list_shares, load_password,
-                     saved_password, secret_id, store_password)
+from .remote import (SCHEMES, build_url, connection_title, forget_password, keyring_available, list_shares,
+                     load_password, saved_password, secret_id, store_password, uses_password)
 
 _HINTS = {
     "smb": "Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
@@ -20,6 +20,9 @@ _HINTS = {
     "ftps": "FTP mit TLS-Verschlüsselung (explizit, Port 21).",
     "davs": "WebDAV über HTTPS, z.B. Nextcloud: Pfad „remote.php/dav/files/BENUTZER“.",
     "dav": "Unverschlüsselt – nur im eigenen Netz verwenden.",
+    "ssh": "Öffnet ein Terminal mit einer Shell auf dem Server (Befehl „ssh“). Pfad = Startverzeichnis, "
+           "z.B. „/var/www“ oder „~/htdocs“; leer = Home-Verzeichnis. Das Passwort bzw. die Passphrase fragt ssh "
+           "im Terminal ab; Hosts aus ~/.ssh/config gehen auch (Server = Name hinter „Host“, Rest leer).",
     "nfs": "NFS-Export, Pfad = exportiertes Verzeichnis (z.B. volume1/daten). Kein Passwort, Zugriff per IP-Freigabe.",
 }
 
@@ -75,7 +78,7 @@ def sync_passwords(old_conns, new_conns, typed):
     """Schlüsselbund an die bearbeiteten Verbindungen anpassen.
     typed: {secret_id: neu eingegebenes Passwort}. Rückgabe: Fehlermeldung oder ''."""
     errors = []
-    wanted = {secret_id(c) for c in new_conns if c.get("save_password") and not c.get("anonymous")}
+    wanted = {secret_id(c) for c in new_conns if c.get("save_password") and uses_password(c)}
     for sid in wanted:
         if typed.get(sid):
             err = store_password(sid, typed[sid])
@@ -185,7 +188,7 @@ class ConnectionsDialog(QDialog):
         self.resize(780, 420)
 
         for c in self.conns:
-            self.list.addItem(QListWidgetItem(c["name"]))
+            self.list.addItem(QListWidgetItem(connection_title(c)))
         if not self.conns:
             self._new()
         else:
@@ -226,14 +229,15 @@ class ConnectionsDialog(QDialog):
                  anonymous=self.anonymous.isChecked(), save_password=self.save_pw.isChecked())
         if old_sid in self.typed and secret_id(c) != old_sid:  # eingegebenes Passwort wandert mit
             self.typed[secret_id(c)] = self.typed.pop(old_sid)
-        self.list.currentItem().setText(c["name"])
+        self.list.currentItem().setText(connection_title(c))
         self._refresh_labels()
 
     def _refresh_labels(self):
         c = self._current()
         scheme = c.get("scheme", "smb")
         self.path_label.setText("Freigabe/Pfad:" if scheme == "smb" else "Pfad:")
-        self.path.setPlaceholderText("z.B. home oder home/Fotos" if scheme == "smb" else "leer = Wurzel /")
+        self.path.setPlaceholderText({"smb": "z.B. home oder home/Fotos",
+                                      "ssh": "leer = Home-Verzeichnis"}.get(scheme, "leer = Wurzel /"))
         smb = scheme == "smb"
         self.b_shares.setVisible(smb)
         self.b_shares.setEnabled(bool(c.get("host")))
@@ -242,10 +246,12 @@ class ConnectionsDialog(QDialog):
         # unter Windows heißt „ohne Benutzer“: mit dem Windows-Konto anmelden
         self.anonymous.setVisible(not IS_WIN and scheme in ("ftp", "ftps", "smb", "dav", "davs"))
         self.user.setEnabled(not c.get("anonymous") and scheme != "nfs")
-        needs_pw = not c.get("anonymous") and scheme != "nfs"
+        needs_pw = uses_password(c)
         self.password.setEnabled(needs_pw)
         self.save_pw.setEnabled(needs_pw and self._keyring)
-        if not c.get("save_password"):
+        if scheme == "ssh":
+            self.password.setPlaceholderText("fragt ssh im Terminal ab")
+        elif not c.get("save_password"):
             self.password.setPlaceholderText("wird beim Verbinden abgefragt")
         elif self.typed.get(secret_id(c)) or load_password(secret_id(c)) is not None:
             self.password.setPlaceholderText("gespeichert – zum Ändern neu eingeben")
@@ -254,6 +260,7 @@ class ConnectionsDialog(QDialog):
         self.url.setText(build_url(c) if c.get("host") else "–")
         self.hint.setText(_HINTS.get(scheme, ""))
         self.b_connect.setEnabled(bool(c.get("host")))
+        self.b_connect.setText("Terminal öffnen" if scheme == "ssh" else "Verbinden")
 
     def _password_edited(self, text):
         c = self._current()
@@ -287,7 +294,7 @@ class ConnectionsDialog(QDialog):
 
     def _new(self):
         self.conns.append(new_connection())
-        self.list.addItem(QListWidgetItem(self.conns[-1]["name"]))
+        self.list.addItem(QListWidgetItem(connection_title(self.conns[-1])))
         self.list.setCurrentRow(len(self.conns) - 1)
         self.name.setFocus()
         self.name.selectAll()
