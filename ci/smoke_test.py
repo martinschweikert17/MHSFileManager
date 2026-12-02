@@ -809,8 +809,10 @@ def _compare():
     mark(w.panels[0], ["b.html"])
     mark(w.panels[1], ["c.txt"])
     w.set_active(w.panels[1])
-    norm = [os.path.normcase(os.path.normpath(x)) for x in w.compare_pair()]  # Qt liefert unter Windows „/“
-    assert norm == [os.path.normcase(os.path.normpath(x)) for x in (b, c)], norm  # linke Liste zuerst
+    # linke Liste zuerst; nur Ordner und Name vergleichen (Windows: „/“ statt „\\“, Temp-Pfad als RUNNER~1)
+    def tail(x):
+        return os.path.basename(os.path.dirname(x)), os.path.basename(x)
+    assert [tail(x) for x in w.compare_pair()] == [("cmp1", "b.html"), ("cmp2", "c.txt")], w.compare_pair()
     # eingebauter Vergleich (diff_cmd leer) und externes Programm: Fenster mit der Ausgabe
     def windows():
         return [x for x in QApplication.topLevelWidgets() if isinstance(x, diff.DiffWindow) and x.isVisible()]
