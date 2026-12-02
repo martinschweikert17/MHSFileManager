@@ -697,11 +697,13 @@ def _conflicts():
                                    "sync/alt/gleich.txt": ("gleich", mid),         # unverändert
                                    "sync/alt/aelter.txt": ("quelle", old),         # Quelle älter, anders
                                    "sync/hochgeladen.txt": ("seite", old),         # früher hochgeladen
+                                   "sync/server.txt": ("lokal", old),              # auf dem Server geändert
                                    "sync/groesse.txt": ("andere Größe", mid)}),     # gleiche Zeit, andere Größe
                             (dst, {"sync/alt/geaendert.txt": ("alt", mid),
                                    "sync/alt/gleich.txt": ("gleich", mid),
                                    "sync/alt/aelter.txt": ("ziel", new),
                                    "sync/hochgeladen.txt": ("seite", new),  # Ziel jünger, gleich: nicht fragen
+                                   "sync/server.txt": ("fremd", new),       # jünger, gleich groß, anders: fragen
                                    "sync/groesse.txt": ("klein", mid)})):
             for rel, (text, t) in files.items():
                 put(root, rel, text, t)
@@ -709,8 +711,9 @@ def _conflicts():
                 if os.path.isdir(os.path.join(root, d)):
                     os.utime(os.path.join(root, d), (old, old))
         from mhsfm.fileops import older_sources
-        assert older_sources(os.path.join(src, "sync"), os.path.join(dst, "sync")) == [
-            (os.path.join(src, "sync", "alt", "aelter.txt"), os.path.join(dst, "sync", "alt", "aelter.txt"))]
+        assert sorted(older_sources(os.path.join(src, "sync"), os.path.join(dst, "sync"))) == sorted(
+            (os.path.join(src, "sync", *n), os.path.join(dst, "sync", *n)) for n in (("alt", "aelter.txt"),
+                                                                                    ("server.txt",)))
         appmod.ask_conflict = lambda *a: (_ for _ in ()).throw(AssertionError("kein Konfliktdialog erwartet"))
         older_asked = []
         orig_older = conflict.ask_older
@@ -725,7 +728,7 @@ def _conflicts():
             if not w.ops:
                 break
         wait(100)
-        assert older_asked == [1], older_asked
+        assert older_asked == [2], older_asked
         log = [ln.split("] ", 1)[1] for ln in lines if "[test@server (SFTP)]" in ln]
         assert log[0].startswith("Kopiere nach "), log
         want = {"hochgeladen: " + os.path.join("sync", "alt", "tief", "neu.txt"),
@@ -733,9 +736,10 @@ def _conflicts():
                 "hochgeladen: " + os.path.join("sync", "groesse.txt"),
                 "übersprungen (nicht neuer): " + os.path.join("sync", "alt", "gleich.txt"),
                 "übersprungen (nicht neuer): " + os.path.join("sync", "alt", "aelter.txt"),
-                "übersprungen (nicht neuer): " + os.path.join("sync", "hochgeladen.txt")}
+                "übersprungen (nicht neuer): " + os.path.join("sync", "hochgeladen.txt"),
+                "übersprungen (nicht neuer): " + os.path.join("sync", "server.txt")}
         assert set(log[1:-1]) == want, log
-        assert log[-1] == "Fertig: 3 hochgeladen, 3 übersprungen", log
+        assert log[-1] == "Fertig: 3 hochgeladen, 4 übersprungen", log
         got = {rel: read(os.path.join("sync", *rel.split("/"))) for rel in
                ("alt/tief/neu.txt", "alt/geaendert.txt", "alt/gleich.txt", "alt/aelter.txt", "groesse.txt")}
         assert got == {"alt/tief/neu.txt": "neu", "alt/geaendert.txt": "neu", "alt/gleich.txt": "gleich",

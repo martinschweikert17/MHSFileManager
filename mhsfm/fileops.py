@@ -1,4 +1,5 @@
 """Dateioperationen (Kopieren, Verschieben, Löschen) in einem Hintergrund-Thread."""
+import filecmp
 import os
 import shutil
 import sys
@@ -28,12 +29,14 @@ def is_newer(src: str, dst: str) -> bool:
 
 
 def older_sources(src: str, dst: str) -> list:
-    """Paare (quelle, ziel), bei denen die vorhandene Zieldatei neuer ist als die Quelle UND eine andere Größe
-    hat – für die Nachfrage bei „nur neue und geänderte“. Geht in Ordner hinein, die es auf beiden Seiten gibt.
+    """Paare (quelle, ziel), bei denen die vorhandene Zieldatei neuer ist als die Quelle UND einen anderen
+    Inhalt hat – für die Nachfrage bei „nur neue und geänderte“. Geht in Ordner hinein, die es auf beiden
+    Seiten gibt.
 
-    Nur „neuer“ reicht nicht: Nach einem Upload (gvfs/SFTP übernimmt die Änderungszeit nicht) ist jede
-    hochgeladene Datei im Ziel jünger als ihre unveränderte Quelle. Das ist normal und kein Grund zu fragen.
-    Gleich groß gilt als derselbe Inhalt (Inhalte zu vergleichen hieße, alles über das Netz zu lesen)."""
+    Nur „neuer“ reicht nicht: Wurde eine Datei mit einem Programm hochgeladen, das die Änderungszeit nicht
+    mitnimmt (der Dateimanager selbst nimmt sie mit, auch über gvfs/SFTP), ist sie im Ziel jünger als ihre
+    unveränderte Quelle. Das ist kein Grund zu fragen. Der Inhalt wird nur bei gleich großen Dateien gelesen,
+    und nur bei denen, die im Ziel neuer sind – also selten."""
     found = []
     try:
         if os.path.isdir(src) and not os.path.islink(src):
@@ -43,7 +46,8 @@ def older_sources(src: str, dst: str) -> list:
                         found += older_sources(e.path, os.path.join(dst, e.name))
         elif os.path.lexists(dst) and not (os.path.isdir(dst) and not os.path.islink(dst)):
             s, d = os.lstat(src), os.lstat(dst)
-            if d.st_mtime > s.st_mtime + MTIME_SLACK and d.st_size != s.st_size:
+            if d.st_mtime > s.st_mtime + MTIME_SLACK and (d.st_size != s.st_size
+                                                         or not filecmp.cmp(src, dst, shallow=False)):
                 found.append((src, dst))
     except OSError:
         pass

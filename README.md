@@ -228,11 +228,11 @@ sollte ebenfalls funktionieren).
     gleichem Datum (±2 s, wegen FAT/exFAT) eine andere Größe hat, unveränderte werden übersprungen.
     Verglichen wird nur bei Dateien: In Ordner wird immer hineingeschaut, auch wenn der Ordner selbst alt
     oder unverändert ist, denn sein Datum sagt nichts über die Dateien darin.
-    Nachgefragt wird nur, wenn eine Datei im Ziel **neuer ist und eine andere Größe hat**, also vermutlich
-    dort geändert wurde. Dass hochgeladene Dateien im Ziel jünger sind als ihre unveränderte Quelle, ist normal
-    (SFTP/gvfs übernimmt die Änderungszeit nicht) und kein Grund für eine Frage: Sie werden still
-    übersprungen. Das Fenster *Ziel ist neuer*
-    (größenveränderbar) listet sie mit Pfad relativ zum Ziel (z.B. `/de/Softwareprojekte_DE.html`), Datum
+    Die Änderungszeit kommt beim Kopieren mit, auch auf Netzlaufwerke (SFTP über gvfs). Nachgefragt wird
+    nur, wenn eine Datei im Ziel **neuer ist und einen anderen Inhalt hat**, also vermutlich dort geändert
+    wurde. Ist sie nur jünger, aber gleich (z.B. früher mit einem anderen Programm hochgeladen, das die Zeit
+    nicht mitnimmt), wird sie still übersprungen. Der Inhalt wird nur bei solchen jüngeren, gleich großen
+    Dateien gelesen. Das Fenster *Ziel ist neuer* (größenveränderbar) listet sie mit Pfad relativ zum Ziel (z.B. `/de/Softwareprojekte_DE.html`), Datum
     und Größe auf beiden Seiten. Je Datei entscheidet ein Haken: angehakt = durch die ältere Quelle
     ersetzen, sonst bleibt die neuere im Ziel. *Alle ersetzen* / *Keine ersetzen* setzen alle Haken.
     Bei Textdateien zeigt *Unterschiede …* ein diff (Ziel ↔ Quelle, siehe *Markierte vergleichen*).
