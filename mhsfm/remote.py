@@ -219,16 +219,39 @@ def _gio(*args, timeout=10):
                           env=dict(os.environ, **_ENV), stdin=subprocess.DEVNULL)
 
 
-def local_path(url: str):
-    """Lokaler Pfad einer verbundenen Adresse (Linux: unter gvfs), sonst None."""
-    if IS_WIN:  # der UNC-Pfad ist schon der lokale Pfad
-        return url if os.path.isdir(url) else None
+def _gvfs_path(url: str):
+    """Pfad, unter dem gvfs eine verbundene Adresse zeigen sollte; None, wenn nicht verbunden."""
     try:
         r = _gio("info", "-a", "standard::name", url, timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
     m = re.search(r"^local path: (.+)$", r.stdout, re.M)
-    return m.group(1) if r.returncode == 0 and m and os.path.isdir(m.group(1)) else None
+    return m.group(1) if r.returncode == 0 and m else None
+
+
+def local_path(url: str):
+    """Lokaler Pfad einer verbundenen Adresse (Linux: unter gvfs), sonst None."""
+    if IS_WIN:  # der UNC-Pfad ist schon der lokale Pfad
+        return url if os.path.isdir(url) else None
+    p = _gvfs_path(url)
+    return p if p and os.path.isdir(p) else None
+
+
+def is_stale(url: str) -> bool:
+    """Verbunden, aber das Verzeichnis unter gvfs ist kaputt (z.B. Ein-/Ausgabefehler, `ls` zeigt „??????“).
+
+    Passiert, wenn die Sitzung zum Server abreißt, ohne dass gvfs es merkt: gio kommt noch durch,
+    der Zugriff über /run/user/…/gvfs/… nicht mehr. Abhilfe: trennen und neu verbinden."""
+    if IS_WIN:
+        return False
+    p = _gvfs_path(url)
+    if not p:
+        return False
+    try:
+        os.listdir(p)
+    except OSError:
+        return True
+    return False
 
 
 def _shares_via_gio(host):

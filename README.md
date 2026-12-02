@@ -221,6 +221,17 @@ sollte ebenfalls funktionieren).
   Technisch hängt `gio` (gvfs) die Verbindung ein, die Dateien erscheinen dann unter
   `/run/user/<uid>/gvfs/`. Änderungen, die andere auf dem Server machen, zeigt Strg+R an, weil sie
   dort nicht automatisch gemeldet werden.
+
+  Reißt die Sitzung zum Server ab, ohne dass gvfs es merkt, bleibt die Verbindung bestehen, aber ihr
+  Verzeichnis ist kaputt: `ls /run/user/1000/gvfs/` zeigt es mit `??????????`, jeder Zugriff endet mit
+  „Eingabe-/Ausgabefehler“. Beim Verbinden erkennt der Dateimanager das, trennt die Verbindung einmal und
+  verbindet neu. Im Ausgabebereich steht dann z.B.:
+
+  ```
+  20:31:12 [Homepage] Verbindung besteht, aber ihr Verzeichnis ist nicht lesbar (Sitzung abgerissen?) – trenne und verbinde neu
+  20:31:12 [Homepage] gio mount sftp://<user>@<server>:2222/
+  20:31:14 [Homepage] Verbunden: /run/user/1000/gvfs/sftp:host=<server>,port=2222,user=<user>
+  ```
 - **Kopieren/Verschieben**, auch für mehrere Dateien:
   - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher kopieren (nur neue und
     geänderte)*, *Hierher verknüpfen* (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste

@@ -958,6 +958,64 @@ def _licenses():
     dlg.deleteLater()
 
 
+@check("Netzwerk: kaputtes gvfs-Verzeichnis erkennen, trennen und neu verbinden")
+def _stale_mount():
+    from PySide6.QtCore import QObject, Signal
+    from mhsfm import remote
+    import mhsfm.app as appmod
+    if IS_WIN:  # unter Windows gibt es kein gvfs
+        assert not remote.is_stale(r"\\srv\share")
+        return
+    share = os.path.join(tmp, "stale-share")
+    os.makedirs(share, exist_ok=True)
+    orig = remote._gvfs_path, remote.unmount, remote.Mounter
+    state = {"mounted": True, "broken": True, "unmounts": 0, "mounts": 0}
+
+    def gvfs_path(url):
+        if not state["mounted"]:
+            return None
+        return os.path.join(tmp, "weg") if state["broken"] else share
+
+    def unmount(url):
+        state.update(mounted=False, unmounts=state["unmounts"] + 1)
+        return ""
+
+    class FakeMounter(QObject):
+        finished = Signal(bool, str)
+        output = Signal(str)
+
+        def __init__(self, *a, **k):
+            super().__init__()
+
+        def start(self):
+            state.update(mounted=True, broken=False, mounts=state["mounts"] + 1)
+            QTimer.singleShot(0, lambda: self.finished.emit(True, ""))
+
+        def cancel(self):
+            pass
+    try:
+        remote._gvfs_path = gvfs_path
+        assert remote.is_stale("sftp://x") and remote.local_path("sftp://x") is None
+        remote.unmount, remote.Mounter = unmount, FakeMounter
+        w = appmod.MainWindow([tmp])
+        lines = []
+        w.output.text.connect(lambda t: lines.extend(t.split("\n")))
+        w.connect_remote({"name": "Homepage", "scheme": "sftp", "host": "srv", "user": "u"})
+        for _ in range(30):
+            wait(100)
+            if os.path.normcase(w.active.path) == os.path.normcase(share):
+                break
+        assert state["unmounts"] == 1 and state["mounts"] == 1, state
+        assert os.path.normcase(w.active.path) == os.path.normcase(share), w.active.path
+        assert any("trenne und verbinde neu" in ln for ln in lines), lines
+        assert not remote.is_stale("sftp://x")
+        w.close()
+        w.deleteLater()
+        wait(100)
+    finally:
+        remote._gvfs_path, remote.unmount, remote.Mounter = orig
+
+
 @check("Netzwerkverbindungen: Art hinter dem Namen, SSH-Befehl")
 def _ssh_conn():
     from mhsfm import remote

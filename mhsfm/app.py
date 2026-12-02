@@ -1693,8 +1693,9 @@ class MainWindow(QMainWindow):
             if dlg.result_connect:
                 self.connect_remote(dlg.result_connect)
 
-    def connect_remote(self, conn):
-        """Verbindung herstellen (gio mount) und in der aktiven Ansicht öffnen; SSH öffnet ein Terminal."""
+    def connect_remote(self, conn, repaired=False):
+        """Verbindung herstellen (gio mount) und in der aktiven Ansicht öffnen; SSH öffnet ein Terminal.
+        Ist die Verbindung da, ihr Verzeichnis unter gvfs aber kaputt, wird einmal getrennt und neu verbunden."""
         if conn.get("scheme") == "ssh":
             self.open_ssh_terminal(conn)
             return
@@ -1708,10 +1709,13 @@ class MainWindow(QMainWindow):
             known_pw = remote.saved_password(conn)
         typed_pw = None  # von Hand eingegeben: nach Erfolg im Schlüsselbund aktualisieren
         url = remote.build_url(conn)
+        src = conn.get("name") or conn.get("host") or "Netzwerk"
         path = remote.local_path(url)
         if path:  # schon verbunden
             self.navigate(path)
             return
+        if not repaired and self._repair_stale(src, url):
+            repaired = True
         who = f"{conn.get('user')}@{conn.get('host')}" if conn.get("user") else conn.get("host", "")
         busy = False
 
@@ -1765,6 +1769,9 @@ class MainWindow(QMainWindow):
                 open_when_ready(30)
                 return
             set_busy(False)
+            if msg and not repaired and self._repair_stale(src, url):  # „schon eingehängt“, aber kaputt
+                self.connect_remote(conn, repaired=True)
+                return
             self.output.write(src, f"Verbindung fehlgeschlagen: {msg}" if msg else "Abgebrochen")
             if msg:
                 QMessageBox.warning(self, APP_NAME, f"Verbindung zu {url} fehlgeschlagen:\n\n{msg}")
@@ -1781,16 +1788,36 @@ class MainWindow(QMainWindow):
                     QTimer.singleShot(0, lambda: set_busy(False))
             elif tries > 0:
                 QTimer.singleShot(100, lambda: open_when_ready(tries - 1))
+            elif not repaired and remote.is_stale(url):
+                set_busy(False)
+                if self._repair_stale(src, url):
+                    self.connect_remote(conn, repaired=True)
             else:
                 set_busy(False)
                 why = "" if IS_WIN else " (läuft gvfsd-fuse?)"
                 QMessageBox.warning(self, APP_NAME, f"Verbunden mit {url}, aber das Verzeichnis dazu ist nicht "
                                     f"erschienen{why}.")
-        src = conn.get("name") or conn.get("host") or "Netzwerk"
         mounter.output.connect(lambda text: self.output.write(src, text))
         mounter.finished.connect(done)
         set_busy(True)
         mounter.start()
+
+    def _repair_stale(self, src, url):
+        """Kaputtes gvfs-Verzeichnis einer bestehenden Verbindung: trennen, damit neu verbunden werden kann.
+        Rückgabe: True, wenn getrennt wurde."""
+        if not remote.is_stale(url):
+            return False
+        self.output.write(src, "Verbindung besteht, aber ihr Verzeichnis ist nicht lesbar (Sitzung abgerissen?) "
+                               "– trenne und verbinde neu")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            err = remote.unmount(url)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if err:
+            self.output.write(src, f"Trennen fehlgeschlagen: {err}")
+            return False
+        return True
 
     def open_ssh_terminal(self, conn):
         """Externes Terminal mit `ssh` zum Server; Passwort/Passphrase fragt ssh dort selbst ab."""
