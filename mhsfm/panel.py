@@ -5,7 +5,7 @@ import sys
 import time
 from functools import lru_cache
 
-from PySide6.QtCore import (QDateTime, QDir, QEvent, QFileInfo, QItemSelection, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPoint,
+from PySide6.QtCore import (QDateTime, QDir, QEvent, QFileInfo, QItemSelection, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPersistentModelIndex, QPoint,
                             QPointF, QRect, QRectF, QSize, QSortFilterProxyModel, QStorageInfo, QStringListModel, QTimer,
                             QUrl, Qt, Signal, SignalInstance)
 from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QMouseEvent,
@@ -85,7 +85,8 @@ class HiddenFilter(QSortFilterProxyModel):
         source.setParent(self)  # wird mit dem Filter gelöscht
         self._src = source
         self.show_hidden = show_hidden
-        self.pinned = ""  # dieses Verzeichnis und seine Eltern immer zeigen (auch wenn versteckt)
+        self.pinned = ""  # dieses Verzeichnis und seine Eltern immer zeigen (auch wenn versteckt) …
+        self._pinned_chain = []  # … als Einträge des Dateimodells (QPersistentModelIndex)
         self.setSourceModel(source)
 
     @property
@@ -102,12 +103,13 @@ class HiddenFilter(QSortFilterProxyModel):
     def filterAcceptsRow(self, row, parent):
         if self.show_hidden:
             return True
-        info = self._src.fileInfo(self._src.index(row, 0, parent))
-        if not is_hidden(info):
+        idx = self._src.index(row, 0, parent)
+        if not is_hidden(self._src.fileInfo(idx)):
             return True
-        # ein verstecktes Verzeichnis, das gerade angezeigt wird (oder auf dem Weg dorthin liegt)
-        p = info.absoluteFilePath().rstrip("/")
-        return bool(self.pinned) and (self.pinned == p or self.pinned.startswith(p + "/"))
+        # ein verstecktes Verzeichnis, das gerade angezeigt wird oder auf dem Weg dorthin liegt (Windows: der
+        # Temp-Ordner liegt unter dem versteckten AppData). Verglichen werden Einträge des Modells, nicht
+        # Pfadtexte – unter Windows gibt es Kurznamen (RUNNER~1) und Groß-/Kleinschreibung.
+        return any(p == idx for p in self._pinned_chain)
 
     def pin(self, path):
         """Verzeichnis, das angezeigt wird: bleibt samt Eltern sichtbar – wie beim QFileSystemModel, dessen
@@ -117,6 +119,12 @@ class HiddenFilter(QSortFilterProxyModel):
         if path == self.pinned:
             return
         old, self.pinned = self.pinned, path
+        chain = []
+        idx = self._src.index(path) if path else QModelIndex()
+        while idx.isValid():
+            chain.append(QPersistentModelIndex(idx))
+            idx = idx.parent()
+        self._pinned_chain = chain
         if not self.show_hidden and (_has_hidden_part(old) or _has_hidden_part(path)):
             self.invalidateFilter()
 
