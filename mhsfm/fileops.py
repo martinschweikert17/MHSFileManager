@@ -28,8 +28,12 @@ def is_newer(src: str, dst: str) -> bool:
 
 
 def older_sources(src: str, dst: str) -> list:
-    """Paare (quelle, ziel), bei denen die vorhandene Zieldatei neuer ist als die Quelle – für die Nachfrage bei
-    „nur neue und geänderte“. Geht in Ordner hinein, die es auf beiden Seiten gibt."""
+    """Paare (quelle, ziel), bei denen die vorhandene Zieldatei neuer ist als die Quelle UND eine andere Größe
+    hat – für die Nachfrage bei „nur neue und geänderte“. Geht in Ordner hinein, die es auf beiden Seiten gibt.
+
+    Nur „neuer“ reicht nicht: Nach einem Upload (gvfs/SFTP übernimmt die Änderungszeit nicht) ist jede
+    hochgeladene Datei im Ziel jünger als ihre unveränderte Quelle. Das ist normal und kein Grund zu fragen.
+    Gleich groß gilt als derselbe Inhalt (Inhalte zu vergleichen hieße, alles über das Netz zu lesen)."""
     found = []
     try:
         if os.path.isdir(src) and not os.path.islink(src):
@@ -38,7 +42,8 @@ def older_sources(src: str, dst: str) -> list:
                     for e in it:
                         found += older_sources(e.path, os.path.join(dst, e.name))
         elif os.path.lexists(dst) and not (os.path.isdir(dst) and not os.path.islink(dst)):
-            if os.lstat(dst).st_mtime > os.lstat(src).st_mtime + MTIME_SLACK:
+            s, d = os.lstat(src), os.lstat(dst)
+            if d.st_mtime > s.st_mtime + MTIME_SLACK and d.st_size != s.st_size:
                 found.append((src, dst))
     except OSError:
         pass

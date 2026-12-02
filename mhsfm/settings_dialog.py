@@ -126,6 +126,13 @@ class SettingsDialog(QDialog):
         self.claude.setPlaceholderText("leer = claude   (z.B. claude --continue)")
         f2.addRow("Externes Terminal (F9):", self.terminal)
         f2.addRow("Befehl im Terminal (Shift+F9):", self.claude)
+        from .diff import diff_command
+        self.diff = QLineEdit(diff_command(s))
+        self.diff.setPlaceholderText("leer = eingebauter Vergleich   (z.B. diff -u, meld, kdiff3, WinMergeU)")
+        self.diff.setToolTip("Programm für „Markierte vergleichen“. Die beiden Dateien werden angehängt, oder an "
+                             "den Stellen {a} und {b} eingesetzt.\nTextausgabe (diff) erscheint farbig in einem "
+                             "Fenster, grafische Programme zeigen ihr eigenes.")
+        f2.addRow("Vergleichen (diff):", self.diff)
         pl.addLayout(f2)
 
         box = QGroupBox("Öffnen mit (Enter / Doppelklick)")
@@ -224,5 +231,6 @@ class SettingsDialog(QDialog):
         s.setValue("editor_cmd", self.editor.text().strip())
         s.setValue("terminal_cmd", self.terminal.text().strip())
         s.setValue("claude_cmd", self.claude.text().strip())
+        s.setValue("diff_cmd", self.diff.text().strip())
         save_rules(s, self.rules())
         super().accept()

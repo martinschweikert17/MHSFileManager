@@ -179,23 +179,81 @@ def ask(src, dst, op, remaining, parent):
     return dlg.choice, dlg.apply_all
 
 
-def ask_older(pairs, parent):
-    """„Hierher kopieren (nur neue und geänderte)“: Im Ziel sind Dateien neuer als die Quelle. Einmal für alle
-    nachfragen. pairs: Liste von (quelle, ziel). Rückgabe: REPLACE (trotzdem ersetzen), SKIP oder CANCEL."""
-    from PySide6.QtWidgets import QMessageBox
-    n = len(pairs)
-    names = [_native(dst) for _src, dst in pairs[:10]] + (["…"] if n > 10 else [])
-    box = QMessageBox(QMessageBox.Question, "Ziel ist neuer",
-                      (f"Im Ziel ist die Datei <b>„{os.path.basename(pairs[0][1])}“</b> neuer als die Quelle."
-                       if n == 1 else f"Im Ziel sind <b>{n} Dateien</b> neuer als die Quelle."), parent=parent)
-    box.setInformativeText("Sollen sie trotzdem durch die älteren ersetzt werden? Alle anderen neuen und "
-                           "geänderten Dateien werden auf jeden Fall kopiert.")
-    box.setDetailedText("\n".join(names))
-    keep = box.addButton("Neuere behalten", QMessageBox.AcceptRole)
-    replace = box.addButton("Durch ältere ersetzen", QMessageBox.DestructiveRole)
-    cancel = box.addButton("Abbrechen", QMessageBox.RejectRole)
-    box.setDefaultButton(keep)
-    box.setEscapeButton(cancel)
-    run_modal(box)
-    clicked = box.clickedButton()
-    return REPLACE if clicked is replace else SKIP if clicked is keep else CANCEL
+class OlderDialog(QDialog):
+    """„Hierher kopieren (nur neue und geänderte)“: Im Ziel sind Dateien neuer als die Quelle. Liste mit einer
+    Entscheidung je Datei (Haken = durch die ältere Quelle ersetzen), bei Textdateien mit „Unterschiede …“."""
+
+    def __init__(self, pairs, dest, settings, parent=None):
+        from PySide6.QtWidgets import QDialogButtonBox, QHeaderView, QTreeWidget, QTreeWidgetItem
+        from . import diff
+        super().__init__(parent)
+        self.pairs = pairs
+        self.setWindowTitle("Ziel ist neuer")
+        self.setSizeGripEnabled(True)
+        lay = QVBoxLayout(self)
+        n = len(pairs)
+        msg = QLabel((f"Im Ziel <b>{_native(dest)}</b> ist eine Datei neuer als die Quelle." if n == 1 else
+                      f"Im Ziel <b>{_native(dest)}</b> sind <b>{n} Dateien</b> neuer als die Quelle.")
+                     + "<br>Angehakte werden durch die ältere Quelle ersetzt, die übrigen bleiben, wie sie sind. "
+                     "Alle anderen neuen und geänderten Dateien werden auf jeden Fall kopiert.")
+        msg.setWordWrap(True)
+        lay.addWidget(msg)
+        self.tree = QTreeWidget()
+        self.tree.setRootIsDecorated(False)
+        self.tree.setHeaderLabels(["Datei", "Im Ziel", "Quelle", ""])
+        self.tree.setSelectionMode(QTreeWidget.NoSelection)
+        loc = QLocale()
+
+        def when(p):
+            info = QFileInfo(p)
+            return f"{loc.toString(info.lastModified(), QLocale.ShortFormat)}, {human_size(info.size())}"
+        self.items = []
+        for src, dst in pairs:
+            try:
+                rel = os.sep + os.path.relpath(dst, dest)
+            except ValueError:
+                rel = dst
+            it = QTreeWidgetItem([rel, when(dst), when(src), ""])
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(0, Qt.Unchecked)
+            it.setToolTip(0, _native(dst))
+            self.tree.addTopLevelItem(it)
+            self.items.append(it)
+            if diff.is_text(src) and diff.is_text(dst):
+                b = QPushButton("Unterschiede …")
+                b.setAutoDefault(False)
+                b.clicked.connect(lambda _=False, s=src, d=dst, r=rel: diff.compare(
+                    d, s, settings, self, f"Ziel {r}", f"Quelle {_native(s)}"))
+                self.tree.setItemWidget(it, 3, b)
+        h = self.tree.header()
+        h.setSectionResizeMode(0, QHeaderView.Stretch)
+        for c in (1, 2, 3):
+            h.setSectionResizeMode(c, QHeaderView.ResizeToContents)
+        lay.addWidget(self.tree, 1)
+        row = QHBoxLayout()
+        for text, state in (("Alle ersetzen", Qt.Checked), ("Keine ersetzen", Qt.Unchecked)):
+            b = QPushButton(text)
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _=False, st=state: [i.setCheckState(0, st) for i in self.items])
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        buttons = QDialogButtonBox()
+        ok = buttons.addButton("Kopieren", QDialogButtonBox.AcceptRole)
+        ok.setDefault(True)
+        buttons.addButton("Abbrechen", QDialogButtonBox.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+        self.resize(820, min(640, 220 + 30 * n))
+
+    def chosen(self):
+        """Ziele, die trotzdem ersetzt werden sollen."""
+        return [dst for (_src, dst), it in zip(self.pairs, self.items) if it.checkState(0) == Qt.Checked]
+
+
+def ask_older(pairs, dest, settings, parent):
+    """Fragt je Datei nach. Rückgabe: Liste der trotzdem zu ersetzenden Ziele, None = abbrechen."""
+    dlg = OlderDialog(pairs, dest, settings, parent)
+    ok = run_modal(dlg)
+    return dlg.chosen() if ok else None

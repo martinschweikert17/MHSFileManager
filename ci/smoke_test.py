@@ -695,11 +695,13 @@ def _conflicts():
         for root, files in ((src, {"sync/alt/tief/neu.txt": ("neu", old),          # fehlt im Ziel
                                    "sync/alt/geaendert.txt": ("neu", new),         # Quelle neuer
                                    "sync/alt/gleich.txt": ("gleich", mid),         # unverändert
-                                   "sync/alt/aelter.txt": ("quelle", old),         # Quelle älter
+                                   "sync/alt/aelter.txt": ("quelle", old),         # Quelle älter, anders
+                                   "sync/hochgeladen.txt": ("seite", old),         # früher hochgeladen
                                    "sync/groesse.txt": ("andere Größe", mid)}),     # gleiche Zeit, andere Größe
                             (dst, {"sync/alt/geaendert.txt": ("alt", mid),
                                    "sync/alt/gleich.txt": ("gleich", mid),
                                    "sync/alt/aelter.txt": ("ziel", new),
+                                   "sync/hochgeladen.txt": ("seite", new),  # Ziel jünger, gleich: nicht fragen
                                    "sync/groesse.txt": ("klein", mid)})):
             for rel, (text, t) in files.items():
                 put(root, rel, text, t)
@@ -712,7 +714,7 @@ def _conflicts():
         appmod.ask_conflict = lambda *a: (_ for _ in ()).throw(AssertionError("kein Konfliktdialog erwartet"))
         older_asked = []
         orig_older = conflict.ask_older
-        conflict.ask_older = lambda pairs, parent: older_asked.append(len(pairs)) or conflict.SKIP
+        conflict.ask_older = lambda pairs, dest, settings, parent: older_asked.append(len(pairs)) or []
         # Ziel als Netzlaufwerk ausgeben: dann wird jede Datei im Ausgabebereich protokolliert
         appmod.remote.entry_for = lambda p: (dst, "test@server (SFTP)") if is_inside(p, dst) else None
         lines = []
@@ -730,15 +732,16 @@ def _conflicts():
                 "hochgeladen: " + os.path.join("sync", "alt", "geaendert.txt"),
                 "hochgeladen: " + os.path.join("sync", "groesse.txt"),
                 "übersprungen (nicht neuer): " + os.path.join("sync", "alt", "gleich.txt"),
-                "übersprungen (nicht neuer): " + os.path.join("sync", "alt", "aelter.txt")}
+                "übersprungen (nicht neuer): " + os.path.join("sync", "alt", "aelter.txt"),
+                "übersprungen (nicht neuer): " + os.path.join("sync", "hochgeladen.txt")}
         assert set(log[1:-1]) == want, log
-        assert log[-1] == "Fertig: 3 hochgeladen, 2 übersprungen", log
+        assert log[-1] == "Fertig: 3 hochgeladen, 3 übersprungen", log
         got = {rel: read(os.path.join("sync", *rel.split("/"))) for rel in
                ("alt/tief/neu.txt", "alt/geaendert.txt", "alt/gleich.txt", "alt/aelter.txt", "groesse.txt")}
         assert got == {"alt/tief/neu.txt": "neu", "alt/geaendert.txt": "neu", "alt/gleich.txt": "gleich",
                        "alt/aelter.txt": "ziel", "groesse.txt": "andere Größe"}, got
         # Nachfrage „Ziel ist neuer“ mit „Durch ältere ersetzen“ beantwortet: dann auch die ältere Datei
-        conflict.ask_older = lambda pairs, parent: conflict.REPLACE
+        conflict.ask_older = lambda pairs, dest, settings, parent: [d for _s, d in pairs]
         w.run_op("copy", [os.path.join(src, "sync")], dst, newer=True)
         for _ in range(50):
             wait(100)
@@ -746,12 +749,86 @@ def _conflicts():
                 break
         assert read(os.path.join("sync", "alt", "aelter.txt")) == "quelle"
         conflict.ask_older = orig_older
+        # Rückfrage „Ziel ist neuer“: relativer Pfad, Unterschiede bei Textdateien, Entscheidung je Datei
+        pairs = [(os.path.join(src, "a.txt"), os.path.join(dst, "a.txt")),
+                 (os.path.join(src, "foto.png"), os.path.join(dst, "foto.png"))]
+        dlg = conflict.OlderDialog(pairs, dst, w.settings, w)
+        assert dlg.items[0].text(0) == os.sep + "a.txt", dlg.items[0].text(0)
+        assert dlg.tree.itemWidget(dlg.items[0], 3) and not dlg.tree.itemWidget(dlg.items[1], 3)
+        assert dlg.chosen() == []
+        dlg.items[1].setCheckState(0, appmod.Qt.Checked)
+        assert dlg.chosen() == [os.path.join(dst, "foto.png")]
+        dlg.deleteLater()
     finally:
         appmod.ask_conflict = orig
         appmod.remote.entry_for = orig_entry
         w.close()
         w.deleteLater()
         wait(100)
+
+
+@check("Markierte vergleichen: zwei Textdateien, eingebaut und externes diff")
+def _compare():
+    import mhsfm.app as appmod
+    from PySide6.QtCore import QItemSelectionModel
+    from mhsfm import diff
+    d1, d2 = os.path.join(tmp, "cmp1"), os.path.join(tmp, "cmp2")
+    for d in (d1, d2):
+        os.makedirs(d)
+    for path, text in ((os.path.join(d1, "a.html"), "<p>eins</p>\n<p>zwei</p>\n"),
+                       (os.path.join(d1, "b.html"), "<p>eins</p>\n<p>drei</p>\n"),
+                       (os.path.join(d2, "c.txt"), "<p>eins</p>\n<p>zwei</p>\n")):
+        with open(path, "w") as f:
+            f.write(text)
+    with open(os.path.join(d1, "bild.bin"), "wb") as f:
+        f.write(bytes(range(256)))
+    assert diff.is_text(os.path.join(d1, "a.html")) and not diff.is_text(os.path.join(d1, "bild.bin"))
+    out = diff.builtin_diff(os.path.join(d1, "a.html"), os.path.join(d1, "b.html"), "links", "rechts")
+    assert "--- links" in out and "-<p>zwei</p>" in out and "+<p>drei</p>" in out, out
+    w = appmod.MainWindow([d1, d2])
+    w.show()
+    wait(400)
+    assert diff.diff_command(w.settings) == ("" if sys.platform.startswith("win") else "diff -u")
+
+    def mark(panel, names):
+        panel.view.clearSelection()
+        for n in names:
+            panel.view.selectionModel().select(panel.model.index(os.path.join(panel.path, n)),
+                                               QItemSelectionModel.Select | QItemSelectionModel.Rows)
+    a, b, c = (os.path.join(d1, "a.html"), os.path.join(d1, "b.html"), os.path.join(d2, "c.txt"))
+    w.set_active(w.panels[0])
+    mark(w.panels[0], ["a.html", "b.html"])
+    mark(w.panels[1], [])
+    assert [os.path.basename(x) for x in w.compare_pair()] == ["a.html", "b.html"]
+    mark(w.panels[0], ["a.html", "bild.bin"])
+    assert w.compare_pair() is None  # keine Textdatei
+    mark(w.panels[0], ["b.html"])
+    mark(w.panels[1], ["c.txt"])
+    w.set_active(w.panels[1])
+    assert w.compare_pair() == [b, c], w.compare_pair()  # linke Liste zuerst, auch wenn die rechte aktiv ist
+    # eingebauter Vergleich (diff_cmd leer) und externes Programm: Fenster mit der Ausgabe
+    def windows():
+        return [x for x in QApplication.topLevelWidgets() if isinstance(x, diff.DiffWindow) and x.isVisible()]
+    w.settings.setValue("diff_cmd", "")
+    w.compare_marked()
+    wait(100)
+    assert windows() and "+<p>zwei</p>" in windows()[-1].view.toPlainText()
+    for x in windows():
+        x.close()
+    if shutil.which("diff"):
+        w.settings.setValue("diff_cmd", "diff -u")
+        w.compare_marked()
+        for _ in range(30):
+            wait(100)
+            if windows():
+                break
+        assert windows() and "-<p>drei</p>" in windows()[-1].view.toPlainText()
+        for x in windows():
+            x.close()
+    w.settings.remove("diff_cmd")
+    w.close()
+    w.deleteLater()
+    wait(100)
 
 
 @check("Symbolischer Link ins Leere: rot, ohne Größe, eigener Typ")

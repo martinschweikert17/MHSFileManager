@@ -215,22 +215,33 @@ sollte ebenfalls funktionieren).
 - **Kopieren/Verschieben**, auch für mehrere Dateien:
   - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher kopieren (nur neue und
     geänderte)*, *Hierher verknüpfen* (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste
-    ist „Verschieben“ vorausgewählt. Die Rückfrage lässt sich in den Einstellungen abschalten. Dann kopiert Drag & Drop direkt, mit
-    Shift wird verschoben.
-  - F5 / F6 kopiert bzw. verschiebt ins andere Fenster
+    ist „Verschieben“ vorausgewählt. Die Rückfrage lässt sich in den Einstellungen abschalten. Dann
+    kopiert Drag & Drop direkt, mit Shift wird verschoben.
+  - F5 / F6 kopiert bzw. verschiebt ins andere Fenster. Die Rückfrage bei F5 bietet *Kopieren*, *Nur neue
+    und geänderte* und *Abbrechen*.
   - Strg+C / Strg+X / Strg+V über die Zwischenablage (kompatibel mit KDE/GNOME-Dateimanagern)
-  - **Hierher kopieren (nur neue und geänderte)** (Drag & Drop): legt ohne Rückfrage los. Fehlende
+  - **Nur neue und geänderte kopieren**: *Hierher kopieren (nur neue und geänderte)* beim Drag & Drop,
+    *Nur neue und geänderte* in der Rückfrage bei F5, *Kopieren ins andere Fenster (nur neue und
+    geänderte)* im Kontextmenü und im Menü *Datei*. Gedacht z.B. für den Upload von Homepage-Dateien.
+    Es geht ohne Rückfrage los. Fehlende
     Dateien kommen dazu. Eine vorhandene Datei wird nur ersetzt, wenn die neue jünger ist oder bei
     gleichem Datum (±2 s, wegen FAT/exFAT) eine andere Größe hat, unveränderte werden übersprungen.
     Verglichen wird nur bei Dateien: In Ordner wird immer hineingeschaut, auch wenn der Ordner selbst alt
     oder unverändert ist, denn sein Datum sagt nichts über die Dateien darin.
-    Nachgefragt wird nur, wenn im Ziel Dateien **neuer** sind als die Quelle: einmal für alle, mit der
-    Liste unter *Details*. *Neuere behalten* (vorausgewählt) überspringt sie, *Durch ältere ersetzen*
-    kopiert sie trotzdem, *Abbrechen* kopiert gar nichts.
+    Nachgefragt wird nur, wenn eine Datei im Ziel **neuer ist und eine andere Größe hat**, also vermutlich
+    dort geändert wurde. Dass hochgeladene Dateien im Ziel jünger sind als ihre unveränderte Quelle, ist normal
+    (SFTP/gvfs übernimmt die Änderungszeit nicht) und kein Grund für eine Frage: Sie werden still
+    übersprungen. Das Fenster *Ziel ist neuer*
+    (größenveränderbar) listet sie mit Pfad relativ zum Ziel (z.B. `/de/Softwareprojekte_DE.html`), Datum
+    und Größe auf beiden Seiten. Je Datei entscheidet ein Haken: angehakt = durch die ältere Quelle
+    ersetzen, sonst bleibt die neuere im Ziel. *Alle ersetzen* / *Keine ersetzen* setzen alle Haken.
+    Bei Textdateien zeigt *Unterschiede …* ein diff (Ziel ↔ Quelle, siehe *Markierte vergleichen*).
+    *Kopieren* legt los, *Abbrechen* kopiert gar nichts.
 
-    Beispiel: Ordner `Fotos` auf einen USB-Stick ziehen, auf dem schon eine ältere Sicherung liegt →
-    *Hierher kopieren (nur neue und geänderte)*. Neu dazugekommene Bilder, auch tief in
-    `Fotos/2024/Rom/`, werden kopiert, bearbeitete ersetzt, unveränderte übersprungen.
+    Beispiel: Ordner `Homepage` per SFTP-Verbindung auf den Server ziehen → *Hierher kopieren (nur neue
+    und geänderte)*. Lokal geänderte Seiten, auch tief in `de/`, werden hochgeladen, unveränderte
+    übersprungen. Wurde eine Seite auf dem Server geändert, erscheint sie in *Ziel ist neuer*;
+    *Unterschiede …* zeigt, was dort anders ist.
   - **Ziel existiert schon** (gilt für Drag & Drop, F5/F6 und Einfügen): Für jedes betroffene Element
     erscheint eine Rückfrage, die vorhandene und neue Version nebeneinander zeigt. Bei Bildern sind das
     Vorschaubilder mit den Maßen (z.B. „4032 × 3024 Pixel“), sonst Symbole. Darunter stehen Größe und
@@ -242,6 +253,14 @@ sollte ebenfalls funktionieren).
     - Vorausgewählt ist *Überspringen*, Esc bricht ab, ohne etwas zu kopieren.
     - Mit *Für alle weiteren … übernehmen* gilt die Antwort für alle übrigen Dateien bzw. Ordner mit
       vorhandenem Ziel dieses Vorgangs.
+  - **Markierte vergleichen** (Kontextmenü, *Datei*): erscheint im Kontextmenü, wenn genau zwei
+    Textdateien markiert sind, in einer Liste oder je eine in beiden Listen. Das Vergleichsprogramm ist unter
+    *Optionen → Einstellungen → Programme → Vergleichen (diff)* einstellbar. Standard unter Linux ist
+    `diff -u`, unter Windows leer: Dann vergleicht der Dateimanager selbst (gleiche Ausgabe wie `diff -u`).
+    Die beiden Dateien werden angehängt oder bei `{a}` und `{b}` eingesetzt. Textausgabe erscheint farbig
+    in einem eigenen Fenster (rot = nur links, grün = nur rechts), grafische Programme zeigen ihr eigenes.
+    Gleiche Dateien meldet ein Hinweis, ohne das Programm zu starten.
+    Beispiele: `diff -u`, `meld`, `kdiff3`, `"C:\Program Files\WinMerge\WinMergeU.exe" /u {a} {b}`.
   - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
     (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Ordner an, wie Kopieren und Einfügen in einem
     Schritt. Ordner werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
@@ -641,6 +660,7 @@ Das Programm läuft auch unter Windows (Programmdatei mit `python build.py` unte
 | Archive 7z/RAR/ISO | Paket `p7zip-full` | 7-Zip installieren (wird unter `C:\Program Files\7-Zip` gefunden) |
 | Programme starten (Doppelklick) | ELF-Dateien und Skripte (mit Rückfrage) | übernimmt Windows (`.exe`, `.bat` …) |
 | Externes Terminal (F9) | konsole, gnome-terminal … | Windows Terminal, sonst `cmd` |
+| Markierte vergleichen | `diff -u` (einstellbar) | eingebauter Vergleich, oder z.B. WinMerge eintragen |
 
 **Beispiel: Synology unter Windows.** *Netzwerk → Verbindungen … → Neu*, Art *SMB*, Server `diskstation`,
 Freigabe `home` (oder leer lassen und *Freigaben abrufen …*), Benutzer `martin`, Passwort im Schlüsselbund

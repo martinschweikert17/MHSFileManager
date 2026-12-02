@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QToolButton,
                                QVBoxLayout, QWidget)
 
-from . import APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, conflict, descriptions, desktop_entry, filetype, remote
+from . import (APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, conflict, descriptions, desktop_entry, diff, filetype,
+               remote)
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -464,6 +465,9 @@ class MainWindow(QMainWindow):
 
         self.a_open = A("Öffnen", self.open_selected, None, local=True)
         self.a_copy_to = A("Kopieren ins andere Fenster", lambda: self.op_to_other("copy"), "F5", local=True)
+        self.a_copy_newer = A("Kopieren ins andere Fenster (nur neue und geänderte)",
+                              lambda: self.op_to_other("copy", newer=True), None, local=True)
+        self.a_compare = A("Markierte vergleichen", self.compare_marked, None, local=True)
         self.a_move_to = A("Verschieben ins andere Fenster", lambda: self.op_to_other("move"), "F6", local=True)
         self.a_mkdir = A("Neuer Ordner …", self.mkdir, "F7", S.SP_FileDialogNewFolder, local=True)
         self.a_rename = A("Umbenennen …", self.rename, "F2", local=True)
@@ -503,7 +507,8 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
         for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_multi_rename,
-                  self.a_duplicate, self.a_desc, self.a_copy_to, self.a_move_to, None, self.a_pack, self.a_unpack, None,
+                  self.a_duplicate, self.a_desc, self.a_copy_to, self.a_copy_newer, self.a_move_to, self.a_compare,
+                  None, self.a_pack, self.a_unpack, None,
                   self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, self.a_claude, None, self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Bearbeiten")
@@ -1139,15 +1144,46 @@ class MainWindow(QMainWindow):
                     "Entwicklermodus nötig.") if IS_WIN else ""
             QMessageBox.warning(self, APP_NAME, "Verknüpfung fehlgeschlagen:\n" + "\n".join(errors) + hint)
 
-    def op_to_other(self, op):
+    def op_to_other(self, op, newer=False):
+        """F5/F6: nachfragen und ins andere Fenster kopieren bzw. verschieben. F5 bietet zusätzlich „Nur neue und
+        geänderte“ an; aus dem Menü (newer=True) geht es ohne Rückfrage los."""
         paths = self._focused_paths()
         dest = self.other_panel().path
         if not paths or not dest:
             return
+        if newer:
+            self.run_op(op, paths, dest, newer=True)
+            return
         verb = "kopieren" if op == "copy" else "verschieben"
         what = native(paths[0]) if len(paths) == 1 else f"{len(paths)} Elemente"
-        if QMessageBox.question(self, APP_NAME, f"{what}\nnach {native(dest)} {verb}?") == QMessageBox.Yes:
-            self.run_op(op, paths, dest)
+        box = QMessageBox(QMessageBox.Question, APP_NAME, f"{what}\nnach {native(dest)} {verb}?", parent=self)
+        yes = box.addButton("Kopieren" if op == "copy" else "Verschieben", QMessageBox.YesRole)
+        only_new = box.addButton("Nur neue und geänderte", QMessageBox.YesRole) if op == "copy" else None
+        box.addButton("Abbrechen", QMessageBox.RejectRole)
+        box.setDefaultButton(yes)
+        run_modal(box)
+        if box.clickedButton() in (yes, only_new):
+            self.run_op(op, paths, dest, newer=box.clickedButton() is only_new)
+
+    def compare_pair(self):
+        """Zwei markierte Textdateien – beide in der aktiven Liste oder je eine in beiden Listen – sonst None.
+        Reihenfolge: links/oben bzw. in der Liste weiter oben zuerst."""
+        mine, other = self.active.marked_files(), self.other_panel().marked_files()
+        if len(mine) == 2 and len(other) != 1:
+            pair = mine
+        elif len(mine) == 1 and len(other) == 1:
+            pair = [mine[0], other[0]] if self.active is self.panels[0] else [other[0], mine[0]]
+        else:
+            return None
+        return pair if all(diff.is_text(p) for p in pair) else None
+
+    def compare_marked(self):
+        pair = self.compare_pair()
+        if not pair:
+            QMessageBox.information(self, APP_NAME, "Bitte genau zwei Textdateien markieren – in einer Liste "
+                                    "oder je eine in beiden Listen.")
+            return
+        diff.compare(pair[0], pair[1], self.settings, self, native(pair[0]), native(pair[1]))
 
     def run_op(self, op, sources, dest, newer=False):
         """newer: „nur neue und geänderte“ – ohne Konfliktdialog loslegen; vorhandene Dateien nur ersetzen,
@@ -1181,11 +1217,9 @@ class MainWindow(QMainWindow):
         if newer:
             older = [pair for job in jobs for pair in older_sources(job[0], job[1])]
             if older:
-                choice = conflict.ask_older(older, self)
-                if choice == conflict.CANCEL:
+                force = conflict.ask_older(older, dest, self.settings, self)
+                if force is None:
                     return
-                if choice == conflict.REPLACE:
-                    force = [dst for _src, dst in older]
         remembered = {}  # Art (Ordner/Datei) → Entscheidung für alle weiteren
         for i, (src, target) in enumerate(conflicts):
             kind = is_dir_pair(src, target)
@@ -1407,8 +1441,10 @@ class MainWindow(QMainWindow):
             for a in (self.a_name, self.a_full, self.a_dir):
                 m.addAction(a)
             m.addSeparator()
+            if self.compare_pair():
+                m.addAction(self.a_compare)
             for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_copy_to,
-                      self.a_move_to,
+                      self.a_copy_newer, self.a_move_to,
                       self.a_pack, None, self.a_rename, self.a_multi_rename, self.a_trash, self.a_delete):
                 if a is self.a_multi_rename and len(panel.view.selectionModel().selectedRows(0)) < 2:
                     continue  # nur bei mehreren markierten Einträgen
@@ -2042,7 +2078,7 @@ Strg+Z\tBeschreibung der markierten Einträge bearbeiten
 Strg+Shift+A\talle Markierungen löschen
 Strg+Shift+D\tmarkierte Einträge duplizieren (Kopie im selben Ordner)
 Strg+Shift+O\tAusgabebereich ein/aus
-F5 / F6\tins andere Fenster kopieren / verschieben
+F5 / F6\tins andere Fenster kopieren (auch „nur neue und geänderte“) / verschieben
 Drag & Drop\tkopieren (mit Shift: verschieben)
 Strg+C / Strg+X / Strg+V\tZwischenablage
 F2\tumbenennen
