@@ -472,6 +472,15 @@ def _layout_pairs():
     w.panels[1].set_path(tmp)
     entry.trigger()
     assert appmod.same_dir(w.panels[0].path, a) and appmod.same_dir(w.panels[1].path, b)
+    # Strg+D bietet die Paare unter den Lesezeichen an, mit a…z wählbar
+    shown = []
+    orig = appmod.run_modal
+    appmod.run_modal = lambda m, *x: shown.extend(act.text() for act in m.actions()) or 0
+    try:
+        w.show_bookmark_popup()
+    finally:
+        appmod.run_modal = orig
+    assert "&a  Mein Paar" in shown, shown
     w.panels[0].set_path(tmp)
     w.settings.setValue("restore_dirs", True)
     w.close()
@@ -650,7 +659,7 @@ def _conflicts():
     orig, orig_entry = appmod.ask_conflict, appmod.remote.entry_for
     from mhsfm.fileops import is_inside
     appmod.ask_conflict = lambda s, t, op, left, parent: (asked.append(os.path.basename(t))
-                                                          or (answers[os.path.basename(t)], False, False))
+                                                          or (answers[os.path.basename(t)], False))
     try:
         w.run_op("copy", [os.path.join(src, n) for n in ("foto.png", "a.txt", "b.txt", "ordner")], dst)
         for _ in range(50):
@@ -667,14 +676,15 @@ def _conflicts():
         assert read(os.path.join("ordner", "x.txt")) == "alt"
         assert os.path.isfile(os.path.join(dst, "ordner", "nur_neu.txt"))
         # Abbrechen: gar nichts kopieren
-        appmod.ask_conflict = lambda *a: (conflict.CANCEL, False, False)
+        appmod.ask_conflict = lambda *a: (conflict.CANCEL, False)
         with open(os.path.join(src, "c.txt"), "w") as f:
             f.write("c")
         w.run_op("copy", [os.path.join(src, "c.txt"), os.path.join(src, "a.txt")], dst)
         wait(300)
         assert not os.path.exists(os.path.join(dst, "c.txt"))
 
-        # „Nur neue oder geänderte Dateien“: auch in alte, unveränderte Unterordner hineinschauen
+        # „Hierher kopieren (nur neue und geänderte)“: ohne Konfliktdialog, auch in alte, unveränderte
+        # Unterordner hineinschauen
         old, mid, new = 1_000_000_000, 1_500_000_000, 1_700_000_000
         def put(root, rel, text, t):
             p = os.path.join(root, *rel.split("/"))
@@ -696,23 +706,24 @@ def _conflicts():
             for d in ("sync/alt/tief", "sync/alt", "sync"):  # Ordner selbst alt: Datum sagt nichts
                 if os.path.isdir(os.path.join(root, d)):
                     os.utime(os.path.join(root, d), (old, old))
-        dlg = conflict.ConflictDialog(os.path.join(src, "sync"), os.path.join(dst, "sync"), "copy", 0)
-        dlg.newer_box.setChecked(True)
-        assert "nur neue" in dlg.buttons[conflict.MERGE_REPLACE].text()
-        dlg._choose(conflict.MERGE_REPLACE)
-        assert dlg.only_newer
-        dlg.deleteLater()
-        appmod.ask_conflict = lambda *a: (conflict.MERGE_REPLACE, False, True)
+        from mhsfm.fileops import older_sources
+        assert older_sources(os.path.join(src, "sync"), os.path.join(dst, "sync")) == [
+            (os.path.join(src, "sync", "alt", "aelter.txt"), os.path.join(dst, "sync", "alt", "aelter.txt"))]
+        appmod.ask_conflict = lambda *a: (_ for _ in ()).throw(AssertionError("kein Konfliktdialog erwartet"))
+        older_asked = []
+        orig_older = conflict.ask_older
+        conflict.ask_older = lambda pairs, parent: older_asked.append(len(pairs)) or conflict.SKIP
         # Ziel als Netzlaufwerk ausgeben: dann wird jede Datei im Ausgabebereich protokolliert
         appmod.remote.entry_for = lambda p: (dst, "test@server (SFTP)") if is_inside(p, dst) else None
         lines = []
         w.output.text.connect(lambda t: lines.extend(t.split("\n")))
-        w.run_op("copy", [os.path.join(src, "sync")], dst)
+        w.run_op("copy", [os.path.join(src, "sync")], dst, newer=True)
         for _ in range(50):
             wait(100)
             if not w.ops:
                 break
         wait(100)
+        assert older_asked == [1], older_asked
         log = [ln.split("] ", 1)[1] for ln in lines if "[test@server (SFTP)]" in ln]
         assert log[0].startswith("Kopiere nach "), log
         want = {"hochgeladen: " + os.path.join("sync", "alt", "tief", "neu.txt"),
@@ -726,6 +737,15 @@ def _conflicts():
                ("alt/tief/neu.txt", "alt/geaendert.txt", "alt/gleich.txt", "alt/aelter.txt", "groesse.txt")}
         assert got == {"alt/tief/neu.txt": "neu", "alt/geaendert.txt": "neu", "alt/gleich.txt": "gleich",
                        "alt/aelter.txt": "ziel", "groesse.txt": "andere Größe"}, got
+        # Nachfrage „Ziel ist neuer“ mit „Durch ältere ersetzen“ beantwortet: dann auch die ältere Datei
+        conflict.ask_older = lambda pairs, parent: conflict.REPLACE
+        w.run_op("copy", [os.path.join(src, "sync")], dst, newer=True)
+        for _ in range(50):
+            wait(100)
+            if not w.ops:
+                break
+        assert read(os.path.join("sync", "alt", "aelter.txt")) == "quelle"
+        conflict.ask_older = orig_older
     finally:
         appmod.ask_conflict = orig
         appmod.remote.entry_for = orig_entry
@@ -802,11 +822,27 @@ def _ssh_conn():
     from mhsfm import remote
     from mhsfm.connections import ConnectionsDialog
     assert remote.connection_title({"name": "Homepage", "scheme": "sftp"}) == "Homepage (SFTP)"
-    assert remote.ssh_argv({"scheme": "ssh", "host": "srv"}) == ["ssh", "srv"]
-    argv = remote.ssh_argv({"scheme": "ssh", "host": "srv", "user": "deploy", "port": 2222, "path": "/var/www"})
-    assert argv == ["ssh", "-p", "2222", "-t", "deploy@srv", "cd /var/www && exec $SHELL -l"], argv
-    assert remote.ssh_argv({"scheme": "ssh", "host": "srv", "path": "~/a b"})[-1] == "cd ~/'a b' && exec $SHELL -l"
-    print("      ", remote.ssh_command({"scheme": "ssh", "host": "srv", "port": 22, "path": "/var/www"}))
+    assert remote.ssh_argv({"scheme": "ssh", "host": "srv"})[:3] == ["ssh", "-t", "srv"]
+    conn = {"name": "Web", "scheme": "ssh", "host": "srv", "user": "deploy", "port": 2222, "path": "/var/www"}
+    argv = remote.ssh_argv(conn)
+    assert argv[:5] == ["ssh", "-p", "2222", "-t", "deploy@srv"] and argv[5].startswith("cd /var/www && "), argv
+    assert '"' not in argv[5]  # muss unverändert durch cmd.exe
+    assert remote.ssh_argv({"scheme": "ssh", "host": "srv", "path": "~/a b"})[-1].startswith("cd ~/'a b' && ")
+    assert remote.build_url(conn) == "ssh -p 2222 deploy@srv, Startverzeichnis /var/www"
+    assert "Web (SSH)" in remote.ssh_command(conn)
+    if not IS_WIN and shutil.which("bash") and shutil.which("base64"):
+        # Gegenseite nachstellen: Debian-.bashrc setzt den Titel im Prompt – danach steht dort der Verbindungsname
+        import subprocess
+        home = os.path.join(tmp, "ssh-home")
+        os.makedirs(os.path.join(home, "www"))
+        with open(os.path.join(home, ".bashrc"), "w") as f:
+            f.write("PS1='\\[\\e]0;\\u@\\h: \\w\\a\\]\\u@\\h:\\w\\$ '\n")
+        remote_cmd = remote.ssh_argv(dict(conn, path="~/www"))[-1]
+        r = subprocess.run(["bash", "-c", remote_cmd], input='echo "PS1=$PS1"; __mhs_set_title; exit\n',
+                           capture_output=True, text=True, timeout=20,
+                           env={"HOME": home, "SHELL": "/bin/bash", "PATH": os.environ["PATH"], "TERM": "dumb"})
+        out = r.stdout
+        assert "PS1=\\u@\\h:\\w\\$ " in out and "\x1b]0;Web (SSH)\x07" in out, (out, r.stderr)
     ssh = {"name": "Shell", "scheme": "ssh", "host": "srv", "save_password": True}
     assert not remote.uses_password(ssh) and remote.saved_password(ssh) is None
     dlg = ConnectionsDialog([{"name": "Homepage", "scheme": "sftp", "host": "h"}, ssh])

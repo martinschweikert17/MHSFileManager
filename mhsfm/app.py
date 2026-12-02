@@ -20,7 +20,8 @@ from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
 from .archive_ui import stop_all as stop_archive_ops
 from .connections import ConnectionsDialog, fetch_shares
-from .fileops import NEWER, FileOpWorker, is_inside, make_junction, open_terminal, start_worker, unique_name
+from .fileops import (NEWER, FileOpWorker, is_inside, make_junction, older_sources, open_terminal, start_worker,
+                      unique_name)
 from .history import NO_HISTORY, History, excluded_by
 from .conflict import ask as ask_conflict
 from .childenv import clean_environ
@@ -226,7 +227,7 @@ class _OpProgress(QObject):
     """Verbindet Worker-Thread und Fortschrittsdialog (Slots laufen im GUI-Thread)."""
     TITLES = {"copy": "Kopiere", "move": "Verschiebe", "trash": "Papierkorb", "delete": "Lösche"}
 
-    def __init__(self, win, op, jobs, overwrite, on_done=None):
+    def __init__(self, win, op, jobs, overwrite, on_done=None, force=()):
         super().__init__()  # ohne Qt-Parent: Lebensdauer über win.ops (Python) gesteuert
         self.win, self.title = win, self.TITLES[op]
         self.on_done = on_done
@@ -241,6 +242,7 @@ class _OpProgress(QObject):
         self.dlg.setAutoReset(False)
         self.dlg.setValue(0)
         self.worker = FileOpWorker(op, jobs, overwrite)
+        self.worker.force = set(force)
         self.log_source = self._network_log(op, jobs)
         if self.log_source:
             self.worker.logged.connect(self.on_logged, Qt.QueuedConnection)
@@ -1109,6 +1111,8 @@ class MainWindow(QMainWindow):
         m = QMenu(self)
         a_move = m.addAction("Hierher verschieben", lambda: self.run_op("move", paths, target))
         a_copy = m.addAction("Hierher kopieren", lambda: self.run_op("copy", paths, target))
+        m.addAction("Hierher kopieren (nur neue und geänderte)",
+                    lambda: self.run_op("copy", paths, target, newer=True))
         m.addAction("Hierher verknüpfen", lambda: self.link(paths, target))
         m.addSeparator()
         m.addAction("Abbrechen")
@@ -1145,7 +1149,10 @@ class MainWindow(QMainWindow):
         if QMessageBox.question(self, APP_NAME, f"{what}\nnach {native(dest)} {verb}?") == QMessageBox.Yes:
             self.run_op(op, paths, dest)
 
-    def run_op(self, op, sources, dest):
+    def run_op(self, op, sources, dest, newer=False):
+        """newer: „nur neue und geänderte“ – ohne Konfliktdialog loslegen; vorhandene Dateien nur ersetzen,
+        wenn die Quelle neuer ist oder bei gleichem Datum eine andere Größe hat. Nur wenn im Ziel Dateien
+        neuer sind als die Quelle, wird einmal nachgefragt."""
         dest = clean(dest)
         jobs, conflicts = [], []
         for src in sources:
@@ -1156,31 +1163,42 @@ class MainWindow(QMainWindow):
                                     f"{'verschoben' if op == 'move' else 'kopiert'} werden.")
                 continue
             if clean(os.path.dirname(src)) == dest:
-                if op == "move":
+                if op == "move" or newer:  # in sich selbst: nichts neu oder geändert
                     continue
                 jobs.append((src, os.path.join(dest, unique_name(dest, name))))  # Duplikat im selben Ordner
                 continue
             target = os.path.join(dest, name)
-            if os.path.lexists(target):
+            if newer:
+                jobs.append((src, target, NEWER))
+            elif os.path.lexists(target):
                 conflicts.append((src, target))
             else:
                 jobs.append((src, target, False))
         # vorhandene Ziele: je Element nachfragen (mit Vorschau), Antwort auf Wunsch für alle gleicher Art
         def is_dir_pair(s, t):
             return os.path.isdir(s) and os.path.isdir(t) and not os.path.islink(s) and not os.path.islink(t)
+        force = []
+        if newer:
+            older = [pair for job in jobs for pair in older_sources(job[0], job[1])]
+            if older:
+                choice = conflict.ask_older(older, self)
+                if choice == conflict.CANCEL:
+                    return
+                if choice == conflict.REPLACE:
+                    force = [dst for _src, dst in older]
         remembered = {}  # Art (Ordner/Datei) → Entscheidung für alle weiteren
         for i, (src, target) in enumerate(conflicts):
             kind = is_dir_pair(src, target)
-            choice, newer = remembered.get(kind, (None, False))
+            choice = remembered.get(kind)
             if choice is None:
                 left = sum(1 for s, t in conflicts[i + 1:] if is_dir_pair(s, t) == kind)
-                choice, for_all, newer = ask_conflict(src, target, op, left, self)
+                choice, for_all = ask_conflict(src, target, op, left, self)
                 if choice == conflict.CANCEL:
                     return
                 if for_all:
-                    remembered[kind] = (choice, newer)
+                    remembered[kind] = choice
             if choice in (conflict.REPLACE, conflict.MERGE_REPLACE):
-                jobs.append((src, target, NEWER if newer else True))
+                jobs.append((src, target, True))
             elif choice == conflict.MERGE_KEEP:
                 jobs.append((src, target, False))
             elif choice == conflict.RENAME:
@@ -1188,7 +1206,7 @@ class MainWindow(QMainWindow):
                 jobs.append((src, os.path.join(dest, new), False))
         if not jobs:
             return
-        self._start(op, jobs, False)
+        self._start(op, jobs, False, force=force)
 
     def delete(self, permanent):
         paths = self._focused_paths()
@@ -1203,8 +1221,8 @@ class MainWindow(QMainWindow):
             return
         self._start("delete" if permanent else "trash", [(p, None) for p in paths], False)
 
-    def _start(self, op, jobs, overwrite, on_done=None):
-        _OpProgress(self, op, jobs, overwrite, on_done)
+    def _start(self, op, jobs, overwrite, on_done=None, force=()):
+        _OpProgress(self, op, jobs, overwrite, on_done, force)
 
     def duplicate(self):
         """Markierte Einträge (sonst den unter dem Cursor) im selben Ordner kopieren – wie Kopieren und
@@ -1477,7 +1495,8 @@ class MainWindow(QMainWindow):
             self.save_bookmarks()
 
     def show_bookmark_popup(self):
-        """Strg+D: Lesezeichen als Auswahlliste an der aktiven Ansicht; 1…9 wählen direkt."""
+        """Strg+D: Lesezeichen und Verzeichnispaare als Auswahlliste an der aktiven Ansicht;
+        1…9 wählen ein Lesezeichen, a…z ein Verzeichnispaar direkt."""
         m = QMenu(self)
         m.setToolTipsVisible(True)
         style_popup(m)
@@ -1492,8 +1511,16 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(self.a_bm_add)
         m.addAction(self.a_bm_edit)
-        if data:
-            m.setActiveAction(m.actions()[0])
+        pairs = self.pairs()
+        if pairs:  # Verzeichnispaare darunter, mit a…z direkt wählbar
+            m.addSection("Verzeichnispaare")
+            for i, pair in enumerate(pairs):
+                name = pair["name"].replace("&", "&&")
+                a = m.addAction(swap_icon(self.palette()), f"&{chr(97 + i)}  {name}" if i < 26 else f"    {name}",
+                                lambda _=False, pr=pair: self.open_pair(pr))
+                a.setToolTip(self.pair_tip(pair))
+        if data or pairs:
+            m.setActiveAction(next(a for a in m.actions() if a.isEnabled() and not a.isSeparator()))
         view = self.active.view
         run_modal(m, view.viewport().mapToGlobal(view.viewport().rect().topLeft()))
 
@@ -1723,9 +1750,9 @@ class MainWindow(QMainWindow):
                                 + ("Unter Windows: Einstellungen → Optionale Features → OpenSSH-Client."
                                    if IS_WIN else "Bitte den OpenSSH-Client installieren (Paket openssh-client)."))
             return
-        cmd = remote.ssh_command(conn)
-        self.output.write(src, cmd)
-        if not open_terminal(os.path.expanduser("~"), self.settings.value("terminal_cmd", ""), cmd):
+        self.output.write(src, remote.build_url(conn))
+        if not open_terminal(os.path.expanduser("~"), self.settings.value("terminal_cmd", ""),
+                             remote.ssh_command(conn)):
             QMessageBox.warning(self, APP_NAME, "Kein Terminal gefunden. Bitte unter Optionen festlegen.")
 
     def _choose_share(self, conn):
@@ -2027,7 +2054,7 @@ Entf, F8 / Alt+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
   im Viewer\t→ / ↓ / Leertaste nächste Datei, ← / ↑ / Rücktaste vorige
 Strg+Shift+N / C / P\tKopiere Name / Name mit Pfad / Pfad
-Strg+D\tLesezeichen-Auswahl (dort 1…9), Strg+1…9 Lesezeichen direkt öffnen
+Strg+D\tLesezeichen-Auswahl (dort 1…9) und Verzeichnispaare (dort a…z), Strg+1…9 Lesezeichen direkt öffnen
 Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)
 Strg+Shift+L\tDateilisten untereinander / nebeneinander
 Strg+F1 … F4\tDarstellung: Details, Lang, Kurz, Kacheln

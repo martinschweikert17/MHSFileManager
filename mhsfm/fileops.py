@@ -27,6 +27,24 @@ def is_newer(src: str, dst: str) -> bool:
     return abs(s.st_mtime - d.st_mtime) <= MTIME_SLACK and s.st_size != d.st_size
 
 
+def older_sources(src: str, dst: str) -> list:
+    """Paare (quelle, ziel), bei denen die vorhandene Zieldatei neuer ist als die Quelle – für die Nachfrage bei
+    „nur neue und geänderte“. Geht in Ordner hinein, die es auf beiden Seiten gibt."""
+    found = []
+    try:
+        if os.path.isdir(src) and not os.path.islink(src):
+            if os.path.isdir(dst) and not os.path.islink(dst):
+                with os.scandir(src) as it:
+                    for e in it:
+                        found += older_sources(e.path, os.path.join(dst, e.name))
+        elif os.path.lexists(dst) and not (os.path.isdir(dst) and not os.path.islink(dst)):
+            if os.lstat(dst).st_mtime > os.lstat(src).st_mtime + MTIME_SLACK:
+                found.append((src, dst))
+    except OSError:
+        pass
+    return found
+
+
 class Cancelled(Exception):
     pass
 
@@ -96,6 +114,8 @@ class FileOpWorker(QObject):
         self._log_buf = []
         self._last_log = 0.0
         self._base = ""
+        # bei NEWER trotzdem zu ersetzende Ziele (Ziel neuer als Quelle, Nutzer hat „ersetzen“ gewählt)
+        self.force = set()
 
     def cancel(self):
         self._cancel = True
@@ -103,7 +123,7 @@ class FileOpWorker(QObject):
     def _replace(self, src, dst) -> bool:
         """Soll das vorhandene Nicht-Ordner-Ziel `dst` durch `src` ersetzt werden?"""
         if self.overwrite == NEWER:
-            return is_newer(src, dst)
+            return dst in self.force or is_newer(src, dst)
         return bool(self.overwrite)
 
     # -- Protokoll ----------------------------------------------------------
@@ -416,7 +436,8 @@ def open_terminal(path: str, custom_cmd: str = "", command: str = "") -> bool:
     if win:
         if command:  # Befehlszeile unverändert durchreichen (sie kann eigene Anführungszeichen enthalten)
             if shutil.which("wt"):
-                return _start_native("wt", f'-d "{path}" cmd.exe /K {command}', path)
+                # wt trennt an „;“ mehrere Tabs – im Befehl als \\; maskieren
+                return _start_native("wt", f'-d "{path}" cmd.exe /K {command.replace(";", chr(92) + ";")}', path)
             return _start_native("cmd.exe", f"/K {command}", path)
         if shutil.which("wt"):
             return QProcess.startDetached("wt", ["-d", path], path)[0]

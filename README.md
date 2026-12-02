@@ -15,7 +15,7 @@ sollte ebenfalls funktionieren).
   Hochformat-Bildschirm.
 - **Lesezeichen**:
   - Strg+D zeigt sie als Auswahlliste an der aktiven Ansicht. Die ersten neun lassen sich dort mit 1…9
-    wählen, Strg+1…9 öffnet sie direkt.
+    wählen, Strg+1…9 öffnet sie direkt. Darunter stehen die Verzeichnispaare, wählbar mit a, b, c …
   - Hinzufügen über das Menü *Lesezeichen*, die Auswahlliste oder das Kontextmenü eines Ordners
   - *Lesezeichen → Bearbeiten …*: Reihenfolge ändern (per Drag oder Strg+↑/↓), umbenennen, Pfad
     ändern, entfernen
@@ -25,7 +25,8 @@ sollte ebenfalls funktionieren).
   - *Lesezeichen → Verzeichnispaare → Aktuelles Verzeichnispaar speichern …* merkt sich die beiden gerade
     angezeigten Verzeichnisse unter einem Namen.
   - Strg+Shift+F zeigt die gespeicherten Paare als Auswahlliste, 1…9 wählen direkt. Ein Paar setzt die
-    erste Ansicht (links bzw. oben) und die zweite (rechts bzw. unten) gleichzeitig.
+    erste Ansicht (links bzw. oben) und die zweite (rechts bzw. unten) gleichzeitig. Auch Strg+D bietet
+    sie an, unter den Lesezeichen (dort mit a, b, c …).
   - *Verzeichnispaare bearbeiten …*: Reihenfolge, Name, erstes oder zweites Verzeichnis ändern, entfernen
   - Beispiel: Paar „Fotos sichern“ mit `~/Bilder/Import` links und `/media/<Laufwerk>/Fotos` rechts.
     Einmal Strg+Shift+F, 1, schon kann mit F5 kopiert werden.
@@ -195,7 +196,8 @@ sollte ebenfalls funktionieren).
     hinter dem Namen, z.B. „Homepage (SFTP)“.
   - Art *SSH* hängt nichts ein, sondern öffnet ein externes Terminal mit einer Shell auf dem Server
     (`ssh`, optional gleich im Startverzeichnis). Passwort bzw. Passphrase fragt `ssh` dort selbst ab;
-    der Befehl steht im Ausgabebereich.
+    der Befehl steht im Ausgabebereich. Das Terminalfenster trägt den Namen der Verbindung als Titel,
+    z.B. „Webserver (SSH)“, statt des wechselnden „benutzer@rechner:verzeichnis“ der Shell auf dem Server.
   - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Die
     Verbindung bleibt bis zum Trennen oder Abmelden bestehen. Während des Verbindungsaufbaus zeigt der
     Mauszeiger eine Sanduhr (nicht bei Passwortabfragen).
@@ -211,12 +213,24 @@ sollte ebenfalls funktionieren).
   `/run/user/<uid>/gvfs/`. Änderungen, die andere auf dem Server machen, zeigt Strg+R an, weil sie
   dort nicht automatisch gemeldet werden.
 - **Kopieren/Verschieben**, auch für mehrere Dateien:
-  - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher verknüpfen*
-    (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste ist „Verschieben“ vorausgewählt.
-    Die Rückfrage lässt sich in den Einstellungen abschalten. Dann kopiert Drag & Drop direkt, mit
+  - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher kopieren (nur neue und
+    geänderte)*, *Hierher verknüpfen* (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste
+    ist „Verschieben“ vorausgewählt. Die Rückfrage lässt sich in den Einstellungen abschalten. Dann kopiert Drag & Drop direkt, mit
     Shift wird verschoben.
   - F5 / F6 kopiert bzw. verschiebt ins andere Fenster
   - Strg+C / Strg+X / Strg+V über die Zwischenablage (kompatibel mit KDE/GNOME-Dateimanagern)
+  - **Hierher kopieren (nur neue und geänderte)** (Drag & Drop): legt ohne Rückfrage los. Fehlende
+    Dateien kommen dazu. Eine vorhandene Datei wird nur ersetzt, wenn die neue jünger ist oder bei
+    gleichem Datum (±2 s, wegen FAT/exFAT) eine andere Größe hat, unveränderte werden übersprungen.
+    Verglichen wird nur bei Dateien: In Ordner wird immer hineingeschaut, auch wenn der Ordner selbst alt
+    oder unverändert ist, denn sein Datum sagt nichts über die Dateien darin.
+    Nachgefragt wird nur, wenn im Ziel Dateien **neuer** sind als die Quelle: einmal für alle, mit der
+    Liste unter *Details*. *Neuere behalten* (vorausgewählt) überspringt sie, *Durch ältere ersetzen*
+    kopiert sie trotzdem, *Abbrechen* kopiert gar nichts.
+
+    Beispiel: Ordner `Fotos` auf einen USB-Stick ziehen, auf dem schon eine ältere Sicherung liegt →
+    *Hierher kopieren (nur neue und geänderte)*. Neu dazugekommene Bilder, auch tief in
+    `Fotos/2024/Rom/`, werden kopiert, bearbeitete ersetzt, unveränderte übersprungen.
   - **Ziel existiert schon** (gilt für Drag & Drop, F5/F6 und Einfügen): Für jedes betroffene Element
     erscheint eine Rückfrage, die vorhandene und neue Version nebeneinander zeigt. Bei Bildern sind das
     Vorschaubilder mit den Maßen (z.B. „4032 × 3024 Pixel“), sonst Symbole. Darunter stehen Größe und
@@ -228,18 +242,6 @@ sollte ebenfalls funktionieren).
     - Vorausgewählt ist *Überspringen*, Esc bricht ab, ohne etwas zu kopieren.
     - Mit *Für alle weiteren … übernehmen* gilt die Antwort für alle übrigen Dateien bzw. Ordner mit
       vorhandenem Ziel dieses Vorgangs.
-    - **Nur neue oder geänderte Dateien kopieren** (bzw. *verschieben*): Mit diesem Haken werden aus
-      *Ersetzen* und *Zusammenführen, gleichnamige Dateien ersetzen* die Knöpfe *Ersetzen, wenn neu oder
-      geändert* und *Zusammenführen, nur neue/geänderte Dateien*. Fehlende Dateien kommen immer dazu.
-      Eine vorhandene Datei wird nur ersetzt, wenn die neue jünger ist oder bei gleichem Datum (±2 s, wegen
-      FAT/exFAT) eine andere Größe hat. Eine ältere Datei überschreibt nie eine neuere. Verglichen wird nur
-      bei Dateien: In Ordner wird immer hineingeschaut, auch wenn der Ordner selbst alt oder unverändert
-      ist, denn sein Datum sagt nichts über die Dateien darin. Beim Verschieben bleiben nicht übernommene
-      Dateien in der Quelle liegen.
-
-      Beispiel: Ordner `Fotos` auf einen USB-Stick kopieren, auf dem schon eine ältere Sicherung liegt →
-      *Zusammenführen, nur neue/geänderte Dateien*. Neu dazugekommene Bilder, auch tief in
-      `Fotos/2024/Rom/`, werden kopiert, bearbeitete ersetzt, unveränderte übersprungen.
   - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
     (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Ordner an, wie Kopieren und Einfügen in einem
     Schritt. Ordner werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
@@ -320,8 +322,8 @@ sollte ebenfalls funktionieren).
   - Jede Zeile hat Uhrzeit und Herkunft, z.B. `14:02:11 [NAS] gio mount smb://admin@diskstation/home`.
   - protokolliert beim Kopieren und Verschieben zu oder von einem Netzlaufwerk (SFTP, SMB, FTP, WebDAV …)
     jede Datei: hochgeladen, heruntergeladen oder übersprungen, mit dem Grund, am Ende eine Summe.
-    Fehler stehen ebenfalls hier. Beispiel für einen Upload mit dem Haken *Nur neue oder geänderte
-    Dateien kopieren*:
+    Fehler stehen ebenfalls hier. Beispiel für einen Upload mit *Hierher kopieren (nur neue und
+    geänderte)*:
 
     ```
     14:20:03 [<user>@<server>:2222 (SFTP)] Kopiere nach /run/user/1000/gvfs/sftp:host=<server>,…/htdocs
@@ -438,9 +440,11 @@ Webserver in der anderen öffnen, Dateien markieren und F5 drücken.
 | Pfad | optional: Startverzeichnis, z.B. `/var/www/html` oder `~/htdocs`; leer = Home-Verzeichnis |
 | Benutzer | z.B. `deploy`; leer = aus `~/.ssh/config` bzw. der lokale Benutzername |
 
-→ *Verbinden* (im Dialog: *Terminal öffnen*) startet im Terminal
-`ssh -p 2222 -t deploy@www.example.com 'cd /var/www/html && exec $SHELL -l'`. Ein Passwort lässt sich hier
-nicht speichern – dafür einen SSH-Schlüssel nehmen (`ssh-copy-id deploy@www.example.com`).
+→ Adresse `ssh -p 2222 deploy@www.example.com, Startverzeichnis /var/www/html`. *Verbinden* (im Dialog:
+*Terminal öffnen*) startet im Terminal `ssh -p 2222 -t deploy@www.example.com …`; auf dem Server wechselt die
+Shell ins Startverzeichnis. Ist sie eine Bash, lädt sie das Profil wie gewohnt (`~/.profile`, `~/.bashrc`),
+hält aber den Fenstertitel auf dem Namen der Verbindung; andere Shells starten unverändert. Ein Passwort
+lässt sich hier nicht speichern – dafür einen SSH-Schlüssel nehmen (`ssh-copy-id deploy@www.example.com`).
 
 **Nextcloud über WebDAV**
 
@@ -681,7 +685,7 @@ lässt er sich mit Strg+Shift+C.
 | F7 | neuer Ordner |
 | Entf, F8 / Alt+Entf | Papierkorb / endgültig löschen |
 | Strg+Shift+N / C / P | Kopiere Name / Name mit Pfad / Pfad |
-| Strg+D | Lesezeichen-Auswahl (dort 1…9) |
+| Strg+D | Lesezeichen-Auswahl (dort 1…9), darunter Verzeichnispaare (dort a, b, c …) |
 | Strg+1…9 | Lesezeichen direkt öffnen |
 | F9 | externes Terminal |
 | Shift+F9, Shift+Klick auf *F9 Terminal* | Terminal mit Claude Code (`claude`, einstellbar) |

@@ -54,29 +54,72 @@ def _ssh_target(conn: dict):
     return (f"{user}@{host}" if user else host), (port if port and port != 22 else 0), conn.get("path", "").strip()
 
 
+# Startdatei für die Bash auf dem Server: lädt das Profil wie eine Login-Shell, nimmt die Titel-Sequenz aus
+# dem Prompt (sonst setzt jede Zeile den Titel wieder auf „benutzer@rechner:verzeichnis“) und setzt bei
+# jedem Prompt stattdessen den Namen der Verbindung.
+_SSH_RC = r"""[ -f /etc/profile ] && . /etc/profile
+if [ -f ~/.bash_profile ]; then . ~/.bash_profile
+elif [ -f ~/.bash_login ]; then . ~/.bash_login
+elif [ -f ~/.profile ]; then . ~/.profile
+elif [ -f ~/.bashrc ]; then . ~/.bashrc
+fi
+__mhs_title=%(title)s
+__mhs_re='\\\[(\\e|\\033|\\E|\\x1b)\][012];[^[]*\\\]'
+while [[ $PS1 =~ $__mhs_re ]]; do PS1=${PS1/"${BASH_REMATCH[0]}"/}; done
+__mhs_set_title() { printf '\033]0;%%s\007' "$__mhs_title"; }
+PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__mhs_set_title"
+"""
+
+
+def _ssh_where(path: str) -> str:
+    """Startverzeichnis für cd auf der Gegenseite; ~ muss sie selbst auflösen, also ohne Anführungszeichen."""
+    import shlex
+    if path == "~" or path.startswith("~/"):
+        rest = path[2:]
+        return "~/" + shlex.quote(rest) if rest else "~"
+    return shlex.quote(path)
+
+
 def ssh_argv(conn: dict) -> list:
-    """Befehl für eine SSH-Verbindung, z.B. ['ssh', '-p', '2222', '-t', 'deploy@server', "cd '/var/www' && …"].
-    Mit Startverzeichnis wechselt die Gegenseite dorthin und startet dann ihre Login-Shell."""
+    """Befehl für eine SSH-Verbindung: ['ssh', '-p', '2222', '-t', 'deploy@server', <Befehl auf dem Server>].
+
+    Auf dem Server: ggf. ins Startverzeichnis wechseln, dann – wenn die Login-Shell eine Bash ist – eine
+    Bash mit _SSH_RC (fester Fenstertitel = Name der Verbindung), sonst die Login-Shell wie gewohnt.
+    Die Startdatei geht base64-kodiert mit; der Befehl enthält keine doppelten Anführungszeichen, damit er
+    auch durch cmd.exe (Windows) unverändert kommt."""
+    import base64
     import shlex
     target, port, path = _ssh_target(conn)
-    argv = ["ssh"] + (["-p", str(port)] if port else [])
-    if not path:
-        return argv + [target]
-    if path == "~" or path.startswith("~/"):  # ~ muss die Gegenseite auflösen, also nicht in Anführungszeichen
-        rest = path[2:]
-        where = "~/" + shlex.quote(rest) if rest else "~"
-    else:
-        where = shlex.quote(path)
-    # ohne doppelte Anführungszeichen, damit der Befehl auch durch cmd.exe (Windows) unverändert kommt
-    return argv + ["-t", target, f"cd {where} && exec $SHELL -l"]
+    rc = _SSH_RC % {"title": shlex.quote(connection_title(conn))}
+    b64 = base64.b64encode(rc.encode()).decode()
+    remote = (f"cd {_ssh_where(path)} && " if path else "") + \
+        f"case $SHELL in *bash) exec bash -c 'bash --rcfile <(echo {b64} | base64 -d) -i';; esac; exec $SHELL -l"
+    return ["ssh"] + (["-p", str(port)] if port else []) + ["-t", target, remote]
+
+
+def _osc_title(title: str) -> str:
+    """Befehl, der den Fenstertitel des Terminals setzt, bevor ssh verbindet (Passwortabfrage)."""
+    if IS_WIN:
+        return "title " + re.sub(r"([&|<>^])", r"^\1", title) + "&"
+    import shlex
+    return f"printf '\\033]0;%s\\007' {shlex.quote(title)}; "
 
 
 def ssh_command(conn: dict) -> str:
-    """ssh_argv als eine Befehlszeile für die Shell (Linux/macOS) bzw. cmd.exe (Windows)."""
+    """Vollständige Befehlszeile fürs Terminal: Titel setzen, dann ssh – für die Shell (Linux/macOS) bzw.
+    cmd.exe (Windows)."""
     if IS_WIN:
-        return subprocess.list2cmdline(ssh_argv(conn))
+        return _osc_title(connection_title(conn)) + subprocess.list2cmdline(ssh_argv(conn))
     import shlex
-    return shlex.join(ssh_argv(conn))
+    return _osc_title(connection_title(conn)) + shlex.join(ssh_argv(conn))
+
+
+def ssh_display(conn: dict) -> str:
+    """Kurzform zur Anzeige, z.B. 'ssh -p 2222 deploy@server, Startverzeichnis /var/www'."""
+    import shlex
+    target, port, path = _ssh_target(conn)
+    text = shlex.join(["ssh"] + (["-p", str(port)] if port else []) + [target])
+    return f"{text}, Startverzeichnis {path}" if path else text
 
 
 def available() -> bool:
@@ -90,9 +133,9 @@ def gvfs_dir() -> str:
 
 def build_url(conn: dict) -> str:
     """Verbindung → Adresse: unter Linux die gio-URL (smb://<benutzer>@diskstation/home/Fotos), unter Windows
-    der UNC-Pfad (\\\\diskstation\\home\\Fotos). SSH: der ssh-Befehl (nur zur Anzeige)."""
+    der UNC-Pfad (\\\\diskstation\\home\\Fotos). SSH: Kurzform des ssh-Befehls (nur zur Anzeige)."""
     if conn.get("scheme") == "ssh":
-        return ssh_command(conn)
+        return ssh_display(conn)
     if IS_WIN:
         return remote_win.unc_parts(conn)[1]
     scheme = conn.get("scheme", "smb")

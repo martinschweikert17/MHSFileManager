@@ -117,7 +117,7 @@ class ConflictDialog(QDialog):
 
     def __init__(self, src, dst, op="copy", remaining=0, parent=None):
         super().__init__(parent)
-        self.choice, self.apply_all, self.only_newer = CANCEL, False, False
+        self.choice, self.apply_all = CANCEL, False
         name = os.path.basename(dst)
         dirs = os.path.isdir(src) and os.path.isdir(dst) and not os.path.islink(src) and not os.path.islink(dst)
         self.setWindowTitle("Ordner existiert bereits" if dirs else "Datei existiert bereits")
@@ -148,13 +148,6 @@ class ConflictDialog(QDialog):
                                  "mit vorhandenem Ziel übernehmen")
         self.all_box.setVisible(remaining > 0)
         lay.addWidget(self.all_box)
-        self.newer_box = QCheckBox("Nur neue oder geänderte Dateien " + ("verschieben" if op == "move" else "kopieren"))
-        self.newer_box.setToolTip(
-            "Vorhandene Dateien werden nur ersetzt, wenn die neue Datei neuer ist oder bei gleichem Datum eine "
-            "andere Größe hat.\nEine ältere Datei ersetzt nie eine neuere. "
-            + ("In Unterordner wird immer hineingeschaut, auch wenn der Ordner selbst alt ist." if dirs else ""))
-        self.newer_box.toggled.connect(self._update_labels)
-        lay.addWidget(self.newer_box)
         grid = QGridLayout()
         self.buttons = {}
         for i, (key, text) in enumerate(options):
@@ -163,23 +156,14 @@ class ConflictDialog(QDialog):
             b.setAutoDefault(False)
             grid.addWidget(b, i // 2, i % 2)  # zwei Spalten, damit lange Beschriftungen ganz zu lesen sind
             self.buttons[key] = b
-        self._labels = dict(options)
         # Vorauswahl ist das Ungefährliche: nichts überschreiben
         self.buttons[SKIP].setDefault(True)
         self.buttons[SKIP].setFocus()
         lay.addLayout(grid)
 
-    def _update_labels(self, on):
-        newer = {REPLACE: "Ersetzen, wenn neu oder geändert",
-                 MERGE_REPLACE: "Zusammenführen, nur neue/geänderte Dateien"}
-        for key, text in newer.items():
-            if key in self.buttons:
-                self.buttons[key].setText(text if on else self._labels[key])
-
     def _choose(self, key):
         self.choice = key
         self.apply_all = self.all_box.isChecked() and key != CANCEL
-        self.only_newer = self.newer_box.isChecked() and key in (REPLACE, MERGE_REPLACE)
         self.accept() if key != CANCEL else self.reject()
 
     def reject(self):  # Esc / Fenster schließen = Abbrechen
@@ -189,7 +173,29 @@ class ConflictDialog(QDialog):
 
 
 def ask(src, dst, op, remaining, parent):
-    """Fragt nach und liefert (Entscheidung, für alle übernehmen, nur neue oder geänderte Dateien)."""
+    """Fragt nach und liefert (Entscheidung, für alle übernehmen)."""
     dlg = ConflictDialog(src, dst, op, remaining, parent)
     run_modal(dlg)
-    return dlg.choice, dlg.apply_all, dlg.only_newer
+    return dlg.choice, dlg.apply_all
+
+
+def ask_older(pairs, parent):
+    """„Hierher kopieren (nur neue und geänderte)“: Im Ziel sind Dateien neuer als die Quelle. Einmal für alle
+    nachfragen. pairs: Liste von (quelle, ziel). Rückgabe: REPLACE (trotzdem ersetzen), SKIP oder CANCEL."""
+    from PySide6.QtWidgets import QMessageBox
+    n = len(pairs)
+    names = [_native(dst) for _src, dst in pairs[:10]] + (["…"] if n > 10 else [])
+    box = QMessageBox(QMessageBox.Question, "Ziel ist neuer",
+                      (f"Im Ziel ist die Datei <b>„{os.path.basename(pairs[0][1])}“</b> neuer als die Quelle."
+                       if n == 1 else f"Im Ziel sind <b>{n} Dateien</b> neuer als die Quelle."), parent=parent)
+    box.setInformativeText("Sollen sie trotzdem durch die älteren ersetzt werden? Alle anderen neuen und "
+                           "geänderten Dateien werden auf jeden Fall kopiert.")
+    box.setDetailedText("\n".join(names))
+    keep = box.addButton("Neuere behalten", QMessageBox.AcceptRole)
+    replace = box.addButton("Durch ältere ersetzen", QMessageBox.DestructiveRole)
+    cancel = box.addButton("Abbrechen", QMessageBox.RejectRole)
+    box.setDefaultButton(keep)
+    box.setEscapeButton(cancel)
+    run_modal(box)
+    clicked = box.clickedButton()
+    return REPLACE if clicked is replace else SKIP if clicked is keep else CANCEL
