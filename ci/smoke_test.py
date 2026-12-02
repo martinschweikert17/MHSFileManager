@@ -1016,6 +1016,34 @@ def _stale_mount():
         remote._gvfs_path, remote.unmount, remote.Mounter = orig
 
 
+@check("Netzwerk: Trennen nicht möglich – wer belegt das Verzeichnis?")
+def _busy_users():
+    import subprocess
+    from mhsfm import remote
+    if IS_WIN:
+        assert remote.busy_users("C:/") == []
+        return
+    d = os.path.join(tmp, "belegt")
+    os.makedirs(d, exist_ok=True)
+    code = "import time; fs = [open(f'f{i}', 'w') for i in range(3)]; time.sleep(20)"
+    proc = subprocess.Popen([sys.executable, "-c", code], cwd=d)
+    try:
+        for _ in range(50):
+            if len([n for n in os.listdir(d) if n.startswith("f")]) == 3:
+                break
+            wait(100)
+        wait(200)
+        lines = remote.busy_users(d)
+        print("      " + "\n      ".join(lines))
+        mine = [ln for ln in lines if f"(PID {proc.pid})" in ln]
+        assert mine, lines
+        assert "arbeitet darin" in mine[0] and "hat 3 Dateien/Ordner darin offen" in mine[0], mine[0]
+        assert remote.busy_users(os.path.join(tmp, "frei")) == []
+    finally:
+        proc.kill()
+        proc.wait()
+
+
 @check("Netzwerkverbindungen: Art hinter dem Namen, SSH-Befehl")
 def _ssh_conn():
     from mhsfm import remote

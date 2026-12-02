@@ -388,6 +388,121 @@ def unmount(url: str):
     return "" if r.returncode == 0 else (r.stderr or r.stdout).strip()
 
 
+# -- Wer belegt ein Netzlaufwerk? (Linux, aus /proc) --------------------------------------------------------
+_SHELLS = {"bash", "sh", "dash", "zsh", "fish", "ksh", "tcsh", "csh", "sudo", "env", "timeout", "nohup", "script",
+           "xargs", "nice", "setsid", "flock"}
+_SESSION = {"systemd", "init", "lightdm", "gdm", "gdm3", "sddm", "cinnamon", "cinnamon-launch", "gnome-shell",
+            "plasmashell", "kwin_x11", "kwin_wayland", "xfce4-panel", "xfce4-session", "mate-panel", "sshd",
+            "tmux: server", "screen", "login", "konsole", "gnome-terminal-", "xfce4-terminal", "tilix",
+            "mate-terminal", "x-terminal-emul", "kitty", "alacritty", "xterm", "wezterm-gui"}
+# Programme, die als „java“, „python3“, „node“ … laufen: am Aufruf erkennen
+_APPS = (("pycharm", "PyCharm"), ("intellij", "IntelliJ IDEA"), ("idea", "IntelliJ IDEA"), ("clion", "CLion"),
+         ("webstorm", "WebStorm"), ("android-studio", "Android Studio"), ("eclipse", "Eclipse"),
+         ("/code/", "VS Code"), ("vscode", "VS Code"), ("claude", "Claude Code"))
+
+
+def _proc(pid, name):
+    try:
+        with open(f"/proc/{pid}/{name}", "rb") as f:
+            return f.read()
+    except OSError:
+        return b""
+
+
+def _ppid(pid):
+    stat = _proc(pid, "stat").decode(errors="replace")
+    try:  # „pid (name mit Leerzeichen) S ppid …“
+        return int(stat[stat.rindex(")") + 2:].split()[1])
+    except (ValueError, IndexError):
+        return 0
+
+
+def _label(pid):
+    comm = _proc(pid, "comm").decode(errors="replace").strip()
+    if comm in ("java", "python", "python3", "node", "electron", "mono", "dotnet"):
+        # nur Programm und erstes Argument (z.B. /opt/pycharm-…/jbr/bin/java, node …/claude) – nicht
+        # Ordnernamen weiter hinten wie „PycharmProjects“
+        cmd = b" ".join(_proc(pid, "cmdline").split(b"\0")[:2]).decode(errors="replace").lower()
+        for key, title in _APPS:
+            if key in cmd:
+                return title
+    return comm
+
+
+def _origin(pid):
+    """Von wem ein Prozess gestartet wurde, ohne Shells, bis zur Desktop-Sitzung: z.B. ['claude', 'PyCharm']."""
+    names, p = [], _ppid(pid)
+    while p > 1 and len(names) < 3:
+        comm = _proc(p, "comm").decode(errors="replace").strip()
+        if not comm or comm in _SESSION or comm.endswith("-session"):
+            break
+        if comm not in _SHELLS:
+            label = _label(p)
+            if not names or names[-1] != label:
+                names.append(label)
+        p = _ppid(p)
+    return names
+
+
+def _inside(link, root):
+    return link == root or link.startswith(root + "/")
+
+
+def busy_users(root, limit=5):
+    """Prozesse, die im Verzeichnis root arbeiten oder darin Dateien offen haben (Linux), als lesbare Zeilen:
+    „bfs (PID 252966) hat 53 924 Dateien/Ordner darin offen: find / -name Merge.rc … – gestartet von claude in
+    PyCharm“. Liest nur /proc, greift also nicht selbst aufs Netzlaufwerk zu."""
+    if IS_WIN or not root:
+        return []
+    root = root.rstrip("/")
+    lines = []
+    try:
+        pids = sorted((int(n) for n in os.listdir("/proc") if n.isdigit()), reverse=True)
+    except OSError:
+        return []
+    for pid in pids:
+        how = []
+        for what, text in (("cwd", "arbeitet darin"), ("root", "hat es als Wurzelverzeichnis"),
+                           ("exe", "läuft von dort")):
+            try:
+                if _inside(os.readlink(f"/proc/{pid}/{what}"), root):
+                    how.append(text)
+            except OSError:
+                pass
+        n = 0
+        try:
+            with os.scandir(f"/proc/{pid}/fd") as it:
+                for e in it:
+                    try:
+                        n += _inside(os.readlink(e.path), root)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+        if n:
+            how.append(f"hat {n:,} Dateien/Ordner darin offen".replace(",", "\u202f") if n > 1
+                       else "hat eine Datei darin offen")
+        if not how:
+            continue
+        name = _proc(pid, "comm").decode(errors="replace").strip() or "?"
+        if pid == os.getpid():
+            name = "MHSFileManager selbst"
+        cmd = _proc(pid, "cmdline").replace(b"\0", b" ").decode(errors="replace").strip()
+        if len(cmd) > 90:
+            cmd = cmd[:89] + "…"
+        line = f"{name} (PID {pid}) {' und '.join(how)}"
+        if cmd:
+            line += f": {cmd}"
+        origin = _origin(pid)
+        if origin:
+            line += f" – gestartet von {' in '.join(origin)}"
+        lines.append(line)
+        if len(lines) >= limit:
+            lines.append("…")
+            break
+    return lines
+
+
 class Mounter(QObject):
     """Hängt eine URL mit `gio mount` ein und beantwortet dessen Rückfragen.
 

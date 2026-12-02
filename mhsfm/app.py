@@ -1859,6 +1859,10 @@ class MainWindow(QMainWindow):
         err = remote.unmount(url) if url else "Adresse unbekannt"
         self.output.write(title, f"Trennen fehlgeschlagen: {err}" if err else "Getrennt")
         if err:
+            users = remote.busy_users(root)  # z.B. „Dateisystem ist belegt“: wer hält es fest?
+            if users:
+                self.output.write(title, "belegt von:\n" + "\n".join(users))
+                err += "\n\nBelegt von:\n" + "\n".join(f"• {u}" for u in users)
             QMessageBox.warning(self, APP_NAME, f"{title} konnte nicht getrennt werden:\n\n{err}")
         else:
             self.statusBar().showMessage(f"{title} getrennt", 4000)

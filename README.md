@@ -215,6 +215,21 @@ sollte ebenfalls funktionieren).
     Konfigurationsdatei. Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort.
     Stimmt ein gespeichertes Passwort nicht mehr, wird gefragt und danach das neue gespeichert.
   - Verbundene Netzlaufwerke stehen auch in der Laufwerksauswahl, *Netzwerk → Trennen* trennt sie.
+    Lässt sich eine Verbindung nicht trennen („Dateisystem ist belegt“), nennt die Meldung die Programme,
+    die darin arbeiten oder Dateien darin offen haben, und von wo sie gestartet wurden (Linux), z.B.:
+
+    ```
+    <user>@raspi (SFTP) konnte nicht getrennt werden:
+
+    gio: sftp://<user>@raspi/: Dateisystem ist belegt
+
+    Belegt von:
+    • bfs (PID 252966) hat 53 924 Dateien/Ordner darin offen: find / -name Merge.rc … – gestartet von claude in PyCharm
+    ```
+
+    Hier durchsuchte ein `find /` alle Verzeichnisse, auch die Netzlaufwerke unter `/run/user/1000/gvfs/`.
+    Nach `kill 252966` lässt sich die Verbindung trennen. Bei einer Suche über das ganze System hält
+    `find / -xdev …` sie aus den Netzlaufwerken heraus.
   - Hoch- und Herunterladen = Kopieren/Verschieben zwischen den Ansichten (F5/F6, Drag & Drop)
   - Beispiele für NAS, Webserver und SSH-Hosts: siehe [Netzwerkverbindungen: Beispiele](#netzwerkverbindungen-beispiele)
 
