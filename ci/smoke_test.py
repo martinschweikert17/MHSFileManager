@@ -809,7 +809,8 @@ def _compare():
     mark(w.panels[0], ["b.html"])
     mark(w.panels[1], ["c.txt"])
     w.set_active(w.panels[1])
-    assert w.compare_pair() == [b, c], w.compare_pair()  # linke Liste zuerst, auch wenn die rechte aktiv ist
+    norm = [os.path.normcase(os.path.normpath(x)) for x in w.compare_pair()]  # Qt liefert unter Windows „/“
+    assert norm == [os.path.normcase(os.path.normpath(x)) for x in (b, c)], norm  # linke Liste zuerst
     # eingebauter Vergleich (diff_cmd leer) und externes Programm: Fenster mit der Ausgabe
     def windows():
         return [x for x in QApplication.topLevelWidgets() if isinstance(x, diff.DiffWindow) and x.isVisible()]
