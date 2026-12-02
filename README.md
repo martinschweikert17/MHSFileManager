@@ -609,14 +609,17 @@ Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rech
    auch die Versionsangaben der `.exe`.
    Das geschieht zweimal (erster Start, zweiter Start mit warmem Dateicache). Dabei protokolliert das
    Programm, wann es welchen Schritt erreicht (Umgebungsvariable `MHSFM_TIMING` = Datei, `MHSFM_T0` =
-   Startzeitpunkt), z.B.:
+   Startzeitpunkt). Ergebnis eines Laufs auf GitHub (erster Start):
 
    ```
-      1.84 s  main() erreicht (Python und Module geladen)
-      2.10 s  QApplication
-      2.95 s  Hauptfenster aufgebaut
-      3.20 s  Fenster angezeigt, Sanduhr aus
+      0.48 s  main() erreicht (Python und Module geladen)
+      0.56 s  QApplication
+      0.56 s  Erscheinungsbild
+      3.48 s  Hauptfenster aufgebaut
+      3.59 s  Fenster angezeigt, Sanduhr aus
    ```
+
+   Beim zweiten Start steht das Fenster nach 1,2 s.
 
    Bis das Fenster steht, zeigt der Mauszeiger eine Sanduhr.
 5. Installer-Test: still installieren, das installierte Programm starten, wieder deinstallieren;
