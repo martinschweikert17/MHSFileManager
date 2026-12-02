@@ -6,7 +6,8 @@ import time
 from functools import lru_cache
 
 from PySide6.QtCore import (QDateTime, QDir, QEvent, QFileInfo, QItemSelection, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPoint,
-                            QPointF, QRect, QRectF, QSize, QStorageInfo, QStringListModel, QTimer, QUrl, Qt, Signal)
+                            QPointF, QRect, QRectF, QSize, QSortFilterProxyModel, QStorageInfo, QStringListModel, QTimer,
+                            QUrl, Qt, Signal, SignalInstance)
 from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QMouseEvent,
                            QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
@@ -49,11 +50,126 @@ def same_dir(a, b):
         return False
 
 
+# ---------------------------------------------------------------------------
+# Versteckte Dateien. Unter Linux: Name mit Punkt am Anfang (so macht es auch Qt). Unter Windows zählt für
+# Qt nur das Attribut „versteckt“ – das setzen aber z.B. Samba-Server („hide dot files“) auch bei
+# Punkt-Dateien. Einstellbar (dot_hidden): Punkt-Dateien immer als versteckt behandeln oder nie, auch mit
+# Attribut. Andere Dateien richten sich weiter nach dem Attribut. Dafür liegt unter Windows ein eigener
+# Filter (HiddenFilter) zwischen Dateimodell und Ansicht.
+# ---------------------------------------------------------------------------
+DOT_HIDDEN = not IS_WIN
+USE_HIDDEN_FILTER = IS_WIN or os.environ.get("MHSFM_HIDDEN_FILTER") == "1"  # Linux: nur für Tests
+
+
+def set_dot_hidden(on: bool):
+    """Einstellung „Dateien mit Punkt am Anfang sind versteckt“ (nur unter Windows wählbar)."""
+    global DOT_HIDDEN
+    DOT_HIDDEN = bool(on)
+
+
+def is_hidden(path_or_info) -> bool:
+    """Gilt der Eintrag als versteckt? Punkt am Anfang nach Einstellung, sonst das System (Attribut)."""
+    info = path_or_info if isinstance(path_or_info, QFileInfo) else QFileInfo(path_or_info)
+    if info.fileName().startswith("."):
+        return DOT_HIDDEN
+    return info.isHidden()
+
+
+class HiddenFilter(QSortFilterProxyModel):
+    """Filtert versteckte Einträge nach is_hidden() und sieht nach außen aus wie das QFileSystemModel
+    darunter: filePath(), isDir(), index(pfad) … nehmen und liefern Indizes dieses Modells. Sortiert wird
+    weiter vom QFileSystemModel (Ordner zuerst), hier bleibt dessen Reihenfolge."""
+
+    def __init__(self, source, show_hidden, parent=None):
+        super().__init__(parent)
+        source.setParent(self)  # wird mit dem Filter gelöscht
+        self._src = source
+        self.show_hidden = show_hidden
+        self.pinned = ""  # dieses Verzeichnis und seine Eltern immer zeigen (auch wenn versteckt)
+        self.setSourceModel(source)
+
+    @property
+    def show_desc(self):
+        return self._src.show_desc
+
+    @show_desc.setter
+    def show_desc(self, on):
+        self._src.show_desc = on
+
+    def source(self):
+        return self._src
+
+    def filterAcceptsRow(self, row, parent):
+        if self.show_hidden:
+            return True
+        info = self._src.fileInfo(self._src.index(row, 0, parent))
+        if not is_hidden(info):
+            return True
+        # ein verstecktes Verzeichnis, das gerade angezeigt wird (oder auf dem Weg dorthin liegt)
+        p = info.absoluteFilePath().rstrip("/")
+        return bool(self.pinned) and (self.pinned == p or self.pinned.startswith(p + "/"))
+
+    def pin(self, path):
+        """Verzeichnis, das angezeigt wird: bleibt samt Eltern sichtbar – wie beim QFileSystemModel, dessen
+        index(pfad) auch versteckte Verzeichnisse liefert. Neu gefiltert wird nur, wenn ein versteckter Teil
+        im alten oder neuen Pfad steckt."""
+        path = QDir.fromNativeSeparators(path or "").rstrip("/")
+        if path == self.pinned:
+            return
+        old, self.pinned = self.pinned, path
+        if not self.show_hidden and (_has_hidden_part(old) or _has_hidden_part(path)):
+            self.invalidateFilter()
+
+    def refilter(self, show_hidden=None):
+        if show_hidden is not None:
+            self.show_hidden = show_hidden
+        self.invalidateFilter()
+
+    def index(self, *args):
+        if args and isinstance(args[0], str):  # index(pfad[, spalte]) wie beim QFileSystemModel
+            return self.mapFromSource(self._src.index(*args))
+        return super().index(*args)
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        self._src.sort(column, order)
+
+    def __getattr__(self, name):
+        # alles Übrige vom QFileSystemModel; Indizes hin- und zurückübersetzen
+        src = self.__dict__.get("_src")
+        if src is None:
+            raise AttributeError(name)
+        attr = getattr(src, name)
+        if not callable(attr) or isinstance(attr, SignalInstance):
+            return attr
+
+        def call(*args, **kw):
+            args = [self.mapToSource(a) if isinstance(a, QModelIndex) else a for a in args]
+            res = attr(*args, **kw)
+            return self.mapFromSource(res) if isinstance(res, QModelIndex) else res
+        return call
+
+
+def _has_hidden_part(path):
+    while path and path not in ("/",) and not path.endswith(":"):
+        if is_hidden(path):
+            return True
+        parent = os.path.dirname(path)
+        if parent == path:
+            break
+        path = parent
+    return False
+
+
+def wrap_model(model, show_hidden):
+    """Dateimodell für eine Ansicht: unter Windows mit HiddenFilter, sonst das Modell selbst."""
+    return HiddenFilter(model, show_hidden) if USE_HIDDEN_FILTER else model
+
+
 def base_filter(show_hidden: bool, dirs_only=False) -> QDir.Filter:
     f = QDir.AllDirs | QDir.NoDotAndDotDot | QDir.Drives
     if not dirs_only:
         f |= QDir.Files | QDir.System
-    if show_hidden:
+    if show_hidden or USE_HIDDEN_FILTER:  # mit HiddenFilter liefert das Modell alles, der Filter blendet aus
         f |= QDir.Hidden
     return f
 
@@ -372,6 +488,7 @@ class DirTree(DropMixin, QTreeView):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.fs = None
+        self.show_hidden = False
         self._install_model(base_filter(False, dirs_only=True), True)
         self.setHeaderHidden(True)
         self.setUniformRowHeights(True)
@@ -387,11 +504,13 @@ class DirTree(DropMixin, QTreeView):
 
     def _install_model(self, filt, watch):
         old, old_sel = self.fs, self.selectionModel()
-        self.fs = QFileSystemModel(self)
-        self.fs.setReadOnly(True)
-        self.fs.setOption(QFileSystemModel.DontWatchForChanges, not watch)
-        self.fs.setFilter(filt)
-        self.fs.setRootPath("")
+        fs = QFileSystemModel()
+        fs.setReadOnly(True)
+        fs.setOption(QFileSystemModel.DontWatchForChanges, not watch)
+        fs.setFilter(filt)
+        fs.setRootPath("")
+        self.fs = wrap_model(fs, self.show_hidden)
+        self.fs.setParent(self)
         self.setModel(self.fs)
         for c in (1, 2, 3):
             self.hideColumn(c)
@@ -420,7 +539,10 @@ class DirTree(DropMixin, QTreeView):
         cur = self.fs.filePath(cur) if cur.isValid() else None
         hpos, vpos = self.horizontalScrollBar().value(), self.verticalScrollBar().value()
         watch = not self.fs.testOption(QFileSystemModel.DontWatchForChanges)
+        pinned = getattr(self.fs, "pinned", "")
         self._install_model(self.fs.filter(), watch)
+        if isinstance(self.fs, HiddenFilter):
+            self.fs.pin(pinned)
         for p in sorted(expanded, key=len):
             if os.path.isdir(p):
                 self.setExpanded(self.fs.index(p), True)
@@ -434,7 +556,11 @@ class DirTree(DropMixin, QTreeView):
         QTimer.singleShot(300, self, restore)  # nach dem (asynchronen) Einlesen der Zweige
 
     def set_show_hidden(self, on):
-        self.fs.setFilter(base_filter(on, dirs_only=True))
+        self.show_hidden = on
+        if isinstance(self.fs, HiddenFilter):
+            self.fs.refilter(on)
+        else:
+            self.fs.setFilter(base_filter(on, dirs_only=True))
 
     def set_auto_refresh(self, on):
         self.fs.setOption(QFileSystemModel.DontWatchForChanges, not on)
@@ -447,6 +573,8 @@ class DirTree(DropMixin, QTreeView):
         return clean(self.fs.filePath(idx)) if idx.isValid() else None
 
     def reveal(self, path):
+        if isinstance(self.fs, HiddenFilter):
+            self.fs.pin(path)
         idx = self.fs.index(path) if path else QModelIndex()
         if idx.isValid():
             self.selectionModel().setCurrentIndex(idx, QItemSelectionModel.ClearAndSelect)
@@ -478,7 +606,7 @@ def dir_candidates(text, limit=200):
             names = [e.name for e in it if e.is_dir()]
     except OSError:
         return head, []
-    if not prefix.startswith("."):
+    if not prefix.startswith(".") and DOT_HIDDEN:
         names = [n for n in names if not n.startswith(".")]
     hits = [n for n in names if n.startswith(prefix)] if not IS_WIN else []
     if not hits:
@@ -1231,7 +1359,7 @@ class DescFileModel(QFileSystemModel):
         hidden_ok = bool(self.filter() & QDir.Hidden)
         for p in paths or []:
             self._desc.pop(p, None)
-            if not hidden_ok and QFileInfo(p).isHidden():
+            if not hidden_ok and is_hidden(p):
                 continue  # index() würde den versteckten Eintrag in die Liste holen
             idx = self.index(p)
             if idx.isValid():
@@ -1349,14 +1477,19 @@ class FilePanel(QWidget):
         """(Neues) Dateisystem-Modell an die Ansicht hängen. Wird auch zum vollständigen
         Neueinlesen benutzt – ohne Überwachung erkennt QFileSystemModel keine Änderungen."""
         old = getattr(self, "model", None)
-        m = DescFileModel(self)
+        m = DescFileModel()
         m.show_desc = self.show_desc
         m.setReadOnly(True)
         m.setOption(QFileSystemModel.DontWatchForChanges, not self.auto_refresh)
         m.setFilter(base_filter(self.show_hidden))
         m.directoryLoaded.connect(self._on_loaded)
+        src = m
+        m = wrap_model(src, self.show_hidden)
+        m.setParent(self)
         m.rowsInserted.connect(lambda *_: self._status_soon(rows=True))
         m.rowsRemoved.connect(lambda *_: self._status_soon(rows=True))
+        if m is not src:  # Filter neu angewandt (versteckt ein/aus): Zahlen in der Statuszeile neu
+            m.layoutChanged.connect(lambda *_: self._status_soon(rows=True))
         self.model = m
         tv, lv = self.tree_view, self.list_view
         hdr = tv.header()
@@ -1565,6 +1698,8 @@ class FilePanel(QWidget):
             self._back.append(self.path)
             self._fwd.clear()
         self.path = path
+        if isinstance(self.model, HiddenFilter):
+            self.model.pin(path)
         self.model.setRootPath(path)
         root = self.model.index(path) if path else QModelIndex()
         self.tree_view.setRootIndex(root)
@@ -1730,7 +1865,16 @@ class FilePanel(QWidget):
     # -- Sonstiges ----------------------------------------------------------
     def set_show_hidden(self, on):
         self.show_hidden = on
-        self.model.setFilter(base_filter(on))
+        if isinstance(self.model, HiddenFilter):
+            self.model.refilter(on)
+        else:
+            self.model.setFilter(base_filter(on))
+        self._status_soon(rows=True)
+
+    def refilter(self):
+        """Nach geänderter Einstellung „Punkt-Dateien sind versteckt“."""
+        if isinstance(self.model, HiddenFilter):
+            self.model.refilter()
         self._status_soon(rows=True)
 
     def set_active(self, on):
@@ -1761,7 +1905,7 @@ class FilePanel(QWidget):
 
     def is_hidden_now(self, path):
         """Versteckt (Punkt am Anfang bzw. Windows-Attribut), während versteckte Dateien ausgeblendet sind."""
-        return not self.show_hidden and QFileInfo(path).isHidden()
+        return not self.show_hidden and is_hidden(path)
 
     def lookup(self, path):
         """Index eines Eintrags – aber nie für einen gerade versteckten: QFileSystemModel.index(Pfad) legt

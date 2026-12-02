@@ -1,4 +1,6 @@
 """Einstellungsdialog: Erscheinungsbild, Verlauf, Programme (Öffnen mit, Editor, Terminal)."""
+import sys
+
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFontComboBox,
                                QFormLayout,
@@ -80,6 +82,16 @@ class SettingsDialog(QDialog):
         self.restore_dirs.setToolTip("Ausgeschaltet: Beide Ansichten starten im persönlichen Ordner.")
         self.restore_dirs.setChecked(s.value("restore_dirs", False, type=bool))
         form.addRow("", self.restore_dirs)
+        self.dot_hidden = None
+        if sys.platform.startswith("win"):
+            from . import panel
+            self.dot_hidden = QCheckBox("Dateien mit Punkt am Anfang (.foo) als versteckt behandeln")
+            self.dot_hidden.setToolTip(
+                "Eingeschaltet: wie unter Linux – .foo erscheint nur, wenn „Versteckte“ an ist.\n"
+                "Ausgeschaltet: .foo wird immer gezeigt, auch wenn Windows sie als versteckt markiert (das tun "
+                "z.B. Samba-Server).\nAndere Dateien richten sich nach dem Windows-Attribut „Versteckt“.")
+            self.dot_hidden.setChecked(panel.DOT_HIDDEN)
+            form.addRow("", self.dot_hidden)
         self.shell_on = QCheckBox("Shellbereich verfügbar machen (F12)")
         self.shell_on.setChecked(win.shell_enabled)
         form.addRow("", self.shell_on)
@@ -222,6 +234,8 @@ class SettingsDialog(QDialog):
         if self.auto.isChecked() != w.auto_refresh:
             w.set_auto_refresh(self.auto.isChecked())
         s.setValue("drop_ask", self.drop_ask.isChecked())
+        if self.dot_hidden is not None:
+            w.set_dot_hidden(self.dot_hidden.isChecked())
         s.setValue("restore_dirs", self.restore_dirs.isChecked())
         s.setValue("desc_mode", self.desc_mode.currentData())
         descriptions.mode = self.desc_mode.currentData()

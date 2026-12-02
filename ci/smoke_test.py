@@ -838,6 +838,63 @@ def _compare():
     wait(100)
 
 
+@check("Versteckte Dateien: Punkt-Dateien nach Einstellung (Windows-Filter)")
+def _dot_hidden():
+    import mhsfm.app as appmod
+    from mhsfm import panel as P
+    d = os.path.join(tmp, "punkt")
+    os.makedirs(os.path.join(d, ".ordner", "drin"))
+    for n in (".foo", "sichtbar.txt"):
+        with open(os.path.join(d, n), "w") as f:
+            f.write(n)
+    if sys.platform.startswith("win"):  # wie ein Samba-Server: Punkt-Datei mit Attribut „versteckt“
+        import subprocess
+        subprocess.run(["attrib", "+h", os.path.join(d, ".foo")], check=True)
+    orig = (P.USE_HIDDEN_FILTER, P.DOT_HIDDEN)
+    P.USE_HIDDEN_FILTER = True  # unter Linux wie unter Windows prüfen
+    w = None
+    try:
+        P.set_dot_hidden(False)
+        w = appmod.MainWindow([d, d])
+        w.toggle_hidden(False)
+        p = w.panels[0]
+        assert isinstance(p.model, P.HiddenFilter)
+
+        def names():
+            for _ in range(30):
+                wait(100)
+                root = p.view.rootIndex()
+                got = {p.model.fileName(p.model.index(r, 0, root)) for r in range(p.model.rowCount(root))}
+                if "sichtbar.txt" in got:
+                    return got
+            return got
+        assert names() == {".foo", ".ordner", "sichtbar.txt"}, names()
+        assert p.model.filePath(p.model.index(os.path.join(d, ".foo"))).endswith("/.foo")
+        w.set_dot_hidden(True)
+        assert names() == {"sichtbar.txt"}, names()
+        w.toggle_hidden(True)
+        assert names() == {".foo", ".ordner", "sichtbar.txt"}, names()
+        w.toggle_hidden(False)
+        # in ein verstecktes Verzeichnis wechseln: wird angezeigt, obwohl es selbst ausgeblendet ist
+        p.set_path(os.path.join(d, ".ordner"))
+        for _ in range(30):
+            wait(100)
+            if p.model.rowCount(p.view.rootIndex()) == 1:
+                break
+        assert p.view.rootIndex().isValid() and p.model.rowCount(p.view.rootIndex()) == 1
+        p.set_path(d)
+        assert names() == {"sichtbar.txt"}, names()  # wieder ausgeblendet
+        w.set_dot_hidden(False)
+        assert names() == {".foo", ".ordner", "sichtbar.txt"}, names()
+    finally:
+        P.USE_HIDDEN_FILTER, P.DOT_HIDDEN = orig
+        if w is not None:
+            w.settings.remove("dot_hidden")
+            w.close()
+            w.deleteLater()
+        wait(100)
+
+
 @check("Symbolischer Link ins Leere: rot, ohne Größe, eigener Typ")
 def _broken_link():
     import mhsfm.app as appmod

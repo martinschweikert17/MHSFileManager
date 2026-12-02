@@ -39,7 +39,16 @@ sollte ebenfalls funktionieren).
   „command not found“ und bleibt offen.
 - **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
   Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
-- **Versteckte Dateien** mit Strg+H schnell ein- und ausblenden
+- **Versteckte Dateien** mit Strg+H schnell ein- und ausblenden. Unter Linux sind das Dateien mit Punkt am
+  Anfang (`.bashrc`), unter Windows Dateien mit dem Attribut „versteckt“. Für Punkt-Dateien unter Windows gibt
+  es eine eigene Einstellung (*Optionen → Einstellungen → Allgemein → Dateien mit Punkt am Anfang (.foo) als
+  versteckt behandeln*):
+  - aus (Standard): `.foo` wird immer gezeigt, auch wenn Windows sie als versteckt markiert. Das tun z.B.
+    Samba-Server (`hide dot files`, dort voreingestellt) und Git bei `.git`.
+  - an: wie unter Linux, `.foo` erscheint nur mit Strg+H.
+
+  Andere Dateien richten sich unter Windows weiter nach dem Attribut. Wechselt man in ein verstecktes
+  Verzeichnis (z.B. über die Pfadzeile), wird es angezeigt, auch wenn versteckte Dateien ausgeblendet sind.
 - **Automatische Neuanzeige** bei geändertem Verzeichnisinhalt (Standard: ein). Abschaltbar über das
   Kontextmenü, *Ansicht* oder die Einstellungen. Ist sie aus, aktualisiert Strg+R die Anzeige.
 - **Laufwerksauswahl** über jeder Pfadzeile: zeigt das Dateisystem des aktuellen Verzeichnisses mit
@@ -598,6 +607,18 @@ Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rech
 4. Starttest: Die `.exe` wird gestartet und muss sich nach 5 s von selbst sauber beenden
    (Umgebungsvariable `MHSFM_QUIT_AFTER=5000`). Ein Fehlerdialog beim Start fällt so auf. Geprüft werden
    auch die Versionsangaben der `.exe`.
+   Das geschieht zweimal (erster Start, zweiter Start mit warmem Dateicache). Dabei protokolliert das
+   Programm, wann es welchen Schritt erreicht (Umgebungsvariable `MHSFM_TIMING` = Datei, `MHSFM_T0` =
+   Startzeitpunkt), z.B.:
+
+   ```
+      1.84 s  main() erreicht (Python und Module geladen)
+      2.10 s  QApplication
+      2.95 s  Hauptfenster aufgebaut
+      3.20 s  Fenster angezeigt, Sanduhr aus
+   ```
+
+   Bis das Fenster steht, zeigt der Mauszeiger eine Sanduhr.
 5. Installer-Test: still installieren, das installierte Programm starten, wieder deinstallieren;
    Programmordner und Startmenü-Eintrag müssen danach weg sein.
 
@@ -660,6 +681,7 @@ Das Programm läuft auch unter Windows (Programmdatei mit `python build.py` unte
 | Archive 7z/RAR/ISO | Paket `p7zip-full` | 7-Zip installieren (wird unter `C:\Program Files\7-Zip` gefunden) |
 | Programme starten (Doppelklick) | ELF-Dateien und Skripte (mit Rückfrage) | übernimmt Windows (`.exe`, `.bat` …) |
 | Externes Terminal (F9) | konsole, gnome-terminal … | Windows Terminal, sonst `cmd` |
+| Versteckte Dateien | Punkt am Anfang | Attribut „versteckt“; Punkt-Dateien einstellbar |
 | Markierte vergleichen | `diff -u` (einstellbar) | eingebauter Vergleich, oder z.B. WinMerge eintragen |
 
 **Beispiel: Synology unter Windows.** *Netzwerk → Verbindungen … → Neu*, Art *SMB*, Server `diskstation`,

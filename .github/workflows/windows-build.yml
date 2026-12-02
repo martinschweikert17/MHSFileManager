@@ -72,13 +72,21 @@ jobs:
         shell: pwsh
         run: |
           $env:MHSFM_QUIT_AFTER = "5000"
+          $env:MHSFM_TIMING = "$env:RUNNER_TEMP\mhsfm-timing.txt"
           $exe = "dist\MHSFileManager\MHSFileManager.exe"
-          $p = Start-Process $exe -PassThru
-          if (-not $p.WaitForExit(90000)) {
-            Stop-Process -Id $p.Id -Force
-            throw "MHSFileManager.exe hat sich nicht beendet (Fehlerdialog beim Start?)"
+          foreach ($run in "erster Start", "zweiter Start") {
+            Remove-Item $env:MHSFM_TIMING -ErrorAction SilentlyContinue
+            $env:MHSFM_T0 = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000
+            $p = Start-Process $exe -PassThru
+            if (-not $p.WaitForExit(90000)) {
+              Stop-Process -Id $p.Id -Force
+              throw "MHSFileManager.exe hat sich nicht beendet (Fehlerdialog beim Start?)"
+            }
+            if ($p.ExitCode -ne 0) { throw "MHSFileManager.exe beendet mit Code $($p.ExitCode)" }
+            "Startzeiten ($run):"
+            Get-Content $env:MHSFM_TIMING
           }
-          if ($p.ExitCode -ne 0) { throw "MHSFileManager.exe beendet mit Code $($p.ExitCode)" }
+          Remove-Item Env:MHSFM_TIMING, Env:MHSFM_T0
           "Start OK"
           $v = (Get-Item $exe).VersionInfo
           "Versionsangaben: $($v.CompanyName) | $($v.ProductName) $($v.ProductVersion) | $($v.FileDescription)"

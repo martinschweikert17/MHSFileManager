@@ -32,6 +32,7 @@ from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, 
                        open_system_chooser, run_command, run_executable, save_rules)
 from .multirename import MultiRenameDialog
 from .output import OutputDock, OutputLog
+from . import panel as panelmod
 from .panel import VIEW_MODES, DirTree, FilePanel, clean, native, net_icon, same_dir, swap_icon
 from .properties import PropertiesDialog
 from .qtutil import run_modal
@@ -312,6 +313,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.settings = QSettings(APP_NAME, APP_NAME)
         self.show_hidden = self.settings.value("show_hidden", False, type=bool)
+        if IS_WIN:  # unter Linux sind Punkt-Dateien immer versteckt
+            panelmod.set_dot_hidden(self.settings.value("dot_hidden", False, type=bool))
         self.ops = []
         self._fit_pending = []
         self.history = History(self.settings, self)
@@ -742,6 +745,17 @@ class MainWindow(QMainWindow):
 
     def same_dir(self):
         self.other_panel().set_path(self.active.path)
+
+    def set_dot_hidden(self, on):
+        """Einstellung (Windows): Dateien mit Punkt am Anfang als versteckt behandeln."""
+        self.settings.setValue("dot_hidden", bool(on))
+        if on == panelmod.DOT_HIDDEN:
+            return
+        panelmod.set_dot_hidden(on)
+        for p in self.panels:
+            p.refilter()
+        if isinstance(self.tree.fs, panelmod.HiddenFilter):
+            self.tree.fs.refilter()
 
     def toggle_hidden(self, on):
         self.show_hidden = on
@@ -2099,9 +2113,24 @@ Strg+B\tBaumansicht ein/aus, Strg+U Ansichten tauschen
 """.strip())
 
 
+def _timing(step):
+    """Startzeiten protokollieren, wenn MHSFM_TIMING eine Datei nennt (CI-Starttest unter Windows).
+    MHSFM_T0: Startzeitpunkt (Unix-Zeit) des Aufrufers – so zählt auch das Laden von Python und Qt mit."""
+    path = os.environ.get("MHSFM_TIMING")
+    if path:
+        import time
+        t0 = float(os.environ.get("MHSFM_T0") or time.time())
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"{time.time() - t0:7.2f} s  {step}\n")
+
+
 def main():
+    _timing("main() erreicht (Python und Module geladen)")
     clean_environ()  # gestartete Programme sollen nichts von PyInstaller erben (siehe childenv.py)
     app = QApplication(sys.argv)
+    # Sanduhr, bis das Fenster steht – der Start kann unter Windows einige Sekunden dauern
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    _timing("QApplication")
     # Qt-eigene Texte (Spaltenköpfe, Standarddialoge) in Systemsprache
     tr = QTranslator(app)
     if tr.load(QLocale(), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
@@ -2127,8 +2156,15 @@ def main():
             sys.exit(1)
         sys.exit(0)
     apply_theme(QSettings(APP_NAME, APP_NAME).value("theme", "system"))
+    _timing("Erscheinungsbild")
     w = MainWindow([p for p in sys.argv[1:] if os.path.isdir(p)])
+    _timing("Hauptfenster aufgebaut")
     w.show()
+
+    def started():
+        QApplication.restoreOverrideCursor()
+        _timing("Fenster angezeigt, Sanduhr aus")
+    QTimer.singleShot(0, started)  # erst, wenn die Ereignisschleife läuft und das Fenster gezeichnet ist
     if os.environ.get("MHSFM_QUIT_AFTER", "").isdigit():  # Starttest der gebauten Programmdatei (CI)
         QTimer.singleShot(int(os.environ["MHSFM_QUIT_AFTER"]), app.quit)
     rc = app.exec()
