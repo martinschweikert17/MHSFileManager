@@ -1819,7 +1819,10 @@ class FilePanel(QWidget):
         self.view.setFocus()
 
     def _on_loaded(self, loaded):
-        if self.path is not None and clean(loaded) == self.path:
+        # Pfadtext oder Modell-Eintrag vergleichen: unter Windows meldet Qt den Langnamen, auch wenn der Pfad
+        # mit Kurznamen (RUNNER~1) oder anderer Groß-/Kleinschreibung geöffnet wurde
+        if self.path is not None and (clean(loaded) == self.path
+                                      or (self.path and self.model.index(loaded) == self.view.rootIndex())):
             hdr = self.tree_view.header()
             self.model.sort(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
             self.fit_desc_column()
