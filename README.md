@@ -111,13 +111,15 @@ sollte ebenfalls funktionieren).
     Schreibweise (`.JPG` → `.jpg`) gilt nicht als Änderung.
   - Rechts eine **Vorschau** des gewählten Eintrags: bei Bildern ein Vorschaubild (richtig gedreht nach
     EXIF), dazu Datum, Größe und Pixelmaße.
-  - *Reihenfolge*: wie in der Ansicht (also z.B. nach Datum sortiert), Name (`Bild2` vor `Bild10`),
-    Änderungsdatum oder Größe – bestimmt die Nummerierung.
+  - *Reihenfolge*: wie in der Ansicht (also z.B. nach Datum sortiert), Name (rein lexikalisch wie in der
+    Dateiliste, siehe unten), Änderungsdatum oder Größe – bestimmt die Nummerierung.
   - Reiter *Nummerieren*: Textanfang, Start, Schritt, Stellen (auto = so viele wie nötig), Textende;
     Endung beibehalten oder eine neue setzen.
   - Reiter *Suchen & Ersetzen*: Text oder regulärer Ausdruck, wahlweise mit Groß-/Kleinschreibung und
     mit Endung; dazu die Schreibweise (klein, GROSS, Erster Buchstabe groß).
-  - Die Einstellungen werden gemerkt. Danach sind die umbenannten Einträge markiert.
+  - Die Einstellungen (Start, Schritt, Stellen, Optionen, Reihenfolge, Reiter) werden gemerkt, die Namen
+    nicht: Textanfang, Textende, neue Endung, Suchen und Ersetzen sind jedes Mal leer. Danach sind die
+    umbenannten Einträge markiert.
   - Tauschen geht auch (`a.txt` ↔ `b.txt`): umbenannt wird in zwei Schritten über temporäre Namen; bei
     einem Fehler wird zurückgenommen.
   - Beispiele:
@@ -171,6 +173,21 @@ sollte ebenfalls funktionieren).
   Auswahl, Markierungsmodus, Tastenkürzel, Drag & Drop und Kontextmenü funktionieren in allen
   Darstellungen gleich. Sortieren geht über die Spaltenköpfe von Details/Lang (nach Name, Größe, Typ,
   Datum); die Sortierung gilt auch für Kurz und Kacheln.
+
+  Nach Namen wird rein lexikalisch sortiert, Zahlen werden nicht bewertet, Ordner stehen vorn. Groß- und
+  Kleinschreibung zählt nicht, Umlaute stehen bei ihrem Grundbuchstaben (`Äpfel` bei `apfel`). Beispiel:
+
+  ```
+  Lucia001.png
+  Lucia002.png
+  …
+  Lucia008.png
+  Lucia2.png
+  Lucia3.png
+  ```
+
+  Wer Zahlen richtig eingereiht haben will, nummeriert mit führenden Nullen (*Markierte umbenennen*,
+  Stellen = 3). Der Verzeichnisbaum sortiert genauso.
 - **Schrift und Symbolgröße** unter *Optionen → Einstellungen → Schrift und Symbole der Dateilisten*:
   eigene Schriftart und -größe (z.B. „DejaVu Sans Mono, 12 pt“), Symbole in Listen 16 … 48 Pixel, bei
   Kacheln 32 … 128 Pixel. Gilt für beide Dateilisten, den Verzeichnisbaum und die Lesezeichen-Leiste;
@@ -804,10 +821,12 @@ lässt er sich mit Strg+Shift+C.
 - **Verknüpfen unter Windows:** Symbolische Links brauchen dort Administratorrechte oder den
   Entwicklermodus. Für Verzeichnisse wird ersatzweise eine Junction angelegt.
 - **Viewer:** Bei Textdateien werden höchstens 32 MB geladen, in der Hex-Ansicht höchstens die ersten 2 MB.
-- **Sehr große Ordner** (getestet mit 50 000 Dateien): Einlesen dauert unter einer halben Sekunde, Strg+R gut
-  eine Sekunde; Cursor bewegen und *Alles markieren* gehen ohne Verzögerung. Kopieren bzw. Löschen aller
-  50 000 Dateien dauert etwa 7 bzw. 4 Sekunden. Dabei kann die Ansicht kurz (bis etwa 2 Sekunden) stehen,
-  während Qt die vielen geänderten Zeilen einsortiert. Auf Netzlaufwerken ist das Einlesen deutlich langsamer,
+- **Sehr große Ordner** (getestet mit 50 000 Dateien): Einlesen samt Sortieren dauert etwa 3 Sekunden
+  (ein Ordner mit 2000 Dateien gut 0,1 Sekunden). Die rein lexikalische Sortierung vergleicht in Python;
+  Qts eigene, schnellere Sortierung bewertet Zahlen (`Bild2` vor `Bild10`) und lässt sich nicht umstellen.
+  Cursor bewegen und *Alles markieren* gehen ohne Verzögerung. Kopieren bzw. Löschen aller 50 000 Dateien
+  dauerte vor der Umstellung etwa 7 bzw. 4 Sekunden. Dabei kann die Ansicht kurz stehen, während die vielen
+  geänderten Zeilen einsortiert werden. Auf Netzlaufwerken ist das Einlesen deutlich langsamer,
   weil jeder Eintrag über das Netz abgefragt wird.
 - **Einstellungen** (Lesezeichen, Fenstergröße, Verzeichnisse, Erscheinungsbild) werden per
   `QSettings` gespeichert, unter Linux in `~/.config/MHSFileManager/`, unter Windows in der

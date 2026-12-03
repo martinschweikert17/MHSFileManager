@@ -3,6 +3,7 @@ import os
 import stat
 import sys
 import time
+import unicodedata
 from functools import lru_cache
 
 from PySide6.QtCore import (QDateTime, QDir, QEvent, QFileInfo, QItemSelection, QItemSelectionModel, QLocale, QMimeData, QModelIndex, QPersistentModelIndex, QPoint,
@@ -55,7 +56,7 @@ def same_dir(a, b):
 # Qt nur das Attribut „versteckt“ – das setzen aber z.B. Samba-Server („hide dot files“) auch bei
 # Punkt-Dateien. Einstellbar (dot_hidden): Punkt-Dateien immer als versteckt behandeln oder nie, auch mit
 # Attribut. Andere Dateien richten sich weiter nach dem Attribut. Dafür liegt unter Windows ein eigener
-# Filter (HiddenFilter) zwischen Dateimodell und Ansicht.
+# Filter (FileProxy) zwischen Dateimodell und Ansicht.
 # ---------------------------------------------------------------------------
 DOT_HIDDEN = not IS_WIN
 USE_HIDDEN_FILTER = IS_WIN or os.environ.get("MHSFM_HIDDEN_FILTER") == "1"  # Linux: nur für Tests
@@ -67,6 +68,17 @@ def set_dot_hidden(on: bool):
     DOT_HIDDEN = bool(on)
 
 
+def name_key(name: str):
+    """Rein lexikalische Sortierung, Zahlen werden nicht bewertet: Bild001, Bild002, Bild1, Bild10, Bild2.
+    Groß-/Kleinschreibung zählt nicht, Umlaute stehen bei ihrem Grundbuchstaben (Äpfel bei Apfel); bei
+    sonst gleichem Namen entscheidet die genaue Schreibweise."""
+    folded = name.casefold()
+    if folded.isascii():  # der Normalfall, schnell
+        return folded, folded, name
+    plain = "".join(c for c in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(c))
+    return plain, folded, name
+
+
 def is_hidden(path_or_info) -> bool:
     """Gilt der Eintrag als versteckt? Punkt am Anfang nach Einstellung, sonst das System (Attribut)."""
     info = path_or_info if isinstance(path_or_info, QFileInfo) else QFileInfo(path_or_info)
@@ -75,19 +87,57 @@ def is_hidden(path_or_info) -> bool:
     return info.isHidden()
 
 
-class HiddenFilter(QSortFilterProxyModel):
-    """Filtert versteckte Einträge nach is_hidden() und sieht nach außen aus wie das QFileSystemModel
-    darunter: filePath(), isDir(), index(pfad) … nehmen und liefern Indizes dieses Modells. Sortiert wird
-    weiter vom QFileSystemModel (Ordner zuerst), hier bleibt dessen Reihenfolge."""
+class FileProxy(QSortFilterProxyModel):
+    """Liegt zwischen QFileSystemModel und Ansicht und sieht nach außen aus wie das Dateimodell darunter:
+    filePath(), isDir(), index(pfad) … nehmen und liefern Indizes dieses Modells.
+
+    - Sortiert nach Namen rein lexikalisch (name_key), Ordner zuerst. Das QFileSystemModel selbst sortiert
+      fest „natürlich“ (Bild2 vor Bild10). Nach Größe, Typ und Datum sortiert weiter das QFileSystemModel.
+    - HiddenFileProxy (Windows) filtert zusätzlich versteckte Einträge nach is_hidden(), siehe oben."""
+
+    filtering = False
 
     def __init__(self, source, show_hidden, parent=None):
         super().__init__(parent)
-        source.setParent(self)  # wird mit dem Filter gelöscht
+        source.setParent(self)  # wird mit dem Proxy gelöscht
         self._src = source
         self.show_hidden = show_hidden
         self.pinned = ""  # dieses Verzeichnis und seine Eltern immer zeigen (auch wenn versteckt) …
         self._pinned_chain = []  # … als Einträge des Dateimodells (QPersistentModelIndex)
+        self._keys = {}  # Sortierschlüssel je Eintrag (internalId des Dateimodells)
         self.setSourceModel(source)
+        source.dataChanged.connect(self._forget_keys)
+        source.rowsAboutToBeRemoved.connect(lambda parent, first, last: self._forget_keys(
+            source.index(first, 0, parent), source.index(last, 0, parent)))
+        for sig in (source.modelAboutToBeReset, source.layoutAboutToBeChanged):
+            sig.connect(self._keys.clear)
+
+    def _forget_keys(self, top, bottom, *_):
+        if not top.isValid():
+            self._keys.clear()
+            return
+        parent = top.parent()
+        for r in range(top.row(), bottom.row() + 1):
+            self._keys.pop(self._src.index(r, 0, parent).internalId(), None)
+
+    def _key(self, idx):
+        info = self._src.fileInfo(idx)
+        k = self._keys[idx.internalId()] = (not info.isDir(), name_key(info.fileName()))
+        return k
+
+    def lessThan(self, left, right):
+        # sehr oft aufgerufen (große Ordner: hunderttausende Male) – deshalb ohne Umwege
+        keys = self._keys
+        a = keys.get(left.internalId()) or self._key(left)
+        b = keys.get(right.internalId()) or self._key(right)
+        return a < b
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        if column == 0:
+            super().sort(0, order)
+        else:  # Größe, Typ, Datum: Reihenfolge des Dateimodells übernehmen
+            super().sort(-1, order)
+        self._src.sort(column, order)  # nach Namen: DescFileModel spart sich das eigene Sortieren
 
     @property
     def show_desc(self):
@@ -100,23 +150,12 @@ class HiddenFilter(QSortFilterProxyModel):
     def source(self):
         return self._src
 
-    def filterAcceptsRow(self, row, parent):
-        if self.show_hidden:
-            return True
-        idx = self._src.index(row, 0, parent)
-        if not is_hidden(self._src.fileInfo(idx)):
-            return True
-        # ein verstecktes Verzeichnis, das gerade angezeigt wird oder auf dem Weg dorthin liegt (Windows: der
-        # Temp-Ordner liegt unter dem versteckten AppData). Verglichen werden Einträge des Modells, nicht
-        # Pfadtexte – unter Windows gibt es Kurznamen (RUNNER~1) und Groß-/Kleinschreibung.
-        return any(p == idx for p in self._pinned_chain)
-
     def pin(self, path):
         """Verzeichnis, das angezeigt wird: bleibt samt Eltern sichtbar – wie beim QFileSystemModel, dessen
         index(pfad) auch versteckte Verzeichnisse liefert. Neu gefiltert wird nur, wenn ein versteckter Teil
         im alten oder neuen Pfad steckt."""
         path = QDir.fromNativeSeparators(path or "").rstrip("/")
-        if path == self.pinned:
+        if not self.filtering or path == self.pinned:
             return
         old, self.pinned = self.pinned, path
         chain = []
@@ -138,9 +177,6 @@ class HiddenFilter(QSortFilterProxyModel):
             return self.mapFromSource(self._src.index(*args))
         return super().index(*args)
 
-    def sort(self, column, order=Qt.AscendingOrder):
-        self._src.sort(column, order)
-
     def __getattr__(self, name):
         # alles Übrige vom QFileSystemModel; Indizes hin- und zurückübersetzen
         src = self.__dict__.get("_src")
@@ -157,6 +193,23 @@ class HiddenFilter(QSortFilterProxyModel):
         return call
 
 
+class HiddenFileProxy(FileProxy):
+    """FileProxy, der zusätzlich versteckte Einträge filtert (Windows). Eigene Klasse, damit unter Linux
+    nicht für jede Zeile filterAcceptsRow in Python aufgerufen wird."""
+    filtering = True
+
+    def filterAcceptsRow(self, row, parent):
+        if self.show_hidden:
+            return True
+        idx = self._src.index(row, 0, parent)
+        if not is_hidden(self._src.fileInfo(idx)):
+            return True
+        # ein verstecktes Verzeichnis, das gerade angezeigt wird oder auf dem Weg dorthin liegt (Windows: der
+        # Temp-Ordner liegt unter dem versteckten AppData). Verglichen werden Einträge des Modells, nicht
+        # Pfadtexte – unter Windows gibt es Kurznamen (RUNNER~1) und Groß-/Kleinschreibung.
+        return any(p == idx for p in self._pinned_chain)
+
+
 def _has_hidden_part(path):
     while path and path not in ("/",) and not path.endswith(":"):
         if is_hidden(path):
@@ -169,15 +222,15 @@ def _has_hidden_part(path):
 
 
 def wrap_model(model, show_hidden):
-    """Dateimodell für eine Ansicht: unter Windows mit HiddenFilter, sonst das Modell selbst."""
-    return HiddenFilter(model, show_hidden) if USE_HIDDEN_FILTER else model
+    """Dateimodell für eine Ansicht: mit FileProxy (Sortierung; unter Windows auch der Filter)."""
+    return (HiddenFileProxy if USE_HIDDEN_FILTER else FileProxy)(model, show_hidden)
 
 
 def base_filter(show_hidden: bool, dirs_only=False) -> QDir.Filter:
     f = QDir.AllDirs | QDir.NoDotAndDotDot | QDir.Drives
     if not dirs_only:
         f |= QDir.Files | QDir.System
-    if show_hidden or USE_HIDDEN_FILTER:  # mit HiddenFilter liefert das Modell alles, der Filter blendet aus
+    if show_hidden or USE_HIDDEN_FILTER:  # mit FileProxy-Filter liefert das Modell alles, der Filter blendet aus
         f |= QDir.Hidden
     return f
 
@@ -549,8 +602,7 @@ class DirTree(DropMixin, QTreeView):
         watch = not self.fs.testOption(QFileSystemModel.DontWatchForChanges)
         pinned = getattr(self.fs, "pinned", "")
         self._install_model(self.fs.filter(), watch)
-        if isinstance(self.fs, HiddenFilter):
-            self.fs.pin(pinned)
+        self.fs.pin(pinned)
         for p in sorted(expanded, key=len):
             if os.path.isdir(p):
                 self.setExpanded(self.fs.index(p), True)
@@ -565,7 +617,7 @@ class DirTree(DropMixin, QTreeView):
 
     def set_show_hidden(self, on):
         self.show_hidden = on
-        if isinstance(self.fs, HiddenFilter):
+        if self.fs.filtering:
             self.fs.refilter(on)
         else:
             self.fs.setFilter(base_filter(on, dirs_only=True))
@@ -581,8 +633,7 @@ class DirTree(DropMixin, QTreeView):
         return clean(self.fs.filePath(idx)) if idx.isValid() else None
 
     def reveal(self, path):
-        if isinstance(self.fs, HiddenFilter):
-            self.fs.pin(path)
+        self.fs.pin(path)
         idx = self.fs.index(path) if path else QModelIndex()
         if idx.isValid():
             self.selectionModel().setCurrentIndex(idx, QItemSelectionModel.ClearAndSelect)
@@ -1356,9 +1407,15 @@ class DescFileModel(QFileSystemModel):
             return None
         return filetype.detect(info.absoluteFilePath())
 
+    _sorted_col = 0  # Spalte, nach der QFileSystemModel zuletzt sortiert hat (anfangs der Name)
+
     def sort(self, column, order=Qt.AscendingOrder):
-        if column < DESC_COL:  # sortieren kann QFileSystemModel nur die eigenen Spalten
-            super().sort(column, order)
+        if column >= DESC_COL:  # sortieren kann QFileSystemModel nur die eigenen Spalten
+            return
+        if column == 0 and self._sorted_col == 0:
+            return  # nach Namen sortiert der FileProxy darüber – hier wäre es (bei großen Ordnern teure) Mühe umsonst
+        self._sorted_col = column
+        super().sort(column, order)
 
     def refresh_descriptions(self, paths=None):
         """Nach dem Bearbeiten: Zwischenspeicher leeren und neu anzeigen lassen."""
@@ -1397,6 +1454,7 @@ class FilePanel(QWidget):
         self._status_timer.timeout.connect(self.statusChanged.emit)
         self._back, self._fwd = [], []
         self._select_after_load = None
+        self._reselect = None  # zuletzt markierte Namen (select_names), siehe _select_list
         self.show_hidden = show_hidden
         self.auto_refresh = auto_refresh
         self.view_mode = "full"
@@ -1496,7 +1554,7 @@ class FilePanel(QWidget):
         m.setParent(self)
         m.rowsInserted.connect(lambda *_: self._status_soon(rows=True))
         m.rowsRemoved.connect(lambda *_: self._status_soon(rows=True))
-        if m is not src:  # Filter neu angewandt (versteckt ein/aus): Zahlen in der Statuszeile neu
+        if m.filtering:  # Filter neu angewandt (versteckt ein/aus): Zahlen in der Statuszeile neu
             m.layoutChanged.connect(lambda *_: self._status_soon(rows=True))
         self.model = m
         tv, lv = self.tree_view, self.list_view
@@ -1706,8 +1764,8 @@ class FilePanel(QWidget):
             self._back.append(self.path)
             self._fwd.clear()
         self.path = path
-        if isinstance(self.model, HiddenFilter):
-            self.model.pin(path)
+        self._reselect = None
+        self.model.pin(path)
         self.model.setRootPath(path)
         root = self.model.index(path) if path else QModelIndex()
         self.tree_view.setRootIndex(root)
@@ -1766,6 +1824,10 @@ class FilePanel(QWidget):
             self.model.sort(hdr.sortIndicatorSection(), hdr.sortIndicatorOrder())
             self.fit_desc_column()
             self._fit_brief()
+            if self._reselect and self._select_after_load is None:
+                names, self._reselect = self._reselect, None
+                self._select_list(names)
+                self._reselect = None
             self._apply_selection()
             self._counts = None
             self.statusChanged.emit()
@@ -1813,6 +1875,9 @@ class FilePanel(QWidget):
             self._select_after_load = None
             return True
         self._select_after_load = None
+        # Wird das Verzeichnis gerade eingelesen, kann Qt beim Einsortieren weiterer Einträge eine Markierung
+        # verlieren (sortierender Proxy) – nach dem Einlesen (_on_loaded) deshalb noch einmal setzen
+        self._reselect = list(names)
         sm = self.view.selectionModel()
         sm.clearSelection()
         for i in idxs:
@@ -1873,7 +1938,7 @@ class FilePanel(QWidget):
     # -- Sonstiges ----------------------------------------------------------
     def set_show_hidden(self, on):
         self.show_hidden = on
-        if isinstance(self.model, HiddenFilter):
+        if self.model.filtering:
             self.model.refilter(on)
         else:
             self.model.setFilter(base_filter(on))
@@ -1881,7 +1946,7 @@ class FilePanel(QWidget):
 
     def refilter(self):
         """Nach geänderter Einstellung „Punkt-Dateien sind versteckt“."""
-        if isinstance(self.model, HiddenFilter):
+        if self.model.filtering:
             self.model.refilter()
         self._status_soon(rows=True)
 
@@ -1937,7 +2002,8 @@ class FilePanel(QWidget):
             root = self.view.rootIndex()
             m = self.model
             n = m.rowCount(root)
-            dirs = sum(1 for r in range(n) if m.isDir(m.index(r, 0, root)))
+            src, to_src = m.source(), m.mapToSource  # ohne den Umweg über FileProxy.__getattr__
+            dirs = sum(1 for r in range(n) if src.isDir(to_src(m.index(r, 0, root))))
             self._counts = (dirs, n - dirs)
         dirs, files = self._counts
         sel = self.view.selectionModel().selectedRows(0)

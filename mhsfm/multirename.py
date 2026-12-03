@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QStyle, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import descriptions
+from .panel import name_key
 
 IS_WIN = sys.platform == "win32"
 _WIN_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -34,11 +35,6 @@ CASES = [("keep", "unverändert"), ("lower", "klein"), ("upper", "GROSS"), ("tit
 
 
 # -- Rechnen ---------------------------------------------------------------------------------------
-def natural_key(name):
-    """'Bild2' vor 'Bild10'."""
-    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", name)]
-
-
 def split_ext(name, is_dir=False):
     """('Urlaub', '.jpg'); Ordner und versteckte Dateien ohne weitere Endung haben keine."""
     if is_dir:
@@ -49,7 +45,7 @@ def split_ext(name, is_dir=False):
 
 def order_paths(paths, order):
     if order == "name":
-        return sorted(paths, key=lambda p: natural_key(os.path.basename(p)))
+        return sorted(paths, key=lambda p: name_key(os.path.basename(p)))  # wie die Dateiliste
     if order in ("mtime", "size"):
         def key(p):
             try:
@@ -388,8 +384,9 @@ class MultiRenameDialog(QDialog):
         return w
 
     # -- Einstellungen merken -------------------------------------------------------------------------
-    _KEYS = ("prefix", "start", "step", "digits", "suffix", "keep_ext", "ext", "find", "repl", "regex",
-             "case_sens", "whole", "case", "order", "tab")
+    # Nur Einstellungen, keine Namen: Präfix, Suffix, Endung, Suchen und Ersetzen sind jedes Mal leer
+    _KEYS = ("start", "step", "digits", "keep_ext", "regex", "case_sens", "whole", "case", "order", "tab")
+    _FORGET = ("prefix", "suffix", "ext", "find", "repl")  # früher gemerkt: beim Öffnen entfernen
 
     def _widget_value(self, key):
         w = {"tab": self.tabs}.get(key) or getattr(self, key)
@@ -406,6 +403,8 @@ class MultiRenameDialog(QDialog):
     def _load_settings(self):
         if self.settings is None:
             return
+        for key in self._FORGET:
+            self.settings.remove(f"multirename/{key}")
         for key in self._KEYS:
             v = self.settings.value(f"multirename/{key}")
             if v is None:

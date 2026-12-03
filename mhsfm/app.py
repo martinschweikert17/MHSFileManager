@@ -754,7 +754,7 @@ class MainWindow(QMainWindow):
         panelmod.set_dot_hidden(on)
         for p in self.panels:
             p.refilter()
-        if isinstance(self.tree.fs, panelmod.HiddenFilter):
+        if self.tree.fs.filtering:
             self.tree.fs.refilter()
 
     def toggle_hidden(self, on):

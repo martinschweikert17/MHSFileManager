@@ -14,7 +14,7 @@ sys.stdout.reconfigure(encoding="utf-8")  # Umlaute im CI-Log (Windows-Konsole: 
 sys.stderr.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from PySide6.QtCore import QEventLoop, QSettings, QTimer  # noqa: E402
+from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from mhsfm import APP_NAME  # noqa: E402
@@ -210,6 +210,74 @@ def _multirename():
         assert f.read() == "b.txt"
     assert rename_all(paths[3:], ["FOTO2.jpg"]) == (1, [])  # nur Schreibweise
     assert "FOTO2.jpg" in os.listdir(d), os.listdir(d)
+
+
+@check("Sortierung rein lexikalisch (Lucia001 … Lucia008, Lucia2 …), Umbenennen merkt sich keine Namen")
+def _lexical_sort():
+    import mhsfm.app as appmod
+    from mhsfm.multirename import MultiRenameDialog, order_paths
+    d = os.path.join(tmp, "lexikalisch")
+    os.makedirs(os.path.join(d, "Ordner10"))
+    os.makedirs(os.path.join(d, "Ordner9"))
+    files = ["Lucia001.png", "Lucia2.png", "Lucia002.png", "Lucia3.png", "Lucia003.png", "Lucia4.png",
+             "Lucia004.png", "Lucia005.png", "Lucia5.png", "Lucia6.png", "Lucia006.png", "Lucia007.png",
+             "Lucia008.png", "Äpfel.txt", "apfel.txt", "Zebra.txt"]
+    for i, n in enumerate(files):
+        with open(os.path.join(d, n), "w") as f:
+            f.write("x" * (i + 1))
+    expected = ["Ordner10", "Ordner9", "apfel.txt", "Äpfel.txt", "Lucia001.png", "Lucia002.png", "Lucia003.png",
+                "Lucia004.png", "Lucia005.png", "Lucia006.png", "Lucia007.png", "Lucia008.png", "Lucia2.png",
+                "Lucia3.png", "Lucia4.png", "Lucia5.png", "Lucia6.png", "Zebra.txt"]
+    w = appmod.MainWindow([d, d])
+    try:
+        p = w.panels[0]
+
+        def names():
+            m, root = p.model, p.view.rootIndex()
+            return [m.data(m.index(r, 0, root)) for r in range(m.rowCount(root))]
+        for _ in range(50):
+            wait(100)
+            if len(names()) == len(expected):
+                break
+        p.tree_view.sortByColumn(0, Qt.AscendingOrder)
+        wait(100)
+        assert names() == expected, names()
+        p.tree_view.sortByColumn(0, Qt.DescendingOrder)
+        wait(100)
+        assert names() == expected[::-1], names()
+        p.tree_view.sortByColumn(1, Qt.AscendingOrder)  # nach Größe: weiter das Dateimodell
+        wait(300)
+        sized = [n for n in names() if "." in n]
+        assert sized[:3] == ["Lucia001.png", "Lucia2.png", "Lucia002.png"], sized
+        p.tree_view.sortByColumn(0, Qt.AscendingOrder)
+        wait(100)
+        assert names() == expected, names()
+        # neue Datei landet an der richtigen Stelle
+        with open(os.path.join(d, "Lucia0010.png"), "w"):
+            pass
+        for _ in range(50):
+            wait(100)
+            if "Lucia0010.png" in names():
+                break
+        assert names()[names().index("Lucia001.png") + 1] == "Lucia0010.png", names()
+        os.remove(os.path.join(d, "Lucia0010.png"))
+    finally:
+        w.close()
+        w.deleteLater()
+        wait(100)
+    paths = [os.path.join(d, n) for n in files if n.startswith("Lucia")]
+    assert [os.path.basename(x) for x in order_paths(paths, "name")] == [n for n in expected if n.startswith("L")]
+    s = _app.QSettings(appmod.APP_NAME, appmod.APP_NAME)
+    s.setValue("multirename/prefix", "Alt_")
+    dlg = MultiRenameDialog(paths, s)
+    assert dlg.prefix.text() == "" and s.value("multirename/prefix") is None
+    dlg.prefix.setText("Lucia_")
+    dlg.digits.setValue(4)
+    dlg._save_settings()
+    dlg.deleteLater()
+    dlg = MultiRenameDialog(paths, s)
+    assert dlg.prefix.text() == "" and dlg.digits.value() == 4, (dlg.prefix.text(), dlg.digits.value())
+    dlg.deleteLater()
 
 
 @check("Beschreibungen: Attribut/Datenstrom, descript.ion, Kopieren, Umbenennen")
@@ -858,7 +926,7 @@ def _dot_hidden():
         w = appmod.MainWindow([d, d])
         w.toggle_hidden(False)
         p = w.panels[0]
-        assert isinstance(p.model, P.HiddenFilter)
+        assert isinstance(p.model, P.HiddenFileProxy) and p.model.filtering
 
         def names():
             for _ in range(30):
