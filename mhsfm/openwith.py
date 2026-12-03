@@ -4,13 +4,14 @@ import fnmatch
 import glob
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
 
 from PySide6.QtCore import QProcess, QUrl
 from PySide6.QtGui import QDesktopServices
+
+from .cmdline import split_command
 
 IS_WIN = sys.platform.startswith("win")
 INTERNAL = "intern"  # Befehl für den internen Viewer
@@ -41,13 +42,6 @@ def matching_rules(rules, path):
 
 
 # -- Befehle ausführen ------------------------------------------------------
-def split_command(cmd):
-    parts = shlex.split(cmd, posix=not IS_WIN)
-    if IS_WIN:
-        parts = [p[1:-1] if len(p) > 1 and p[0] == p[-1] == '"' else p for p in parts]
-    return parts
-
-
 def _start(start, program, args, cwd):
     """start(program, args, cwd) – z.B. OutputLog.start, das die Ausgabe mitliest – sonst einfach losgelöst."""
     if start:

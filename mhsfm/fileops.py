@@ -520,7 +520,8 @@ def open_terminal(path: str, custom_cmd: str = "", command: str = "") -> bool:
     import shlex
     win = sys.platform.startswith("win")
     if custom_cmd.strip():
-        parts = shlex.split(custom_cmd, posix=not win)
+        from .cmdline import split_command
+        parts = split_command(custom_cmd)
         parts = [p.replace("{path}", path) for p in parts]
         if command:
             run = ["cmd.exe", "/K", command] if win else _shell_argv(command)

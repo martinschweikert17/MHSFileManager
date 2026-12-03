@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, QProcess, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QSyntaxHighlighter, QTextCharFormat
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QMessageBox, QPlainTextEdit, QVBoxLayout
 
+from .cmdline import split_command
 from .viewer import decode, looks_binary
 
 IS_WIN = sys.platform.startswith("win")
@@ -150,7 +151,7 @@ def compare(a, b, settings, parent, label_a=None, label_b=None):
             return
         DiffWindow(text, title, parent).show()
         return
-    argv = QProcess.splitCommand(cmd)
+    argv = split_command(cmd)
     if "{a}" in cmd or "{b}" in cmd:
         argv = [x.replace("{a}", a).replace("{b}", b) for x in argv]
     else:
