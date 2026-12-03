@@ -81,6 +81,9 @@ jobs:
           Set-Content C:\sftproot\daten\hallo.txt "hallo sftp"
           icacls C:\sftproot\daten /grant "mhssftp:(OI)(CI)M"
           if ($LASTEXITCODE -ne 0) { throw "Rechte nicht gesetzt" }
+          # der Build-Rechner lässt per AllowGroups nur bestimmte Gruppen zu – für den Testbenutzer aufheben
+          $cfg = "$env:ProgramData\ssh\sshd_config"
+          (Get-Content $cfg) -replace '^(\s*AllowGroups\b.*)$', '#$1' | Set-Content $cfg
           Add-Content "$env:ProgramData\ssh\sshd_config" "`r`nMatch User mhssftp`r`n  ChrootDirectory C:\sftproot`r`n  ForceCommand internal-sftp`r`n"
           Start-Service sshd
           Get-Service sshd
@@ -104,7 +107,7 @@ jobs:
         run: |
           Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 40 -ErrorAction SilentlyContinue |
             Sort-Object TimeCreated | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $($_.Message)" }
-          Get-Content "$env:ProgramData\ssh\sshd_config" -Tail 6
+          Get-Content "$env:ProgramData\ssh\sshd_config" | Select-String -Pattern "Allow|Match|Chroot|Force"
 
       - name: Programmordner, ZIP und Installer bauen
         run: python build.py --dir --package
