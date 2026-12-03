@@ -89,7 +89,7 @@ jobs:
           Get-Service sshd
           # Gegenprobe ohne SSHFS-Win: geht die SFTP-Anmeldung selbst?
           python -m pip install -q paramiko
-          python -c "import paramiko,sys; t=paramiko.Transport(('localhost',22)); t.connect(username='mhssftp',password=sys.argv[1]); s=paramiko.SFTPClient.from_transport(t); print('paramiko /:', s.listdir('/'), '/daten:', s.listdir('/daten'))" $pw
+          python -c "import paramiko,sys; t=paramiko.Transport(('localhost',22)); t.connect(username='mhssftp',password=sys.argv[1]); s=paramiko.SFTPClient.from_transport(t); print('paramiko /:', s.listdir('/'), '/daten:', s.listdir('/daten')); a=s.stat('/daten'); print('Server meldet /daten: uid', a.st_uid, 'gid', a.st_gid, 'Rechte', oct(a.st_mode)); s.open('/daten/paramiko.txt','w').write('x'); print('paramiko schreiben: OK'); s.remove('/daten/paramiko.txt')" $pw
           Get-ChildItem "${env:ProgramFiles}\SSHFS-Win\bin" -ErrorAction SilentlyContinue | Select-Object -First 3
           "MHSFM_SFTP_USER=mhssftp" >> $env:GITHUB_ENV
           "MHSFM_SFTP_PW=$pw" >> $env:GITHUB_ENV
