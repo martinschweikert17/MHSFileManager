@@ -1051,7 +1051,7 @@ def _licenses():
     dlg.deleteLater()
 
 
-@check("Netzwerk: kaputtes gvfs-Verzeichnis erkennen, trennen und neu verbinden")
+@check("Netzwerk: kaputtes gvfs-Verzeichnis erkennen, trennen und neu verbinden, notfalls gvfs neu starten")
 def _stale_mount():
     from PySide6.QtCore import QObject, Signal
     from mhsfm import remote
@@ -1062,6 +1062,7 @@ def _stale_mount():
     share = os.path.join(tmp, "stale-share")
     os.makedirs(share, exist_ok=True)
     orig = remote._gvfs_path, remote.unmount, remote.Mounter
+    orig_restart = remote.restart_gvfs
     state = {"mounted": True, "broken": True, "unmounts": 0, "mounts": 0}
 
     def gvfs_path(url):
@@ -1105,8 +1106,39 @@ def _stale_mount():
         w.close()
         w.deleteLater()
         wait(100)
+
+        # gvfsd-fuse hängt an der alten Verbindung: auch nach dem Neuverbinden unlesbar → gvfs neu starten
+        state.update(mounted=True, broken=True, unmounts=0, mounts=0, sticky=True, restarts=0)
+
+        def start(self):
+            state.update(mounted=True, broken=state["sticky"], mounts=state["mounts"] + 1)
+            QTimer.singleShot(0, lambda: self.finished.emit(True, ""))
+        FakeMounter.start = start
+
+        def restart_gvfs():
+            state.update(mounted=False, sticky=False, restarts=state["restarts"] + 1)
+            return ""
+        remote.restart_gvfs = restart_gvfs
+        asked = []
+        w = appmod.MainWindow([tmp])
+        w._ask_gvfs_restart = lambda text: asked.append(text) or True
+        lines = []
+        w.output.text.connect(lambda t: lines.extend(t.split("\n")))
+        w.connect_remote({"name": "Homepage", "scheme": "sftp", "host": "srv", "user": "u"})
+        for _ in range(80):
+            wait(100)
+            if os.path.normcase(w.active.path) == os.path.normcase(share):
+                break
+        assert len(asked) == 1 and "gvfsd-fuse" in asked[0] and "trennt alle" in asked[0], asked
+        assert state["restarts"] == 1 and state["unmounts"] == 1 and state["mounts"] == 2, state  # trennen, kaputt, neu
+        assert os.path.normcase(w.active.path) == os.path.normcase(share), (w.active.path, lines)
+        assert any("gvfs-Dienste neu gestartet" in ln for ln in lines), lines
+        w.close()
+        w.deleteLater()
+        wait(100)
     finally:
         remote._gvfs_path, remote.unmount, remote.Mounter = orig
+        remote.restart_gvfs = orig_restart
 
 
 @check("Netzwerk: Trennen nicht möglich – wer belegt das Verzeichnis?")

@@ -237,6 +237,23 @@ def local_path(url: str):
     return p if p and os.path.isdir(p) else None
 
 
+GVFS_RESTART = ["systemctl", "--user", "restart", "gvfs-daemon"]
+
+
+def restart_gvfs() -> str:
+    """gvfs-Dienste neu starten (samt gvfsd-fuse). Hilft, wenn gvfsd-fuse ein Verzeichnis noch einer alten,
+    abgerissenen Verbindung zuordnet: dann bleibt es auch nach dem Neuverbinden unlesbar (im Systemprotokoll:
+    „The peer-to-peer connection failed: The name :1.600 was not provided …“). Trennt alle
+    gvfs-Verbindungen. Rückgabe: Fehlermeldung oder ""."""
+    if IS_WIN or not shutil.which(GVFS_RESTART[0]):
+        return "systemctl nicht gefunden"
+    try:
+        r = subprocess.run(GVFS_RESTART, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return str(e)
+    return "" if r.returncode == 0 else (r.stderr.strip() or f"Rückgabewert {r.returncode}")
+
+
 def is_stale(url: str) -> bool:
     """Verbunden, aber das Verzeichnis unter gvfs ist kaputt (z.B. Ein-/Ausgabefehler, `ls` zeigt „??????“).
 

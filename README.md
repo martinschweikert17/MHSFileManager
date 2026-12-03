@@ -280,6 +280,25 @@ sollte ebenfalls funktionieren).
   20:31:12 [Homepage] gio mount sftp://<user>@<server>:2222/
   20:31:14 [Homepage] Verbunden: /run/user/1000/gvfs/sftp:host=<server>,port=2222,user=<user>
   ```
+
+  Bleibt das Verzeichnis auch nach dem Neuverbinden unlesbar, verweist gvfsd-fuse (der Dienst hinter
+  `/run/user/<uid>/gvfs/`) noch auf die alte, abgerissene Verbindung. Die neue Verbindung selbst
+  funktioniert (`gio list sftp://…` geht), nur das Verzeichnis nicht; im Systemprotokoll
+  (`journalctl --user`) steht dann immer wieder
+  `gvfsd-fuse: The peer-to-peer connection failed: The name :1.600 was not provided by any .service files`.
+  Trennen und Neuverbinden hilft dagegen nicht, nur ein Neustart der gvfs-Dienste oder Ab- und Anmelden.
+  Der Dateimanager bietet den Neustart an (Knopf *gvfs neu starten und verbinden*) und verbindet danach
+  neu:
+
+  ```
+  11:09:40 [Homepage] Verzeichnis auch nach dem Neuverbinden nicht lesbar – gvfsd-fuse verweist vermutlich noch auf eine alte Verbindung
+  11:09:45 [Homepage] gvfs-Dienste neu gestartet (systemctl --user restart gvfs-daemon) – verbinde neu
+  11:09:47 [Homepage] Verbunden: /run/user/1000/gvfs/sftp:host=<server>,port=2222,user=<user>
+  ```
+
+  Von Hand: `systemctl --user restart gvfs-daemon` – ohne `sudo`, denn es sind die Dienste des
+  angemeldeten Benutzers. Der Neustart trennt alle Netzwerkverbindungen; Übertragungen, die gerade
+  darüber laufen, brechen ab.
 - **Kopieren/Verschieben**, auch für mehrere Dateien:
   - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher kopieren (nur neue und
     geänderte)*, *Hierher verknüpfen* (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste

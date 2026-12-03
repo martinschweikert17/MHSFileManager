@@ -1722,9 +1722,10 @@ class MainWindow(QMainWindow):
             if dlg.result_connect:
                 self.connect_remote(dlg.result_connect)
 
-    def connect_remote(self, conn, repaired=False):
+    def connect_remote(self, conn, repaired=False, restarted=False):
         """Verbindung herstellen (gio mount) und in der aktiven Ansicht öffnen; SSH öffnet ein Terminal.
-        Ist die Verbindung da, ihr Verzeichnis unter gvfs aber kaputt, wird einmal getrennt und neu verbunden."""
+        Ist die Verbindung da, ihr Verzeichnis unter gvfs aber kaputt, wird einmal getrennt und neu verbunden.
+        Hilft das nicht, wird angeboten, die gvfs-Dienste neu zu starten (restarted: ist schon geschehen)."""
         if conn.get("scheme") == "ssh":
             self.open_ssh_terminal(conn)
             return
@@ -1821,6 +1822,9 @@ class MainWindow(QMainWindow):
                 set_busy(False)
                 if self._repair_stale(src, url):
                     self.connect_remote(conn, repaired=True)
+            elif remote.is_stale(url):  # auch nach dem Neuverbinden unlesbar
+                set_busy(False)
+                self._offer_gvfs_restart(conn, src, url, restarted)
             else:
                 set_busy(False)
                 why = "" if IS_WIN else " (läuft gvfsd-fuse?)"
@@ -1830,6 +1834,38 @@ class MainWindow(QMainWindow):
         mounter.finished.connect(done)
         set_busy(True)
         mounter.start()
+
+    def _offer_gvfs_restart(self, conn, src, url, restarted):
+        """Verzeichnis bleibt auch nach dem Neuverbinden unlesbar: gvfsd-fuse ordnet es vermutlich noch einer
+        alten, abgerissenen Verbindung zu. Anbieten, die gvfs-Dienste neu zu starten, dann neu verbinden."""
+        cmd = " ".join(remote.GVFS_RESTART)
+        self.output.write(src, "Verzeichnis auch nach dem Neuverbinden nicht lesbar – gvfsd-fuse verweist "
+                               "vermutlich noch auf eine alte Verbindung")
+        text = (f"Verbunden mit {url}, aber das Verzeichnis dazu ist auch nach dem Neuverbinden nicht lesbar "
+                f"(Ein-/Ausgabefehler).\n\nVermutlich verweist gvfsd-fuse noch auf eine alte, abgerissene "
+                f"Verbindung. Abhilfe: die gvfs-Dienste neu starten ({cmd}) oder ab- und wieder anmelden.\n\n"
+                f"Das trennt alle Netzwerkverbindungen; Übertragungen, die gerade darüber laufen, brechen ab.")
+        if restarted:  # schon versucht – nicht im Kreis drehen
+            QMessageBox.warning(self, APP_NAME, text.split("\n\nVermutlich")[0] + ", auch nach dem Neustart "
+                                "der gvfs-Dienste.")
+            return
+        if not self._ask_gvfs_restart(text):
+            return
+        err = remote.restart_gvfs()
+        if err:
+            self.output.write(src, f"Neustart der gvfs-Dienste fehlgeschlagen: {err}")
+            QMessageBox.warning(self, APP_NAME, f"Neustart der gvfs-Dienste fehlgeschlagen:\n\n{err}")
+            return
+        self.output.write(src, f"gvfs-Dienste neu gestartet ({cmd}) – verbinde neu")
+        QTimer.singleShot(1500, lambda: self.connect_remote(conn, repaired=True, restarted=True))
+
+    def _ask_gvfs_restart(self, text):
+        box = QMessageBox(QMessageBox.Warning, APP_NAME, text, parent=self)
+        yes = box.addButton("gvfs neu starten und verbinden", QMessageBox.AcceptRole)
+        box.addButton("Schließen", QMessageBox.RejectRole)
+        box.setDefaultButton(yes)
+        run_modal(box)
+        return box.clickedButton() is yes
 
     def _repair_stale(self, src, url):
         """Kaputtes gvfs-Verzeichnis einer bestehenden Verbindung: trennen, damit neu verbunden werden kann.
