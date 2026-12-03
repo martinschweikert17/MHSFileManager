@@ -59,6 +59,32 @@ jobs:
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
 
+      # SFTP-Testserver für den Funktionstest: OpenSSH-Server mit einem Benutzer, der per SFTP nur
+      # C:\sftproot sieht, dazu WinFsp und SSHFS-Win. Klappt das nicht, überspringt der Test die echte
+      # Verbindung (MHSFM_SFTP_USER fehlt dann).
+      - name: SFTP-Testserver (OpenSSH-Server, WinFsp, SSHFS-Win)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          choco install winfsp sshfs -y --no-progress
+          if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+            Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
+          }
+          Start-Service sshd   # legt beim ersten Start sshd_config an
+          Stop-Service sshd
+          $pw = "Mhs-" + [guid]::NewGuid().ToString("N").Substring(0, 16) + "!"
+          Write-Output "::add-mask::$pw"
+          net user mhssftp $pw /add
+          New-Item -ItemType Directory -Force C:\sftproot\daten | Out-Null
+          Set-Content C:\sftproot\daten\hallo.txt "hallo sftp"
+          icacls C:\sftproot\daten /grant "mhssftp:(OI)(CI)M"
+          Add-Content "$env:ProgramData\ssh\sshd_config" "`r`nMatch User mhssftp`r`n  ChrootDirectory C:\sftproot`r`n  ForceCommand internal-sftp`r`n"
+          Start-Service sshd
+          Get-Service sshd
+          Get-ChildItem "${env:ProgramFiles}\SSHFS-Win\bin" -ErrorAction SilentlyContinue | Select-Object -First 3
+          "MHSFM_SFTP_USER=mhssftp" >> $env:GITHUB_ENV
+          "MHSFM_SFTP_PW=$pw" >> $env:GITHUB_ENV
+
       - name: Funktionstest (Fenster, Ausgabe, Archive, Schlüsselbund, Netzwerk-API)
         run: python ci/smoke_test.py
         env:

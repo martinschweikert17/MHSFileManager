@@ -347,7 +347,20 @@ sollte ebenfalls funktionieren).
     Die beiden Dateien werden angehängt oder bei `{a}` und `{b}` eingesetzt. Textausgabe erscheint farbig
     in einem eigenen Fenster (rot = nur links, grün = nur rechts), grafische Programme zeigen ihr eigenes.
     Gleiche Dateien meldet ein Hinweis, ohne das Programm zu starten.
-    Beispiele: `diff -u`, `meld`, `kdiff3`, `"C:\Program Files\WinMerge\WinMergeU.exe" /u {a} {b}`.
+    Beispiele: `diff -u`, `meld`, `kdiff3`, `C:\Program Files\WinMerge\WinMergeU.exe /u {a} {b}`.
+
+    Programmpfade mit Leerzeichen brauchen keine Anführungszeichen, das gilt für alle Programme unter
+    *Optionen → Einstellungen → Programme* und für *Öffnen mit*. Der Dateimanager sucht dazu den längsten
+    Anfang des Befehls, den es als Datei gibt; unter Windows darf `.exe` fehlen. Gibt es keinen, wird wie
+    gewohnt an jedem Leerzeichen getrennt. Anführungszeichen schaden aber nicht, beides geht:
+
+    ```
+    C:\Program Files\WinMerge\WinMergeU.exe /e /u {a} {b}
+    "C:\Program Files\WinMerge\WinMergeU.exe" /e /u {a} {b}
+    ```
+
+    Für Argumente mit Leerzeichen gilt das nicht, die brauchen weiter Anführungszeichen; Dateinamen, die
+    für `{a}`, `{b}` oder `{file}` eingesetzt werden, aber nicht.
   - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
     (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Ordner an, wie Kopieren und Einfügen in einem
     Schritt. Ordner werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
@@ -767,7 +780,8 @@ Das Programm läuft auch unter Windows (Programmdatei mit `python build.py` unte
 |---|---|---|
 | Netzwerk: SMB (z.B. Synology) | über gvfs | über die Windows-API (wie „Netzlaufwerk verbinden“, ohne Laufwerksbuchstaben) |
 | Netzwerk: WebDAV | über gvfs | über den Windows-Dienst „WebClient“ |
-| Netzwerk: SFTP, FTP, FTPS, NFS | über gvfs | nicht verfügbar (Windows kann sie nicht selbst einbinden) |
+| Netzwerk: SFTP | über gvfs | über SSHFS-Win (kostenlos, mit WinFsp installieren) |
+| Netzwerk: FTP, FTPS, NFS | über gvfs | nicht verfügbar (Windows kann sie nicht selbst einbinden) |
 | Netzwerk: SSH (Terminal) | `ssh` im externen Terminal | OpenSSH-Client von Windows in Windows Terminal bzw. `cmd` |
 | Passwörter | GNOME-Schlüsselbund / KWallet | Windows-Anmeldeinformationsverwaltung |
 | Eigenschaften | Zugriffsrechte wie `chmod` | Attribut „Schreibgeschützt“ |
@@ -791,7 +805,20 @@ lässt er sich mit Strg+Shift+C.
 - **WebDAV (z.B. Nextcloud)**: Art *WebDAV über HTTPS*, Server `cloud.example.com`, Pfad
   `remote.php/dav/files/BENUTZER` → Adresse `\\cloud.example.com@SSL\DavWWWRoot\remote.php\dav\files\BENUTZER`.
   Der Dienst „WebClient“ muss laufen; Windows begrenzt WebDAV-Dateien ab Werk auf 50 MB.
-- **SFTP zum Webserver** geht unter Windows noch nicht. Möglicher späterer Weg: `rclone mount` mit WinFsp.
+- **SFTP zum Webserver** geht über das kostenlose [SSHFS-Win](https://github.com/winfsp/sshfs-win), das
+  SFTP-Server wie ein Netzlaufwerk einbindet. Es braucht [WinFsp](https://winfsp.dev/rel/); beides lässt
+  sich auch in der Eingabeaufforderung installieren:
+
+  ```
+  winget install -e --id WinFsp.WinFsp
+  winget install -e --id SSHFS-Win.SSHFS-Win
+  ```
+
+  Dann wie unter Linux: Art *SFTP*, Server `<server>`, Port `2222`, Benutzer `<user>`, Pfad z.B. `htdocs`
+  → Adresse `\\sshfs.r\<user>@<server>!2222\htdocs`. Der Pfad gilt ab der Wurzel `/` des Servers
+  (`sshfs.r`), wie unter Linux; ein Benutzer ist nötig. Verbunden wird wie bei SMB, ohne
+  Laufwerksbuchstaben, das Passwort kommt auf Wunsch in die Windows-Anmeldeinformationsverwaltung. Ist
+  SSHFS-Win nicht installiert, sagt der Dateimanager beim Verbinden, wo es es gibt.
 - **Archive**: Dateinamen mit unter Windows unzulässigen Zeichen (`: ? * " < > |`) werden beim Entpacken mit
   `_` geschrieben.
 

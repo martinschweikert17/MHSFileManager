@@ -864,6 +864,103 @@ def _conflicts():
         wait(100)
 
 
+@check("Programme mit Leerzeichen im Pfad: ohne Anführungszeichen (C:\\Program Files\\…)")
+def _cmd_spaces():
+    from mhsfm import diff
+    from mhsfm.cmdline import split_command
+    d = os.path.join(tmp, "Program Files", "Win Merge")
+    os.makedirs(d)
+    prog = os.path.join(d, "WinMergeU.exe" if IS_WIN else "winmerge")
+    with open(prog, "w") as f:
+        f.write("#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > \"$(dirname \"$0\")/args.txt\"\n")
+    os.chmod(prog, 0o755)
+    want = [prog, "/e", "{a}", "{b}"]
+    assert split_command(f"{prog} /e {{a}} {{b}}") == want, split_command(f"{prog} /e {{a}} {{b}}")
+    assert split_command(f'"{prog}" /e {{a}} {{b}}') == want, split_command(f'"{prog}" /e {{a}} {{b}}')
+    assert split_command(prog) == [prog], split_command(prog)
+    assert split_command(f"  {prog}  ") == [prog]
+    if IS_WIN:  # .exe darf fehlen
+        assert split_command(prog[:-4] + " /e") == [prog[:-4], "/e"], split_command(prog[:-4] + " /e")
+    assert split_command("diff -u") == ["diff", "-u"]
+    assert split_command('notepad "mit leer.txt"') == ["notepad", "mit leer.txt"]
+    nope = os.path.join(tmp, "Gibt es nicht", "x.exe")
+    assert split_command(f"{nope} -a") == nope.split(" ") + ["-a"]  # unbekannt: wie bisher getrennt
+    if IS_WIN:
+        return
+    # echter Aufruf: Vergleichsprogramm mit Leerzeichen im Pfad, ohne Anführungszeichen eingestellt
+    a, b = os.path.join(tmp, "eins.txt"), os.path.join(tmp, "zwei mit leer.txt")
+    for n, t in ((a, "eins\n"), (b, "zwei\n")):
+        with open(n, "w") as f:
+            f.write(t)
+    s = _app.QSettings(APP_NAME, APP_NAME)
+    s.setValue("diff_cmd", f"{prog} --links {{a}} --rechts {{b}}")
+    try:
+        from PySide6.QtWidgets import QWidget
+        parent = QWidget()  # hält den Hintergrund-Lauf am Leben
+        diff.compare(a, b, s, parent)
+        out = os.path.join(d, "args.txt")
+        for _ in range(50):
+            wait(100)
+            if os.path.exists(out):
+                break
+        with open(out) as f:
+            got = f.read().splitlines()
+        assert got == ["--links", a, "--rechts", b], got
+    finally:
+        s.remove("diff_cmd")
+
+
+@check("Windows-SFTP über SSHFS-Win: Adressen, Hinweis ohne SSHFS-Win, Anmeldung")
+def _win_sftp():
+    from mhsfm import remote_win as R
+    unc = R.unc_parts
+    assert unc({"scheme": "sftp", "host": "ftp.example.com", "user": "web", "port": 2222, "path": "/var/www/"}) == \
+        ("\\\\sshfs.r\\web@ftp.example.com!2222", "\\\\sshfs.r\\web@ftp.example.com!2222\\var\\www",
+         "web@ftp.example.com (SFTP)")
+    assert unc({"scheme": "sftp", "host": "h", "user": "u", "port": 22, "path": ""})[:2] == \
+        ("\\\\sshfs.r\\u@h", "\\\\sshfs.r\\u@h")  # Standardport steht nicht drin
+    assert any(sch == "sftp" for sch, _t, _p in R.SCHEMES)
+    orig = R.sshfs_installed, R.add_connection
+
+    def run(conn, pw="geheim"):
+        asked, res = [], []
+        m = R.Mounter(R.unc_parts(conn)[1], conn, lambda retry: asked.append(retry) or (None if retry else pw))
+        m.finished.connect(lambda ok, msg: res.append((ok, msg)))
+        m.start()
+        for _ in range(50):
+            if res:
+                break
+            wait(50)
+        return res, asked
+    calls = []
+    try:
+        R.sshfs_installed = lambda: False
+        res, asked = run({"scheme": "sftp", "host": "h", "user": "u"})
+        assert res and not res[0][0] and "SSHFS-Win" in res[0][1] and "winget" in res[0][1], res
+        assert not asked  # ohne SSHFS-Win kein Passwort abfragen
+        R.sshfs_installed = lambda: True
+        res, _a = run({"scheme": "sftp", "host": "h", "user": ""})
+        assert res and not res[0][0] and "Benutzer" in res[0][1], res
+        # erst falsches Passwort (1326), dann richtig
+        R.add_connection = lambda remote, user=None, password=None: (calls.append((remote, user, password))
+                                                                     or (0 if len(calls) > 1 else 1326))
+        res, asked = run({"scheme": "sftp", "host": "srv", "user": "web", "port": 2222, "path": "htdocs"},
+                         pw="geheim")
+        assert asked == [False, True], asked  # Passwort, dann „Anmeldung fehlgeschlagen“
+        assert res == [(False, "")], res  # zweites Mal abgebrochen (None)
+        calls.clear()
+        R.add_connection = lambda remote, user=None, password=None: calls.append((remote, user, password)) or 0
+        res, asked = run({"scheme": "sftp", "host": "srv", "user": "web", "port": 2222, "path": "htdocs"})
+        assert res == [(True, "")], res
+        assert calls == [("\\\\sshfs.r\\web@srv!2222", "web", "geheim")], calls
+        assert R.entry_for("\\\\SSHFS.R\\web@srv!2222\\htdocs\\x") == ("\\\\sshfs.r\\web@srv!2222",
+                                                                       "web@srv (SFTP)")
+    finally:
+        R.sshfs_installed, R.add_connection = orig
+        R._session.clear()
+    print("      ohne SSHFS-Win:", R.SSHFS_MISSING.splitlines()[0])
+
+
 @check("Markierte vergleichen: zwei Textdateien, eingebaut und externes diff")
 def _compare():
     import mhsfm.app as appmod
@@ -1275,6 +1372,38 @@ def _keyring():
 
 
 if IS_WIN:
+    @check("Windows-SFTP: echte Verbindung über SSHFS-Win (OpenSSH-Server im Build)")
+    def _win_sftp_real():
+        from mhsfm import remote_win as R
+        user, pw = os.environ.get("MHSFM_SFTP_USER"), os.environ.get("MHSFM_SFTP_PW")
+        print("      SSHFS-Win installiert:", R.sshfs_installed())
+        if not user:
+            print("      kein Testserver eingerichtet (MHSFM_SFTP_USER fehlt) – übersprungen")
+            return
+        assert R.sshfs_installed()
+        conn = {"scheme": "sftp", "host": "localhost", "user": user, "path": "daten"}
+        root, full, _t = R.unc_parts(conn)
+        res = []
+        m = R.Mounter(full, conn, lambda retry: None if retry else pw)
+        m.output.connect(lambda t: print("      ", t))
+        m.finished.connect(lambda ok, msg: res.append((ok, msg)))
+        m.start()
+        for _ in range(300):
+            if res:
+                break
+            wait(100)
+        assert res and res[0][0], res
+        try:
+            with open(os.path.join(full, "hallo.txt")) as f:
+                assert f.read().strip() == "hallo sftp"
+            with open(os.path.join(full, "neu.txt"), "w") as f:
+                f.write("über SFTP geschrieben")
+            print("      Inhalt:", sorted(os.listdir(full)))
+            assert "neu.txt" in os.listdir(full)
+        finally:
+            print("      trennen:", R.unmount(root) or "OK")
+
+
     @check("Windows-Netzwerk: API-Aufrufe")
     def _winnet():
         from mhsfm import remote, remote_win as R

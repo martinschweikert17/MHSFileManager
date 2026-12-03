@@ -1,11 +1,14 @@
-"""Netzwerkverbindungen unter Windows: SMB und WebDAV über die Windows-API.
+"""Netzwerkverbindungen unter Windows: SMB und WebDAV über die Windows-API, SFTP über SSHFS-Win.
 
 Verbunden wird mit WNetAddConnection2 – dasselbe wie „Netzlaufwerk verbinden“ im Explorer, nur ohne
 Laufwerksbuchstaben. Danach ist die Freigabe als UNC-Pfad erreichbar (\\\\diskstation\\home), den die
 Dateiansicht wie einen lokalen Ordner zeigt. Das Passwort geht direkt an die API, nicht über eine
 Befehlszeile. WebDAV nutzt den Windows-Dienst „WebClient“ (\\\\server@SSL\\DavWWWRoot\\…).
 
-SFTP, FTP und NFS kann Windows nicht von sich aus einbinden; sie werden hier nicht angeboten.
+SFTP geht über SSHFS-Win (freie Software, braucht WinFsp): Es meldet sich bei Windows als Netzwerkanbieter
+an, der Server ist dann unter \\sshfs.r\benutzer@server!port\pfad erreichbar und wird genauso wie eine
+SMB-Freigabe mit WNetAddConnection2 verbunden. Ohne SSHFS-Win erscheint ein Hinweis, wo es es gibt.
+FTP und NFS kann Windows nicht einbinden; sie werden hier nicht angeboten.
 
 Die drei API-Aufrufe (add_connection, cancel_connection, net_share_enum) sind Modulfunktionen, damit sich
 die übrige Logik auch ohne Windows testen lässt.
@@ -17,12 +20,20 @@ from ctypes import wintypes
 
 from PySide6.QtCore import QObject, Qt, Signal, Slot
 
-# (Schema, Bezeichnung, Standardport) – nur was Windows selbst kann
+# (Schema, Bezeichnung, Standardport) – was Windows selbst kann, dazu SFTP über SSHFS-Win
 SCHEMES = (
     ("smb", "SMB / Windows-Freigabe (z.B. Synology)", 445),
     ("davs", "WebDAV über HTTPS (Dienst „WebClient“)", 443),
     ("dav", "WebDAV unverschlüsselt (Dienst „WebClient“)", 80),
+    ("sftp", "SFTP (SSH, z.B. Webserver – braucht SSHFS-Win)", 22),
 )
+
+SSHFS_URL = "https://github.com/winfsp/sshfs-win/releases"
+SSHFS_MISSING = ("SFTP braucht unter Windows das kostenlose SSHFS-Win (dazu WinFsp). Es bindet SFTP-Server wie ein "
+                 "Netzlaufwerk ein.\n\nDownload: " + SSHFS_URL + " und https://winfsp.dev/rel/\n"
+                 "oder in der Eingabeaufforderung:\n"
+                 "winget install -e --id WinFsp.WinFsp\n"
+                 "winget install -e --id SSHFS-Win.SSHFS-Win")
 
 RESOURCETYPE_DISK = 1
 CONNECT_TEMPORARY = 4
@@ -95,6 +106,23 @@ def error_text(code):
         return f"Windows-Fehler {code}"
 
 
+def sshfs_installed():
+    """Ist SSHFS-Win installiert? Es trägt seine Dienste „sshfs“, „sshfs.r“ … bei WinFsp in die Registry ein."""
+    try:
+        import winreg
+    except ImportError:  # nicht unter Windows (Tests)
+        return False
+    for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WinFsp\Services\sshfs.r", 0,
+                                winreg.KEY_READ | view):
+                return True
+        except OSError:
+            pass
+    pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+    return os.path.isfile(os.path.join(pf, "SSHFS-Win", "bin", "sshfs-win.exe"))
+
+
 # -- Pfade -----------------------------------------------------------------------------------------
 def _clean(text):
     return text.strip().replace("/", "\\").strip("\\")
@@ -109,6 +137,14 @@ def unc_parts(conn):
         share, _s, rest = path.partition("\\")
         root = "\\\\" + host + "\\" + share
         title = f"{share} auf {host} (SMB)"
+    elif scheme == "sftp":
+        # SSHFS-Win: \\sshfs.r\benutzer@server!port\pfad – „.r“: Pfad ab der Wurzel / (wie unter Linux),
+        # ohne „.r“ wäre er relativ zum Home-Verzeichnis
+        user = conn.get("user", "").strip()
+        port = int(conn.get("port") or 0)
+        root = "\\\\sshfs.r\\" + (user + "@" if user else "") + host + (f"!{port}" if port and port != 22 else "")
+        rest = path
+        title = f"{user + '@' if user else ''}{host} (SFTP)"
     else:
         port = int(conn.get("port") or 0)
         default = 443 if scheme == "davs" else 80
@@ -192,6 +228,14 @@ class Mounter(QObject):
         self._attempted.connect(self._on_attempt, Qt.QueuedConnection)
 
     def start(self):
+        if self.conn.get("scheme") == "sftp":
+            if not sshfs_installed():
+                self.output.emit("SSHFS-Win ist nicht installiert")
+                self.finished.emit(False, SSHFS_MISSING)
+                return
+            if not self.user:
+                self.finished.emit(False, "Für SFTP bitte einen Benutzer eintragen.")
+                return
         if self.user:
             self._ask_and_try(retry=False)
         else:

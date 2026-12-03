@@ -37,6 +37,9 @@ if IS_WIN:
                 "Windows begrenzt WebDAV-Dateien ab Werk auf 50 MB.",
         "dav": "Unverschlüsselt – Windows erlaubt dabei ab Werk keine Anmeldung mit Passwort; besser HTTPS. "
                "Nutzt den Dienst „WebClient“.",
+        "sftp": "Braucht das kostenlose SSHFS-Win mit WinFsp (winget install SSHFS-Win.SSHFS-Win). Server mit "
+                "SSH-Zugang, z.B. Webserver; Benutzer ist nötig. Pfad = Startverzeichnis ab /, z.B. „var/www“; "
+                "leer = /. Erreichbar dann als \\\\sshfs.r\\benutzer@server\\pfad.",
     })
 
 
