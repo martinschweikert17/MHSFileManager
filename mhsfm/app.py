@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 from PySide6.QtCore import (QEvent, QLibraryInfo, QLocale, QMimeData, QObject, QSettings, QTimer, QTranslator, QUrl,
                             QSize, Qt, Slot)
@@ -252,6 +253,12 @@ class _OpProgress(QObject):
         self.worker.finished.connect(self.on_finished, Qt.QueuedConnection)
         self.dlg.canceled.connect(self.worker.cancel)
         self.thread = start_worker(self.worker)
+        self._name = ""
+        # Hängt das Lesen (z.B. Netzverbindung), meldet der Worker nichts – Rate und Restzeit trotzdem
+        # jede Sekunde neu anzeigen
+        self._tick = QTimer(self)
+        self._tick.timeout.connect(self._refresh)
+        self._tick.start(1000)
         win.ops.append(self)
 
     def _network_log(self, op, jobs):
@@ -278,13 +285,21 @@ class _OpProgress(QObject):
     def on_logged(self, text):
         self.win.output.write(self.log_source, text)
 
-    @Slot(int, str)
-    def on_progress(self, pct, name):
+    @Slot(int, str, str)
+    def on_progress(self, pct, name, status):
         self.dlg.setValue(pct)
-        self.dlg.setLabelText(f"{self.title}: {native(name)}")
+        self._name = name
+        self.dlg.setLabelText(f"{self.title}: {native(name)}" + (f"\n{status}" if status else ""))
+
+    def _refresh(self):
+        if self._name and time.monotonic() - self.worker._last_emit > 1.5:
+            status = self.worker.status()
+            if status:
+                self.dlg.setLabelText(f"{self.title}: {native(self._name)}\n{status}")
 
     @Slot(str)
     def on_finished(self, errors):
+        self._tick.stop()
         errors = errors.split("\n") if errors else []
         self.thread.join()
         self.dlg.close()
@@ -300,6 +315,7 @@ class _OpProgress(QObject):
 
     def stop(self):
         """Beim Beenden: abbrechen, warten und sofort abräumen (siehe archive_ui.dispose_progress)."""
+        self._tick.stop()
         self.worker.cancel()
         self.thread.join(3)
         dispose_progress(self.dlg, (self.worker.progress, self.worker.finished, self.worker.logged))

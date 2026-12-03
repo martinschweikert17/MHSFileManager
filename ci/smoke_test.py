@@ -1112,6 +1112,61 @@ def _busy_users():
         proc.wait()
 
 
+@check("Kopieren großer Dateien: übertragen, Rate und Restzeit (min:sec)")
+def _eta():
+    from mhsfm import fileops as F
+    assert [F.fmt_duration(x) for x in (0, 5, 65, 754.4, 3599, 3600, 5652)] == \
+        ["0:00", "0:05", "1:05", "12:34", "59:59", "1:00:00", "1:34:12"]
+    m = F.RateMeter()
+    t = 100.0
+    assert m.rate(t + 10) is None  # noch nichts übertragen (übersprungene Dateien starten die Uhr nicht)
+    m.start(t)  # erste Datei beginnt
+    for i in range(1, 11):  # 10 s lang 10 MB/s
+        m.add(10 * 2**20, t + i)
+        m.sample(t + i)
+    assert abs(m.rate(t + 10) - 10 * 2**20) < 1, m.rate(t + 10)
+    assert abs(m.eta(600 * 2**20, t + 10) - 60) < 0.1  # 600 MB bei 10 MB/s: 1:00
+    for i in range(11, 41):  # danach 30 s lang 1 MB/s: nur die letzten 20 s zählen
+        m.add(2**20, t + i)
+        m.sample(t + i)
+    assert abs(m.rate(t + 40) - 2**20) < 0.1 * 2**20, m.rate(t + 40) / 2**20
+    assert m.eta(2**20, t + 55) != float("inf")  # 15 s ohne Daten: Rate sinkt, Restzeit wächst
+    assert m.rate(t + 55) < m.rate(t + 40)
+    assert m.eta(2**20, t + 60) == float("inf")  # 20 s ohne Daten: steht (auch ohne neue Meldung)
+    # der Worker meldet den Stand mit
+    d = os.path.join(tmp, "eta")
+    os.makedirs(d)
+    src = os.path.join(d, "gross.bin")
+    with open(src, "wb") as f:
+        f.write(os.urandom(5 * F.CHUNK))
+    w = F.FileOpWorker("copy", [(src, os.path.join(d, "kopie.bin"))])
+    w.meter.MIN_TIME = 0
+    seen = []
+    w.progress.connect(lambda pct, name, status: seen.append(status))
+    clock = iter(range(1000))
+    real = F.time.monotonic
+    F.time.monotonic = lambda: float(next(clock))  # jeder Aufruf eine Sekunde später
+    try:
+        w.run()
+    finally:
+        F.time.monotonic = real
+    print("      ", seen[-1])
+    assert seen[-1].startswith("5,0 MB von 5,0 MB · ") and "MB/s · noch 0:00" in seen[-1], seen
+    assert any(x.startswith("2,0 MB von 5,0 MB · 1,0 MB/s · noch 0:03") for x in seen), seen
+    w = F.FileOpWorker("delete", [(os.path.join(d, "kopie.bin"), None)])
+    seen = []
+    w.progress.connect(lambda pct, name, status: seen.append(status))
+    w.run()
+    assert seen == [""], seen  # Löschen: kein Bytestand
+    # hängender Lesevorgang: der Dialog fragt selbst nach
+    w = F.FileOpWorker("copy", [])
+    w.meter.start(0.0)
+    w.meter.add(2**20, 1.0)
+    w._total = 10 * 2**20
+    w._done = 2**20
+    assert w.status(30.0) == "1,0 MB von 10,0 MB · Übertragung steht", w.status(30.0)
+
+
 @check("Netzwerkverbindungen: Art hinter dem Namen, SSH-Befehl")
 def _ssh_conn():
     from mhsfm import remote

@@ -5,6 +5,7 @@ import shutil
 import sys
 import threading
 import time
+from collections import deque
 
 from PySide6.QtCore import QObject, QProcess, Signal
 from PySide6.QtCore import QFile
@@ -14,6 +15,72 @@ from . import descriptions
 CHUNK = 1024 * 1024
 NEWER = "newer"  # Überschreib-Modus: vorhandene Dateien nur ersetzen, wenn die Quelle neu oder geändert ist
 MTIME_SLACK = 2  # Sekunden; FAT/exFAT speichern die Zeit nur auf 2 s genau
+
+
+def human_size(n) -> str:
+    for unit in ("Bytes", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return f"{n} Bytes" if unit == "Bytes" else f"{n:.1f} {unit}".replace(".", ",")
+        n /= 1024
+
+
+def fmt_duration(sec: float) -> str:
+    """Restzeit als min:sec (4:05), ab einer Stunde als h:mm:ss (1:34:12)."""
+    sec = max(0, int(round(sec)))
+    h, rest = divmod(sec, 3600)
+    m, s = divmod(rest, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+class RateMeter:
+    """Übertragungsrate über die letzten WINDOW Sekunden und daraus die Restzeit. Gezählt werden nur
+    wirklich übertragene Bytes – übersprungene Dateien (vorhanden, nicht neuer) kosten keine Zeit und
+    würden die Rate sonst in die Höhe treiben. Restzeit erst nach MIN_TIME Sekunden Übertragung."""
+    WINDOW = 20.0
+    MIN_TIME = 3.0
+
+    def __init__(self):
+        self.moved = 0  # übertragene Bytes
+        self.last_data = None  # Zeitpunkt der letzten übertragenen Bytes
+        self._first = None  # Zeitpunkt der ersten übertragenen Bytes
+        self._samples = deque()  # (Zeit, übertragene Bytes)
+
+    def start(self, now):
+        """Eine Datei beginnt (die Uhr läuft ab der ersten)."""
+        if self._first is None:
+            self._first = now
+            self._samples.append((now, self.moved))
+
+    def add(self, nbytes, now):
+        self.start(now)
+        self.moved += nbytes
+        if nbytes:
+            self.last_data = now
+
+    def stalled(self, now):
+        """Seit WINDOW Sekunden keine Daten (z.B. Verbindung hängt)?"""
+        return now - (self.last_data if self.last_data is not None else self._first) >= self.WINDOW
+
+    def sample(self, now):
+        if self._first is None:
+            return
+        self._samples.append((now, self.moved))
+        while len(self._samples) > 2 and now - self._samples[1][0] >= self.WINDOW:
+            self._samples.popleft()
+
+    def rate(self, now):
+        """Bytes pro Sekunde oder None (noch zu früh)."""
+        if self._first is None or now - self._first < self.MIN_TIME:
+            return None
+        t0, b0 = self._samples[0]
+        return (self.moved - b0) / max(now - t0, 1e-6)
+
+    def eta(self, remaining, now):
+        """Restzeit in Sekunden, None = noch unbekannt, inf = Übertragung steht."""
+        r = self.rate(now)
+        if r is None:
+            return None
+        return remaining / r if r > 0 and not self.stalled(now) else float("inf")
 
 
 def is_newer(src: str, dst: str) -> bool:
@@ -103,7 +170,7 @@ class FileOpWorker(QObject):
     verglichen: In vorhandene Ordner wird immer hineingegangen, denn das Datum eines Ordners sagt nichts
     darüber, ob Dateien darin neu oder geändert sind."""
 
-    progress = Signal(int, str)  # Prozent, aktuelle Datei
+    progress = Signal(int, str, str)  # Prozent, aktuelle Datei, Stand (übertragen, Rate, Restzeit)
     finished = Signal(str)       # Fehlermeldungen, durch Zeilenumbruch getrennt
     logged = Signal(str)         # Protokollzeilen (nur mit log_verb), gebündelt
 
@@ -115,6 +182,7 @@ class FileOpWorker(QObject):
         self._total = 1
         self._done = 0
         self._last_emit = 0.0
+        self.meter = RateMeter()
         self.errors = []
         # Protokoll je Datei (z.B. für den Ausgabebereich bei Netzlaufwerken): log_verb ist das Wort für eine
         # übertragene Datei („hochgeladen“), None = kein Protokoll
@@ -161,14 +229,35 @@ class FileOpWorker(QObject):
         if self._cancel:
             raise Cancelled()
 
-    def _advance(self, nbytes, name):
+    def _advance(self, nbytes, name, moved=False):
         """Fortschritt melden – höchstens ~20-mal pro Sekunde: bei zehntausenden kleinen Dateien würde der
-        Fortschrittsdialog sonst mit Meldungen überschwemmt und die Oberfläche hinge."""
+        Fortschrittsdialog sonst mit Meldungen überschwemmt und die Oberfläche hinge.
+        moved: nbytes wurden wirklich übertragen (zählt für Rate und Restzeit)."""
         self._done += nbytes
         now = time.monotonic()
+        if moved:
+            self.meter.add(nbytes, now)
         if now - self._last_emit >= 0.05 or self._done >= self._total:
             self._last_emit = now
-            self.progress.emit(min(100, int(self._done * 100 / self._total)), name)
+            self.meter.sample(now)
+            self.progress.emit(min(100, int(self._done * 100 / self._total)), name, self.status(now))
+
+    def status(self, now=None):
+        """„3,2 GB von 96,0 GB · 45,1 MB/s · noch 34:12“ – nur beim Kopieren/Verschieben, sobald Daten
+        übertragen werden. Wird auch vom Fortschrittsdialog aufgerufen, wenn der Worker in einem hängenden
+        Lesevorgang steckt und sich nicht meldet (dann sinkt die Rate, bis „Übertragung steht“)."""
+        now = time.monotonic() if now is None else now
+        if self.op not in ("copy", "move") or not self.meter.moved:
+            return ""
+        parts = [f"{human_size(self._done)} von {human_size(self._total)}"]
+        rate = self.meter.rate(now)
+        if rate is not None:
+            eta = self.meter.eta(self._total - self._done, now)
+            if eta == float("inf"):
+                parts.append("Übertragung steht")
+            else:
+                parts += [f"{human_size(rate)}/s", f"noch {fmt_duration(eta)}"]
+        return " · ".join(parts)
 
     # -- Hauptschleife ------------------------------------------------------
     def run(self):
@@ -262,6 +351,7 @@ class FileOpWorker(QObject):
             self._note(self.log_verb or "kopiert", dst)
 
     def _copy_file(self, src, dst):
+        self.meter.start(time.monotonic())
         try:
             with open(src, "rb") as fi, open(dst, "wb") as fo:
                 while True:
@@ -271,7 +361,7 @@ class FileOpWorker(QObject):
                     if not buf:
                         break
                     fo.write(buf)
-                    self._advance(len(buf), src)
+                    self._advance(len(buf), src, moved=True)
         except Exception:
             # unvollständige Zieldatei nicht liegen lassen
             try:

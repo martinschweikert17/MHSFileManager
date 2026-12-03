@@ -11,6 +11,7 @@ from PySide6.QtGui import QImageReader, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFileIconProvider, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QSizePolicy, QVBoxLayout)
 
+from .fileops import human_size
 from .qtutil import run_modal
 
 PREVIEW = 160  # Kantenlänge der Vorschau in Pixel
@@ -23,13 +24,6 @@ REPLACE, SKIP, RENAME, MERGE_REPLACE, MERGE_KEEP, CANCEL = ("replace", "skip", "
 def _native(path):
     from .panel import native
     return native(path)
-
-
-def human_size(n):
-    for unit in ("Bytes", "KB", "MB", "GB", "TB"):
-        if n < 1024 or unit == "TB":
-            return f"{n} Bytes" if unit == "Bytes" else f"{n:.1f} {unit}".replace(".", ",")
-        n /= 1024
 
 
 def free_name(dest_dir, name, is_dir=False):

@@ -319,6 +319,18 @@ sollte ebenfalls funktionieren).
     Beispiel: `bericht.odt` → `bericht (Kopie).odt`; gibt es die schon, `bericht (Kopie 2).odt`.
   - Fortschrittsanzeige mit Abbrechen; bei bereits vorhandenen Zielen wird gefragt, ob
     überschrieben oder übersprungen werden soll
+  - Beim Kopieren und Verschieben zeigt sie außerdem, wie viel schon übertragen ist, die Rate und die
+    geschätzte Restzeit (min:sec, ab einer Stunde h:mm:ss), z.B. beim Herunterladen von einem Server:
+
+    ```
+    Kopiere: /run/user/1000/gvfs/sftp:host=<server>/daten/sicherung.tar
+    31,4 GB von 96,0 GB · 42,7 MB/s · noch 25:47
+    ```
+
+    Die Rate gilt für die letzten 20 Sekunden, die Restzeit passt sich also an, wenn die Verbindung
+    schneller oder langsamer wird. Sie erscheint nach 3 Sekunden Übertragung. Übersprungene Dateien
+    (vorhanden, nicht neuer) zählen nicht zur Rate, sonst stiege sie scheinbar sprunghaft. Kommen
+    20 Sekunden lang keine Daten, steht dort *Übertragung steht*.
 - **Dateityp aus dem Inhalt** (Spalte *Typ*, Eigenschaften, *Öffnen mit*): Der Typ wird aus den Kennungen
   am Dateianfang ermittelt, nicht aus der Endung. Eine Endung, die nicht zum Inhalt passt, kann
   Schadsoftware tarnen (z.B. ein Windows-Programm namens `rechnung.pdf`).
