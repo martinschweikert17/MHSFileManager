@@ -72,12 +72,15 @@ jobs:
           }
           Start-Service sshd   # legt beim ersten Start sshd_config an
           Stop-Service sshd
-          $pw = "Mhs-" + [guid]::NewGuid().ToString("N").Substring(0, 16) + "!"
+          # höchstens 14 Zeichen, sonst fragt „net user“ nach (Windows vor 2000) und legt niemanden an
+          $pw = "Mh-" + [guid]::NewGuid().ToString("N").Substring(0, 10) + "!"
           Write-Output "::add-mask::$pw"
           net user mhssftp $pw /add
+          if ($LASTEXITCODE -ne 0) { throw "Testbenutzer nicht angelegt" }
           New-Item -ItemType Directory -Force C:\sftproot\daten | Out-Null
           Set-Content C:\sftproot\daten\hallo.txt "hallo sftp"
           icacls C:\sftproot\daten /grant "mhssftp:(OI)(CI)M"
+          if ($LASTEXITCODE -ne 0) { throw "Rechte nicht gesetzt" }
           Add-Content "$env:ProgramData\ssh\sshd_config" "`r`nMatch User mhssftp`r`n  ChrootDirectory C:\sftproot`r`n  ForceCommand internal-sftp`r`n"
           Start-Service sshd
           Get-Service sshd
