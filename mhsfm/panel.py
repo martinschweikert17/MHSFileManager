@@ -68,11 +68,25 @@ def set_dot_hidden(on: bool):
     DOT_HIDDEN = bool(on)
 
 
-def name_key(name: str):
+# Sortierung (Einstellungen sort_case, dirs_first): Groß-/Kleinschreibung beachten – unter Linux üblich
+# (wie ls: Zebra vor apfel), unter Windows nicht; Ordner vor Dateien – anfangs an
+SORT_CASE = not IS_WIN
+DIRS_FIRST = True
+
+
+def set_sort_options(case: bool, dirs_first: bool):
+    global SORT_CASE, DIRS_FIRST
+    SORT_CASE, DIRS_FIRST = bool(case), bool(dirs_first)
+
+
+def name_key(name: str, case=None):
     """Rein lexikalische Sortierung, Zahlen werden nicht bewertet: Bild001, Bild002, Bild1, Bild10, Bild2.
-    Groß-/Kleinschreibung zählt nicht, Umlaute stehen bei ihrem Grundbuchstaben (Äpfel bei Apfel); bei
-    sonst gleichem Namen entscheidet die genaue Schreibweise."""
-    folded = name.casefold()
+    Groß-/Kleinschreibung nach Einstellung (SORT_CASE): beachtet stehen Großbuchstaben vor allen kleinen
+    (Zebra vor apfel), sonst zählt sie nicht. Umlaute stehen bei ihrem Grundbuchstaben (Äpfel bei Apfel);
+    bei sonst gleichem Namen entscheidet die genaue Schreibweise."""
+    if case is None:
+        case = SORT_CASE
+    folded = name if case else name.casefold()
     if folded.isascii():  # der Normalfall, schnell
         return folded, folded, name
     plain = "".join(c for c in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(c))
@@ -91,8 +105,10 @@ class FileProxy(QSortFilterProxyModel):
     """Liegt zwischen QFileSystemModel und Ansicht und sieht nach außen aus wie das Dateimodell darunter:
     filePath(), isDir(), index(pfad) … nehmen und liefern Indizes dieses Modells.
 
-    - Sortiert nach Namen rein lexikalisch (name_key), Ordner zuerst. Das QFileSystemModel selbst sortiert
-      fest „natürlich“ (Bild2 vor Bild10). Nach Größe, Typ und Datum sortiert weiter das QFileSystemModel.
+    - Sortiert selbst, nach allen Spalten: nach Namen rein lexikalisch (name_key), bei Größe, Typ und Datum
+      bei Gleichstand nach Namen; Ordner auf Wunsch zuerst (DIRS_FIRST), auch absteigend. Das
+      QFileSystemModel sortiert fest „natürlich“ (Bild2 vor Bild10) und Ordner immer zuerst – es sortiert
+      hier gar nicht (DescFileModel.sort).
     - HiddenFileProxy (Windows) filtert zusätzlich versteckte Einträge nach is_hidden(), siehe oben."""
 
     filtering = False
@@ -104,7 +120,7 @@ class FileProxy(QSortFilterProxyModel):
         self.show_hidden = show_hidden
         self.pinned = ""  # dieses Verzeichnis und seine Eltern immer zeigen (auch wenn versteckt) …
         self._pinned_chain = []  # … als Einträge des Dateimodells (QPersistentModelIndex)
-        self._keys = {}  # Sortierschlüssel je Eintrag (internalId des Dateimodells)
+        self._keys = {}  # Sortierschlüssel je Eintrag (internalId des Dateimodells) für die aktuelle Sortierung
         self.setSourceModel(source)
         source.dataChanged.connect(self._forget_keys)
         source.rowsAboutToBeRemoved.connect(lambda parent, first, last: self._forget_keys(
@@ -121,8 +137,22 @@ class FileProxy(QSortFilterProxyModel):
             self._keys.pop(self._src.index(r, 0, parent).internalId(), None)
 
     def _key(self, idx):
-        info = self._src.fileInfo(idx)
-        k = self._keys[idx.internalId()] = (not info.isDir(), name_key(info.fileName()))
+        src = self._src
+        info = src.fileInfo(idx)
+        is_dir = info.isDir()
+        name = name_key(info.fileName())
+        col = idx.column()
+        if col == 0:
+            k = (name,)
+        elif col == 1:  # Ordner haben keine Größe
+            k = (-1 if is_dir else info.size(), name)
+        elif col == 2:  # Typ wie Qt ihn kennt (aus der Endung) – den Inhalt zu lesen wäre zu langsam
+            k = (QFileSystemModel.type(src, idx).casefold(), name)
+        else:
+            k = (info.lastModified().toMSecsSinceEpoch(), name)
+        if DIRS_FIRST:  # absteigend kehrt Qt die Reihenfolge um – Ordner bleiben trotzdem vorn
+            k = ((not is_dir) if self.sortOrder() == Qt.AscendingOrder else is_dir,) + k
+        self._keys[idx.internalId()] = k
         return k
 
     def lessThan(self, left, right):
@@ -133,11 +163,15 @@ class FileProxy(QSortFilterProxyModel):
         return a < b
 
     def sort(self, column, order=Qt.AscendingOrder):
-        if column == 0:
-            super().sort(0, order)
-        else:  # Größe, Typ, Datum: Reihenfolge des Dateimodells übernehmen
-            super().sort(-1, order)
-        self._src.sort(column, order)  # nach Namen: DescFileModel spart sich das eigene Sortieren
+        if column >= DESC_COL:  # Beschreibung, Rechte …: nicht sortierbar
+            return
+        self._keys.clear()
+        super().sort(column, order)
+
+    def resort(self):
+        """Nach geänderter Einstellung (Groß-/Kleinschreibung, Ordner zuerst) neu sortieren."""
+        self._keys.clear()
+        self.invalidate()
 
     @property
     def show_desc(self):
@@ -1407,15 +1441,8 @@ class DescFileModel(QFileSystemModel):
             return None
         return filetype.detect(info.absoluteFilePath())
 
-    _sorted_col = 0  # Spalte, nach der QFileSystemModel zuletzt sortiert hat (anfangs der Name)
-
     def sort(self, column, order=Qt.AscendingOrder):
-        if column >= DESC_COL:  # sortieren kann QFileSystemModel nur die eigenen Spalten
-            return
-        if column == 0 and self._sorted_col == 0:
-            return  # nach Namen sortiert der FileProxy darüber – hier wäre es (bei großen Ordnern teure) Mühe umsonst
-        self._sorted_col = column
-        super().sort(column, order)
+        """Sortiert wird im FileProxy darüber – hier wäre es (bei großen Ordnern teure) Mühe umsonst."""
 
     def refresh_descriptions(self, paths=None):
         """Nach dem Bearbeiten: Zwischenspeicher leeren und neu anzeigen lassen."""

@@ -331,6 +331,8 @@ class MainWindow(QMainWindow):
         self.show_hidden = self.settings.value("show_hidden", False, type=bool)
         if IS_WIN:  # unter Linux sind Punkt-Dateien immer versteckt
             panelmod.set_dot_hidden(self.settings.value("dot_hidden", False, type=bool))
+        panelmod.set_sort_options(self.settings.value("sort_case", not IS_WIN, type=bool),
+                                  self.settings.value("dirs_first", True, type=bool))
         self.ops = []
         self._fit_pending = []
         self.history = History(self.settings, self)
@@ -772,6 +774,17 @@ class MainWindow(QMainWindow):
             p.refilter()
         if self.tree.fs.filtering:
             self.tree.fs.refilter()
+
+    def set_sort_options(self, case, dirs_first):
+        """Einstellungen: Groß-/Kleinschreibung beim Sortieren beachten, Ordner vor Dateien."""
+        self.settings.setValue("sort_case", bool(case))
+        self.settings.setValue("dirs_first", bool(dirs_first))
+        if (bool(case), bool(dirs_first)) == (panelmod.SORT_CASE, panelmod.DIRS_FIRST):
+            return
+        panelmod.set_sort_options(case, dirs_first)
+        for p in self.panels:
+            p.model.resort()
+        self.tree.fs.resort()
 
     def toggle_hidden(self, on):
         self.show_hidden = on

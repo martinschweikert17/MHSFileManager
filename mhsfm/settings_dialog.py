@@ -82,6 +82,18 @@ class SettingsDialog(QDialog):
         self.restore_dirs.setToolTip("Ausgeschaltet: Beide Ansichten starten im persönlichen Ordner.")
         self.restore_dirs.setChecked(s.value("restore_dirs", False, type=bool))
         form.addRow("", self.restore_dirs)
+        from . import panel as _panel
+        self.sort_case = QCheckBox("Beim Sortieren nach Namen Groß-/Kleinschreibung beachten")
+        self.sort_case.setToolTip("Eingeschaltet (unter Linux üblich, wie ls): Großbuchstaben vor allen kleinen – "
+                                  "Zebra vor apfel.\nAusgeschaltet (unter Windows üblich): apfel vor Zebra.")
+        self.sort_case.setChecked(_panel.SORT_CASE)
+        form.addRow("", self.sort_case)
+        self.dirs_first = QCheckBox("Ordner vor Dateien anzeigen")
+        self.dirs_first.setToolTip("Eingeschaltet: erst die Ordner, dann die Dateien – nach jeder Spalte, auch "
+                                   "absteigend.\nAusgeschaltet: Ordner und Dateien gemischt in einer Reihenfolge "
+                                   "(wie ls).")
+        self.dirs_first.setChecked(_panel.DIRS_FIRST)
+        form.addRow("", self.dirs_first)
         self.dot_hidden = None
         if sys.platform.startswith("win"):
             from . import panel
@@ -236,6 +248,7 @@ class SettingsDialog(QDialog):
         s.setValue("drop_ask", self.drop_ask.isChecked())
         if self.dot_hidden is not None:
             w.set_dot_hidden(self.dot_hidden.isChecked())
+        w.set_sort_options(self.sort_case.isChecked(), self.dirs_first.isChecked())
         s.setValue("restore_dirs", self.restore_dirs.isChecked())
         s.setValue("desc_mode", self.desc_mode.currentData())
         descriptions.mode = self.desc_mode.currentData()

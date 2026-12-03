@@ -212,9 +212,11 @@ def _multirename():
     assert "FOTO2.jpg" in os.listdir(d), os.listdir(d)
 
 
-@check("Sortierung rein lexikalisch (Lucia001 … Lucia008, Lucia2 …), Umbenennen merkt sich keine Namen")
+@check("Sortierung rein lexikalisch (Lucia001 … Lucia2 …), Groß-/Kleinschreibung und Ordner zuerst "
+        "einstellbar, Umbenennen merkt sich keine Namen")
 def _lexical_sort():
     import mhsfm.app as appmod
+    import mhsfm.panel as P
     from mhsfm.multirename import MultiRenameDialog, order_paths
     d = os.path.join(tmp, "lexikalisch")
     os.makedirs(os.path.join(d, "Ordner10"))
@@ -225,9 +227,10 @@ def _lexical_sort():
     for i, n in enumerate(files):
         with open(os.path.join(d, n), "w") as f:
             f.write("x" * (i + 1))
-    expected = ["Ordner10", "Ordner9", "apfel.txt", "Äpfel.txt", "Lucia001.png", "Lucia002.png", "Lucia003.png",
-                "Lucia004.png", "Lucia005.png", "Lucia006.png", "Lucia007.png", "Lucia008.png", "Lucia2.png",
-                "Lucia3.png", "Lucia4.png", "Lucia5.png", "Lucia6.png", "Zebra.txt"]
+    lucia = ["Lucia001.png", "Lucia002.png", "Lucia003.png", "Lucia004.png", "Lucia005.png", "Lucia006.png",
+             "Lucia007.png", "Lucia008.png", "Lucia2.png", "Lucia3.png", "Lucia4.png", "Lucia5.png", "Lucia6.png"]
+    # Windows-Art: Groß-/Kleinschreibung egal, Ordner zuerst
+    expected = ["Ordner10", "Ordner9", "apfel.txt", "Äpfel.txt"] + lucia + ["Zebra.txt"]
     w = appmod.MainWindow([d, d])
     try:
         p = w.panels[0]
@@ -235,23 +238,23 @@ def _lexical_sort():
         def names():
             m, root = p.model, p.view.rootIndex()
             return [m.data(m.index(r, 0, root)) for r in range(m.rowCount(root))]
+
+        def sort(col, order=Qt.AscendingOrder):
+            p.tree_view.sortByColumn(col, order)
+            wait(100)
+            return names()
         for _ in range(50):
             wait(100)
             if len(names()) == len(expected):
                 break
-        p.tree_view.sortByColumn(0, Qt.AscendingOrder)
-        wait(100)
-        assert names() == expected, names()
-        p.tree_view.sortByColumn(0, Qt.DescendingOrder)
-        wait(100)
-        assert names() == expected[::-1], names()
-        p.tree_view.sortByColumn(1, Qt.AscendingOrder)  # nach Größe: weiter das Dateimodell
-        wait(300)
-        sized = [n for n in names() if "." in n]
-        assert sized[:3] == ["Lucia001.png", "Lucia2.png", "Lucia002.png"], sized
-        p.tree_view.sortByColumn(0, Qt.AscendingOrder)
-        wait(100)
-        assert names() == expected, names()
+        w.set_sort_options(False, True)
+        assert sort(0) == expected, names()
+        # absteigend: Ordner bleiben vorn
+        assert sort(0, Qt.DescendingOrder) == ["Ordner9", "Ordner10"] + expected[2:][::-1], names()
+        sized = sort(1)  # nach Größe, bei gleicher Größe nach Namen
+        assert sized[:2] == ["Ordner10", "Ordner9"] and sized[2:5] == ["Lucia001.png", "Lucia2.png", "Lucia002.png"], sized
+        assert sort(1, Qt.DescendingOrder)[:3] == ["Ordner9", "Ordner10", "Zebra.txt"], names()
+        assert sort(0) == expected, names()
         # neue Datei landet an der richtigen Stelle
         with open(os.path.join(d, "Lucia0010.png"), "w"):
             pass
@@ -261,12 +264,34 @@ def _lexical_sort():
                 break
         assert names()[names().index("Lucia001.png") + 1] == "Lucia0010.png", names()
         os.remove(os.path.join(d, "Lucia0010.png"))
+        for _ in range(50):
+            wait(100)
+            if "Lucia0010.png" not in names():
+                break
+        # Linux-Art: Groß-/Kleinschreibung beachten (wie ls), Ordner gemischt
+        w.set_sort_options(True, False)
+        mixed = ["Äpfel.txt"] + lucia + ["Ordner10", "Ordner9", "Zebra.txt", "apfel.txt"]
+        assert names() == mixed, names()  # Einstellung wirkt sofort
+        assert sort(0, Qt.DescendingOrder) == mixed[::-1], names()
+        assert sort(0) == mixed, names()
+        w.set_sort_options(False, False)
+        assert names() == ["apfel.txt", "Äpfel.txt"] + lucia + ["Ordner10", "Ordner9", "Zebra.txt"], names()
+        assert w.tree.fs.lessThan is not None  # Baum sortiert über denselben FileProxy
+        w.set_sort_options(False, True)
     finally:
         w.close()
         w.deleteLater()
         wait(100)
     paths = [os.path.join(d, n) for n in files if n.startswith("Lucia")]
-    assert [os.path.basename(x) for x in order_paths(paths, "name")] == [n for n in expected if n.startswith("L")]
+    assert [os.path.basename(x) for x in order_paths(paths, "name")] == lucia
+    assert [os.path.basename(x) for x in order_paths([os.path.join(d, "Zebra.txt"), os.path.join(d, "apfel.txt")],
+                                                     "name")] == ["apfel.txt", "Zebra.txt"]
+    P.set_sort_options(True, False)
+    assert [os.path.basename(x) for x in order_paths([os.path.join(d, "apfel.txt"), os.path.join(d, "Zebra.txt")],
+                                                     "name")] == ["Zebra.txt", "apfel.txt"]
+    P.set_sort_options(not P.IS_WIN, True)
+    for k in ("sort_case", "dirs_first"):
+        _app.QSettings(appmod.APP_NAME, appmod.APP_NAME).remove(k)
     s = _app.QSettings(appmod.APP_NAME, appmod.APP_NAME)
     s.setValue("multirename/prefix", "Alt_")
     dlg = MultiRenameDialog(paths, s)

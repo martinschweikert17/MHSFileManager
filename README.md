@@ -174,8 +174,8 @@ sollte ebenfalls funktionieren).
   Darstellungen gleich. Sortieren geht über die Spaltenköpfe von Details/Lang (nach Name, Größe, Typ,
   Datum); die Sortierung gilt auch für Kurz und Kacheln.
 
-  Nach Namen wird rein lexikalisch sortiert, Zahlen werden nicht bewertet, Ordner stehen vorn. Groß- und
-  Kleinschreibung zählt nicht, Umlaute stehen bei ihrem Grundbuchstaben (`Äpfel` bei `apfel`). Beispiel:
+  Nach Namen wird rein lexikalisch sortiert, Zahlen werden nicht bewertet. Umlaute stehen bei ihrem
+  Grundbuchstaben (`Äpfel` bei `Apfel`). Beispiel:
 
   ```
   Lucia001.png
@@ -188,6 +188,22 @@ sollte ebenfalls funktionieren).
 
   Wer Zahlen richtig eingereiht haben will, nummeriert mit führenden Nullen (*Markierte umbenennen*,
   Stellen = 3). Der Verzeichnisbaum sortiert genauso.
+
+  Zwei Einstellungen unter *Optionen → Einstellungen → Allgemein*, sie wirken sofort:
+  - *Beim Sortieren nach Namen Groß-/Kleinschreibung beachten* – unter Linux standardmäßig an (wie `ls`:
+    Großbuchstaben vor allen kleinen), unter Windows aus.
+  - *Ordner vor Dateien anzeigen* – standardmäßig an: erst die Ordner, nach jeder Spalte und auch
+    absteigend. Ausgeschaltet stehen Ordner und Dateien gemischt (wie `ls`).
+
+  ```
+  beachten, Ordner vorn   nicht beachten, Ordner vorn   beachten, gemischt (wie ls)
+  Bilder/                 Bilder/                       Bilder/
+  notizen/                notizen/                      Zebra.txt
+  Zebra.txt               apfel.txt                     apfel.txt
+  apfel.txt               Zebra.txt                     notizen/
+  ```
+
+  Nach Größe, Typ oder Datum sortiert stehen gleiche Werte nach Namen geordnet.
 - **Schrift und Symbolgröße** unter *Optionen → Einstellungen → Schrift und Symbole der Dateilisten*:
   eigene Schriftart und -größe (z.B. „DejaVu Sans Mono, 12 pt“), Symbole in Listen 16 … 48 Pixel, bei
   Kacheln 32 … 128 Pixel. Gilt für beide Dateilisten, den Verzeichnisbaum und die Lesezeichen-Leiste;
