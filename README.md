@@ -4,6 +4,29 @@ Ein einfacher, schneller Dateimanager in der Art von Konqueror oder Double Comma
 den Ballast. Geschrieben in Python mit Qt (PySide6), läuft unter Linux und Windows (macOS
 sollte ebenfalls funktionieren).
 
+## Download
+
+Immer die neueste Version, direkt:
+
+- **Windows:** [Installer](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-setup.exe)
+  (`MHSFileManager-setup.exe`, ohne Administratorrechte) oder
+  [ZIP zum Auspacken ohne Installation](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-windows.zip)
+- **Linux (x86_64):** [Programmdatei](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-linux-x86_64)
+  – eine einzelne Datei, läuft ab Ubuntu 22.04 / Debian 12 / Linux Mint 21. Nach dem Herunterladen:
+
+  ```bash
+  mkdir -p ~/bin
+  mv ~/Downloads/MHSFileManager-linux-x86_64 ~/bin/MHSFileManager
+  chmod +x ~/bin/MHSFileManager
+  ~/bin/MHSFileManager --install-desktop   # Eintrag im Anwendungsmenü
+  ```
+
+  Fehlt beim Start `libxcb-cursor0` (Meldung „Could not load the Qt platform plugin "xcb"“):
+  `sudo apt install libxcb-cursor0`.
+
+Alle Dateien und frühere Versionen: [Releases](https://github.com/martinschweikert17/MHSFileManager/releases).
+Selbst bauen: siehe [Installation](#installation).
+
 ## Funktionen
 
 - **Zwei Dateiansichten**, links davon auf Wunsch eine **Baumansicht** (Strg+B oder *Ansicht → Baumansicht*,

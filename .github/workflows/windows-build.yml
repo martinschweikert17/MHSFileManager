@@ -1,6 +1,7 @@
-# Baut MHSFileManager für Windows: Installer (Inno Setup) und ZIP mit dem Programmordner.
-#  - jeder Push auf main und jeder Pull Request: Funktionstest + Build, Installer/ZIP liegen als Artefakt am Lauf
-#  - Tag v* (z.B. v0.1): zusätzlich GitHub-Release mit Installer, ZIP und Lizenztexten
+# Baut MHSFileManager für Windows (Installer mit Inno Setup und ZIP mit dem Programmordner) und für Linux
+# (eine einzelne Programmdatei).
+#  - jeder Push auf main und jeder Pull Request: Funktionstest + Build, die Dateien liegen als Artefakt am Lauf
+#  - Tag v* (z.B. v0.1): zusätzlich GitHub-Release mit Installer, ZIP, Linux-Programmdatei und Lizenztexten
 #  Gegen Fehlalarme von Virenscannern: selbst übersetzter PyInstaller-Bootloader, Versionsangaben in
 #  der .exe, kein UPX, Programmordner statt sich selbst entpackender Einzeldatei.
 #  - von Hand: Actions → „Windows-Build“ → Run workflow
@@ -168,12 +169,69 @@ jobs:
             dist/licenses/
           retention-days: 30
 
-      - name: Release (nur bei Tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+  # Linux: eine einzelne Programmdatei, gebaut auf einem älteren Ubuntu, damit sie auch auf älteren
+  # Systemen läuft (sie braucht mindestens dessen glibc)
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # Git-ID für die Versionsangabe
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Abhängigkeiten
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libxcb-cursor0 libegl1 libfontconfig1 libxkbcommon0
+          python -m pip install -r requirements-dev.txt
+
+      - name: Programmdatei bauen
+        run: |
+          python build.py
+          v=$(python -c "import mhsfm; print(mhsfm.__version__)")
+          mv dist/MHSFileManager "dist/MHSFileManager-$v-linux-x86_64"
+          ls -l dist
+
+      - name: Starttest
+        run: |
+          f=$(ls dist/MHSFileManager-*-linux-x86_64)
+          QT_QPA_PLATFORM=offscreen MHSFM_QUIT_AFTER=5000 timeout 90 "$f"
+          echo "Start OK: $f ($(du -h "$f" | cut -f1))"
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: MHSFileManager-linux-${{ github.sha }}
+          path: dist/MHSFileManager-*-linux-x86_64
+          retention-days: 30
+
+  # Release bei Tag v*: Windows und Linux zusammen; zusätzlich Dateien ohne Versionsnummer für feste Links
+  # …/releases/latest/download/MHSFileManager-setup.exe, …-windows.zip, …-linux-x86_64
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: art
+          merge-multiple: true
+
+      - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # zusätzlich ohne Versionsnummer: fester Link …/releases/latest/download/MHSFileManager-setup.exe
-          $setup = (Get-ChildItem dist/*-[0-9]*-setup.exe).FullName
-          Copy-Item $setup dist/MHSFileManager-setup.exe
-          gh release create "${{ github.ref_name }}" $setup dist/MHSFileManager-setup.exe (Get-ChildItem dist/*-windows.zip).FullName (Get-ChildItem dist/licenses/*.txt).FullName --title "${{ github.ref_name }}" --generate-notes
+          cd art
+          ls -lR
+          cp *-[0-9]*-setup.exe MHSFileManager-setup.exe
+          cp *-[0-9]*-windows.zip MHSFileManager-windows.zip
+          cp *-[0-9]*-linux-x86_64 MHSFileManager-linux-x86_64
+          gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" \
+            --title "${{ github.ref_name }}" --generate-notes \
+            *-setup.exe *-windows.zip *-linux-x86_64 licenses/*.txt
