@@ -752,8 +752,8 @@ Wann er läuft und wo die Dateien landen:
 Beispiel Release:
 
 ```bash
-git tag v0.4
-git push origin v0.4
+git tag v0.5
+git push origin v0.5
 ```
 
 Den Funktionstest kann man auch lokal laufen lassen (`python ci/smoke_test.py`). Er benutzt eigene
