@@ -461,7 +461,7 @@ class MainWindow(QMainWindow):
                         S.SP_ComputerIcon)
         self.a_claude = A("Claude Code hier starten", self.open_claude_terminal, "Shift+F9")
         self.a_tree = A("Baumansicht", self.set_tree_visible, "Ctrl+B", checkable=True)
-        self.a_bm_panel = A("Lesezeichen-Leiste", self.set_bookmarks_visible, None, checkable=True)
+        self.a_bm_panel = A("Lesezeichen-Leiste", self.set_bookmarks_visible, "Ctrl+F", checkable=True)  # F: Favoriten
         self.a_vertical = A("Dateilisten untereinander", self.set_panels_vertical, "Ctrl+Shift+L",
                             checkable=True)
         self.a_vertical.setToolTip("Dateilisten untereinander statt nebeneinander anordnen (Strg+Shift+L)")
@@ -2206,7 +2206,7 @@ Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)
 Strg+Shift+L\tDateilisten untereinander / nebeneinander
 Strg+F1 … F4\tDarstellung: Details, Lang, Kurz, Kacheln
 F9\texternes Terminal, Shift+F9 Terminal mit Claude Code, F12 Shellfenster (falls eingeschaltet)
-Strg+B\tBaumansicht ein/aus, Strg+U Ansichten tauschen
+Strg+B\tBaumansicht ein/aus, Strg+F Lesezeichen-Leiste (Favoriten) ein/aus, Strg+U Ansichten tauschen
 """.strip())
 
 

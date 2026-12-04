@@ -1,8 +1,7 @@
 # MHSFileManager
 
-Ein einfacher, schneller Dateimanager in der Art von Konqueror oder Double Commander, nur ohne
-den Ballast. Geschrieben in Python mit Qt (PySide6), läuft unter Linux und Windows (macOS
-sollte ebenfalls funktionieren).
+Ein einfacher, schneller Dateimanager in der Tradition der bekannten Produkte mit "Commander" im Namen. 
+Geschrieben in Python mit Qt (PySide6), läuft unter Linux und Windows (macOS sollte ebenfalls funktionieren).
 
 ## Download
 
@@ -20,6 +19,17 @@ Immer die neueste Version, direkt:
   chmod +x ~/bin/MHSFileManager
   ~/bin/MHSFileManager --install-desktop   # Eintrag im Anwendungsmenü
   ```
+
+  Statt `~/bin` geht jedes Verzeichnis, das in `$PATH` steht, z.B. `~/.local/bin` oder (mit `sudo`)
+  `/usr/local/bin`. Dann startet `MHSFileManager` auch ohne Pfad. Steht `~/bin` noch nicht in `$PATH`
+  (prüfen mit `echo $PATH`), ergänze es in `~/.profile` und melde dich neu an:
+
+  ```bash
+  echo 'export PATH="$HOME/bin:$PATH"' >> ~/.profile
+  ```
+
+  Ubuntu und Linux Mint nehmen `~/bin` nach dem Anlegen bei der nächsten Anmeldung von selbst in
+  `$PATH` auf (über `~/.profile`). Der Eintrag im Anwendungsmenü funktioniert unabhängig davon.
 
   Fehlt beim Start `libxcb-cursor0` (Meldung „Could not load the Qt platform plugin "xcb"“):
   `sudo apt install libxcb-cursor0`.
@@ -42,7 +52,7 @@ Selbst bauen: siehe [Installation](#installation).
   - Hinzufügen über das Menü *Lesezeichen*, die Auswahlliste oder das Kontextmenü eines Ordners
   - *Lesezeichen → Bearbeiten …*: Reihenfolge ändern (per Drag oder Strg+↑/↓), umbenennen, Pfad
     ändern, entfernen
-  - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Lesezeichen-Leiste* (Standard: aus).
+  - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Lesezeichen-Leiste* oder Strg+F (F wie Favoriten; Standard: aus).
     Auch dort per Drag sortierbar, Kontextmenü zum Umbenennen und Entfernen.
 - **Verzeichnispaare** (Favoriten für beide Ansichten auf einmal):
   - *Lesezeichen → Verzeichnispaare → Aktuelles Verzeichnispaar speichern …* merkt sich die beiden gerade
@@ -895,6 +905,7 @@ lässt er sich mit Strg+Shift+C.
 | Strg+Z | Beschreibung bearbeiten |
 | Strg+Shift+O | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |
+| Strg+F | Lesezeichen-Leiste (Favoriten) ein/aus |
 | Strg+U | Ansichten tauschen |
 | Strg+Shift+L | Dateilisten untereinander / nebeneinander |
 | Strg+Shift+F | Verzeichnispaar-Auswahl (dort 1…9) |
