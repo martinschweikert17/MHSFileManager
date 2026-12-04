@@ -1115,7 +1115,7 @@ def _broken_link():
     wait(100)
 
 
-@check("Gestartete Programme erben nichts von PyInstaller")
+@check("Gestartete Programme erben nichts von PyInstaller und vom startenden Terminal")
 def _child_env():
     from mhsfm.childenv import clean_environ
     env = {"_PYI_ARCHIVE_FILE": "x", "_PYI_PARENT_PROCESS_LEVEL": "0", "_PYI_APPLICATION_HOME_DIR": "/tmp/_MEI1",
@@ -1131,6 +1131,10 @@ def _child_env():
         assert env == {"LD_LIBRARY_PATH": "/opt/lib"}, env
     env = {"_PYI_X": "1"}
     assert clean_environ(env, frozen=False) == [] and env == {"_PYI_X": "1"}, "aus dem Quellcode: nichts ändern"
+    # aus einem (inzwischen geschlossenen) GNOME-Terminal gestartet: F9 öffnete sonst nichts
+    env = {"GNOME_TERMINAL_SCREEN": "/org/gnome/Terminal/screen/x", "GNOME_TERMINAL_SERVICE": ":1.9", "PATH": "/b"}
+    assert sorted(clean_environ(env, frozen=False)) == ["GNOME_TERMINAL_SCREEN", "GNOME_TERMINAL_SERVICE"], env
+    assert env == {"PATH": "/b"}, env
 
 
 @check("Lizenzen (MIT, Qt/LGPL, Bibliotheken)")
