@@ -94,6 +94,17 @@ class SettingsDialog(QDialog):
                                    "(wie ls).")
         self.dirs_first.setChecked(_panel.DIRS_FIRST)
         form.addRow("", self.dirs_first)
+        from . import scrollbar as _sb
+        self.drag_fast = QSpinBox()
+        self.drag_fast.setRange(0, 10000)
+        self.drag_fast.setSingleStep(100)
+        self.drag_fast.setSuffix(" Pixel/s")
+        self.drag_fast.setSpecialValueText("aus (immer ganze Liste über die Bahn)")
+        self.drag_fast.setValue(_sb.FAST)
+        self.drag_fast.setToolTip("Rollbalken langsam ziehen: eine Zeile pro Pixel, auch bei sehr vielen Dateien.\n"
+                                  "Ab dieser Mausgeschwindigkeit zieht er wieder normal; das Listenende ist am Ende "
+                                  "der Bahn immer erreicht.\nUnter einem Viertel davon: zeilenweise. 0: aus.")
+        form.addRow("Rollbalken normal ab:", self.drag_fast)
         self.dot_hidden = None
         if sys.platform.startswith("win"):
             from . import panel
@@ -249,6 +260,9 @@ class SettingsDialog(QDialog):
         if self.dot_hidden is not None:
             w.set_dot_hidden(self.dot_hidden.isChecked())
         w.set_sort_options(self.sort_case.isChecked(), self.dirs_first.isChecked())
+        from . import scrollbar as _sb
+        _sb.set_fast(self.drag_fast.value())
+        s.setValue("drag_fast", _sb.FAST)
         s.setValue("restore_dirs", self.restore_dirs.isChecked())
         s.setValue("desc_mode", self.desc_mode.currentData())
         descriptions.mode = self.desc_mode.currentData()

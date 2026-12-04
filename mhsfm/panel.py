@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFil
                                QWidget)
 
 from . import descriptions, filetype, remote
+from .scrollbar import DragScrollBar
 from .theme import style_popup
 from .qtutil import run_modal
 
@@ -1502,6 +1503,7 @@ class FilePanel(QWidget):
             self.stack.addWidget(v)
             v.openRequested.connect(self._open_index)
             v.upRequested.connect(self.go_up)
+            v.setVerticalScrollBar(DragScrollBar(Qt.Vertical, v))  # langsam ziehen: zeilenweise
             v.focused.connect(lambda: self.activated.emit(self))
             v.dropRequested.connect(self.dropRequested.emit)
             v.switchPanel.connect(self.switchRequested.emit)

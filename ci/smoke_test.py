@@ -1270,6 +1270,61 @@ def _busy_users():
         proc.wait()
 
 
+@check("Rollbalken: langsam zeilenweise, schnell bis ans Listenende")
+def _drag_scroll():
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    from mhsfm import scrollbar as S
+    assert S.rows_per_pixel(0, 1, 60, 800) == 1 and S.rows_per_pixel(800, 1, 60, 800) == 60
+    assert S.rows_per_pixel(0, 1, 0.5, 800) == 0.5, "kurze Liste: wie immer"
+    assert S.rows_per_pixel(0, 1, 60, 0) == 60, "abgeschaltet"
+
+    def bar(grab=True):
+        b = S.DragScrollBar(Qt.Vertical)
+        b.setRange(0, 50000)
+        b.setPageStep(40)
+        b.resize(16, 800)
+        b.show()
+        wait(20)
+        opt = S.QStyleOptionSlider()
+        b.initStyleOption(opt)
+        h = b.style().subControlRect(S.QStyle.CC_ScrollBar, opt, S.QStyle.SC_ScrollBarSlider, b)
+        QTest.mousePress(b, Qt.LeftButton, Qt.NoModifier, h.center())
+        assert (b._drag is not None) == grab, "Griff gefasst" if grab else "abgeschaltet: normaler Qt-Rollbalken"
+        return b, h.center().y()
+
+    def drag(b, y0, dy, px_per_s, steps):
+        t, y = 100.0, y0
+        for _ in range(steps):
+            y += dy
+            t += abs(dy) / px_per_s
+            b.drag_to(y, t)
+        return y
+
+    b, y = bar()
+    y = drag(b, y, 1, 50, 100)  # langsam 100 Pixel nach unten
+    assert 90 <= b.value() <= 110, f"langsam: etwa 1 Zeile/Pixel, nicht {b.value()}"
+    slow = b.value()
+    drag(b, y, -1, 50, 50)
+    assert abs(b.value() - (slow - 50)) <= 5, f"langsam zurück: {b.value()}"
+    _, span = b._track()
+    drag(b, y - 50, 5, 3000, 2 * span // 5)  # schnell bis über das Bahnende
+    assert b.value() == 50000, f"schnell: Listenende erreicht, nicht {b.value()}"
+    QTest.mouseRelease(b, Qt.LeftButton, Qt.NoModifier, QPoint(8, 790))
+    assert b._drag is None and not b.isSliderDown()
+
+    b, y = bar()  # schnell von Anfang an: wie ein normaler Balken
+    drag(b, y, 10, 3000, 20)  # die gemessene Geschwindigkeit braucht ein paar Ereignisse, um anzusteigen
+    normal = 200 * 50000 / b._track()[1]
+    assert 0.85 * normal < b.value() <= normal, f"{b.value()} statt etwa {normal:.0f}"
+    S.set_fast(0)
+    try:
+        b, y = bar(grab=False)
+        QTest.mouseRelease(b, Qt.LeftButton)
+    finally:
+        S.set_fast(800)
+
+
 @check("Kopieren großer Dateien: übertragen, Rate und Restzeit (min:sec)")
 def _eta():
     from mhsfm import fileops as F

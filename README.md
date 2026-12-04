@@ -227,6 +227,21 @@ Selbst bauen: siehe [Installation](#installation).
   ```
 
   Nach Größe, Typ oder Datum sortiert stehen gleiche Werte nach Namen geordnet.
+- **Rollbalken in langen Listen:** Wer den Griff langsam zieht, rollt die Liste Zeile für Zeile, auch
+  bei sehr vielen Dateien. Wer schnell zieht, bewegt die Liste so weit wie bei einem normalen
+  Rollbalken. Zwischen langsam und schnell ändert sich die Geschwindigkeit fließend. Am Ende der Bahn
+  ist das Listenende immer erreicht, auch wenn vorher langsam gezogen wurde. Beispiel mit 50.000
+  Dateien und 800 Pixeln Bahn:
+
+  ```
+  langsam (unter 200 Pixel/s)   10 Pixel ziehen → 10 Zeilen weiter
+  schnell (ab 800 Pixel/s)      10 Pixel ziehen → etwa 650 Zeilen weiter
+  ```
+
+  Den Grenzwert stellst du unter *Optionen → Einstellungen → Allgemein → Rollbalken normal ab* ein
+  (Standard 800 Pixel/s). Ein Viertel davon ist die Grenze für zeilenweises Ziehen. 0 schaltet die
+  Funktion ab. Bei kurzen Listen verhält sich der Rollbalken wie immer, ebenso das Mausrad
+  (3 Zeilen pro Raste).
 - **Schrift und Symbolgröße** unter *Optionen → Einstellungen → Schrift und Symbole der Dateilisten*:
   eigene Schriftart und -größe (z.B. „DejaVu Sans Mono, 12 pt“), Symbole in Listen 16 … 48 Pixel, bei
   Kacheln 32 … 128 Pixel. Gilt für beide Dateilisten, den Verzeichnisbaum und die Lesezeichen-Leiste;

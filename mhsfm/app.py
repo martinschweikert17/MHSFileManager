@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDial
                                QVBoxLayout, QWidget)
 
 from . import (APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, conflict, descriptions, desktop_entry, diff, filetype,
-               remote)
+               remote, scrollbar)
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -333,6 +333,7 @@ class MainWindow(QMainWindow):
             panelmod.set_dot_hidden(self.settings.value("dot_hidden", False, type=bool))
         panelmod.set_sort_options(self.settings.value("sort_case", not IS_WIN, type=bool),
                                   self.settings.value("dirs_first", True, type=bool))
+        scrollbar.set_fast(self.settings.value("drag_fast", scrollbar.FAST, type=int))
         self.ops = []
         self._fit_pending = []
         self.history = History(self.settings, self)
