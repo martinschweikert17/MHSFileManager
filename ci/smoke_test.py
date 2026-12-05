@@ -1303,6 +1303,7 @@ def _search_core():
     os.utime(os.path.join(base, "Notiz.txt"), (old, old))
 
     def names(**kw):
+        kw.setdefault("case", True)  # unabhängig vom Standard des Systems (unter Windows aus)
         spec = S.Spec(root=base, **kw)
         return sorted(os.path.relpath(h.path, base).replace(os.sep, "/") for h in S.Searcher(spec).run())
 

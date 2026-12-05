@@ -6,8 +6,8 @@ Dateiansicht wie einen lokalen Ordner zeigt. Das Passwort geht direkt an die API
 Befehlszeile. WebDAV nutzt den Windows-Dienst „WebClient“ (\\\\server@SSL\\DavWWWRoot\\…).
 
 SFTP geht über SSHFS-Win (freie Software, braucht WinFsp): Es meldet sich bei Windows als Netzwerkanbieter
-an, der Server ist dann unter \\sshfs.r\benutzer@server!port\pfad erreichbar und wird genauso wie eine
-SMB-Freigabe mit WNetAddConnection2 verbunden. Ohne SSHFS-Win erscheint ein Hinweis, wo es es gibt.
+an, der Server ist dann unter \\\\sshfs.r\\benutzer@server!port\\pfad erreichbar und wird genauso wie eine
+SMB-Freigabe mit WNetAddConnection2 verbunden. Ohne SSHFS-Win erscheint ein Hinweis, wo es das gibt.
 FTP und NFS kann Windows nicht einbinden; sie werden hier nicht angeboten.
 
 Die drei API-Aufrufe (add_connection, cancel_connection, net_share_enum) sind Modulfunktionen, damit sich
