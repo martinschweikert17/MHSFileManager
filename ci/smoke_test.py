@@ -1537,6 +1537,21 @@ def _unmount():
         wait(100)
 
 
+@check("Öffnen mit: Programm startet im Home-Verzeichnis (hält kein Volume fest), Programmdatei in ihrem")
+def _open_with_cwd():
+    from mhsfm import openwith
+    d = os.path.join(tmp, "volume")
+    os.makedirs(d, exist_ok=True)
+    f = os.path.join(d, "notiz.txt")
+    open(f, "w").close()
+    seen = []
+    assert openwith.run_command("editor --neu", f, lambda prog, args, cwd: seen.append((prog, args, cwd)) or True)
+    assert seen == [("editor", ["--neu", f], os.path.expanduser("~"))], seen
+    seen.clear()
+    openwith.run_executable(f, lambda prog, args, cwd: seen.append(cwd) or True)
+    assert seen == [d], seen
+
+
 @check("Suche: Name, Muster, Regex, Typen, Inhalt, Alter, Größe, Datum, Links, Abbruch")
 def _search_core():
     import time as _t

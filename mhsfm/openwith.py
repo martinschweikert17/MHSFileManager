@@ -52,7 +52,11 @@ def _start(start, program, args, cwd):
 
 def run_command(cmd, path, start=None):
     """Startet `cmd` mit der Datei `path`. Platzhalter: {file}, %f, %F, %u, %U;
-    ohne Platzhalter wird der Pfad angehängt."""
+    ohne Platzhalter wird der Pfad angehängt.
+
+    Arbeitsverzeichnis ist das Home-Verzeichnis, nicht das der Datei: Ein Editor, der so gestartet wird,
+    liefe sonst bis zum Beenden „in“ diesem Verzeichnis und hielte z.B. einen USB-Stick oder ein
+    VeraCrypt-Volume fest („das Ziel wird gerade benutzt“). Der Pfad wird ohnehin vollständig übergeben."""
     parts = split_command(cmd)
     if not parts:
         return False
@@ -67,7 +71,7 @@ def run_command(cmd, path, start=None):
         out.append(p.replace("%%", "%"))
     if not used:
         out.append(path)
-    return _start(start, out[0], out[1:], os.path.dirname(path) or None)
+    return _start(start, out[0], out[1:], os.path.expanduser("~"))
 
 
 def executable_kind(path):
@@ -84,7 +88,7 @@ def executable_kind(path):
 
 
 def run_executable(path, start=None):
-    """Startet eine ausführbare Datei im eigenen Verzeichnis."""
+    """Startet eine ausführbare Datei im eigenen Verzeichnis (manche Programme suchen ihre Dateien daneben)."""
     return _start(start, path, [], os.path.dirname(path))
 
 

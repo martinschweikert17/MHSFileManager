@@ -105,6 +105,11 @@ Selbst bauen: siehe [Installation](#installation).
     für USB-Sticks, Platten und SD-Karten unter `/media` bzw. `/run/media`. Nach dem Aushängen schaltet
     `udisksctl power-off` das Gerät aus, danach kann es abgezogen werden. Sind noch andere Partitionen
     desselben Sticks eingehängt, lehnt udisks ab und die Meldung sagt das; ausgehängt bleibt der Stick dann.
+  - Programme, die der Dateimanager mit einer Datei startet (Doppelklick, *Öffnen mit*), laufen im
+    Home-Verzeichnis, nicht im Verzeichnis der Datei. Ein Editor, der eine Datei vom USB-Stick oder aus
+    einem VeraCrypt-Volume geöffnet hat, verhindert das Aushängen also nicht, solange die Datei nicht
+    gerade offen ist. Ausführbare Programme und Skripte starten weiterhin in ihrem eigenen Verzeichnis,
+    ein Terminal (F9) im aktuellen; solche Terminals zeigt *Wer belegt es?*.
   - **Wer belegt es? …** (Rechtsklick, bei jedem Einhängepunkt außer `/`): zeigt dieselbe Prozessliste, ohne
     selbst auszuhängen, mit *Beenden*, *Abschießen* und *Aktualisieren*. Gedacht für Dateisysteme, die ein
     anderes Programm trennt. Beispiel: VeraCrypt meldet beim Trennen
