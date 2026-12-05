@@ -1381,6 +1381,103 @@ def _busy_users():
         proc.wait()
 
 
+@check("Aushängen: Systemdateisysteme gesperrt, Rechtsklick im Laufwerksmenü, belegt → Prozesse beenden")
+def _unmount():
+    import subprocess
+    import mhsfm.app as appmod
+    from PySide6.QtCore import QEvent, QPointF
+    from PySide6.QtGui import QMouseEvent
+    from mhsfm import mounts, panel, unmount_ui
+    home = os.path.expanduser("~")
+    if IS_WIN:
+        assert mounts.refusal("D:/", "NTFS", "x")
+    else:
+        assert mounts.refusal("/", "ext4", "/dev/sda1") == "wird vom System benötigt"
+        assert mounts.refusal("/boot/efi", "vfat", "/dev/sda1")
+        assert mounts.refusal(os.path.dirname(home), "ext4", "/dev/sda2")  # /home: System bzw. Home darin
+        assert mounts.refusal("/daten", "ext4", "/dev/sda2") == "fest eingebunden, gehört zum System"
+        assert mounts.refusal("/media/ich/STICK", "vfat", "/dev/sdb1") == ""
+        assert mounts.refusal(home + "/GoogleDrive", "fuse.google-drive-ocamlfuse", "gdfuse") == ""
+        assert "VeraCrypt" in mounts.refusal("/media/veracrypt1", "ext4", "/dev/mapper/veracrypt1")
+        if shutil.which("udisksctl"):
+            assert mounts.can_power_off("/media/ich/STICK", "vfat", "/dev/sdb1")
+        assert not mounts.can_power_off("/media/veracrypt1", "ext4", "/dev/mapper/veracrypt1")
+        assert not mounts.can_power_off(home + "/GoogleDrive", "fuse.google-drive-ocamlfuse", "gdfuse")
+        assert not mounts.can_power_off("/boot/efi", "vfat", "/dev/sda1")
+    d = os.path.join(tmp, "aushaengen")
+    os.makedirs(d, exist_ok=True)
+    w = appmod.MainWindow([d, d])
+    w.show()
+    orig_unmount, orig_power_off, orig_modal = mounts.unmount, mounts.power_off, panel.run_modal
+    proc = None
+    try:
+        # Rechtsklick auf einen Eintrag: eigenes Menü, der Eintrag selbst wird nicht ausgelöst
+        drive = w.panels[0].drive
+        shown, picked = [], []
+        drive.driveSelected.connect(picked.append)
+        panel.run_modal = lambda m, *a: shown.append([x.text() for x in m.actions()])
+        drive._menu.popup(drive.mapToGlobal(drive.rect().bottomLeft()))  # füllt das Menü (aboutToShow)
+        wait(100)
+        entry = next(a for a in drive._menu.actions() if isinstance(a.data(), dict))
+        pos = QPointF(drive._menu.actionGeometry(entry).center())
+        for t in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease):
+            QApplication.sendEvent(drive._menu, QMouseEvent(t, pos, drive._menu.mapToGlobal(pos), Qt.RightButton,
+                                                            Qt.RightButton, Qt.NoModifier))
+        drive._menu.close()
+        assert shown and shown[0][0] == "Öffnen" and shown[0][1].startswith(("Aushängen", "Trennen")), shown
+        assert not picked, picked
+        if IS_WIN:
+            return
+        # Belegt: Dialog zeigt den Prozess, „Beenden und aushängen“ beendet ihn und hängt erneut aus
+        proc = subprocess.Popen(["sleep", "60"], cwd=d)
+        for _ in range(50):
+            if os.path.exists(f"/proc/{proc.pid}/cwd") and os.readlink(f"/proc/{proc.pid}/cwd") == d:
+                break
+            wait(50)
+        calls = []
+
+        def fake_unmount(root, fstype, device):
+            calls.append(root)
+            return "umount: target is busy." if proc.poll() is None else ""
+        mounts.unmount = fake_unmount
+        seen = {}
+
+        def on_dialog():
+            for tw in QApplication.topLevelWidgets():
+                if isinstance(tw, unmount_ui.BusyDialog) and tw.isVisible():
+                    seen["rows"] = [tw.tree.topLevelItem(i).text(1) for i in range(tw.tree.topLevelItemCount())]
+                    tw.b_term.click()
+                    return
+            QTimer.singleShot(50, on_dialog)
+        QTimer.singleShot(50, on_dialog)
+        w.unmount_volume(dict(root=d, title="Test", fstype="fuse.test", device="x", url="", refusal=""))
+        assert str(proc.pid) in seen.get("rows", []), seen
+        assert proc.poll() is not None, "Prozess läuft noch"
+        assert calls == [d, d], calls
+        assert w.panels[0].path == home and w.panels[1].path == home, [p.path for p in w.panels]
+        # Aushängen und Gerät ausschalten: power-off nur nach erfolgreichem Aushängen
+        offs = []
+        mounts.power_off = lambda dev: offs.append(dev) or ""
+        w.unmount_volume(dict(root=d, title="Stick", fstype="vfat", device="/dev/sdz1", url="", refusal="",
+                              power_off=True, can_power_off=True))
+        assert offs == ["/dev/sdz1"], offs
+        mounts.unmount = lambda *a: "keine Berechtigung"
+        QTimer.singleShot(300, lambda: [b.close() for b in QApplication.topLevelWidgets()
+                                        if b.inherits("QMessageBox") and b.isVisible()])
+        w.unmount_volume(dict(root=d, title="Stick", fstype="vfat", device="/dev/sdz1", url="", refusal="",
+                              power_off=True, can_power_off=True))
+        assert offs == ["/dev/sdz1"], offs
+    finally:
+        mounts.unmount, mounts.power_off, panel.run_modal = orig_unmount, orig_power_off, orig_modal
+        if proc and proc.poll() is None:
+            proc.kill()
+        if proc:
+            proc.wait()
+        w.close()
+        w.deleteLater()
+        wait(100)
+
+
 @check("Suche: Name, Muster, Regex, Typen, Inhalt, Alter, Größe, Datum, Links, Abbruch")
 def _search_core():
     import time as _t

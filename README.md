@@ -90,6 +90,37 @@ Selbst bauen: siehe [Installation](#installation).
   freiem und gesamtem Platz. Ein Klick öffnet die Liste aller Dateisysteme (unter Windows: Laufwerke)
   und wechselt dorthin. Unter Linux erscheinen echte Datenträger sowie Netz- und FUSE-Laufwerke,
   Systemeinträge wie tmpfs oder Snap-Images werden ausgeblendet.
+- **Aushängen** (Linux): Rechtsklick auf einen Eintrag der Laufwerksauswahl → *Aushängen*, oder das
+  Untermenü *Aushängen* am Ende der Liste (auch per Tastatur). Angeboten werden USB-Sticks und Platten unter
+  `/media`, `/run/media` und `/mnt`, FUSE-Laufwerke wie Google Drive (google-drive-ocamlfuse, rclone) oder
+  sshfs, NFS/CIFS-Freigaben sowie Netzlaufwerke (dort heißt es *Trennen*). Was das System braucht, ist
+  gesperrt, der Grund steht im Rechtsklick-Menü, z.B. *Aushängen – wird vom System benötigt* für `/`,
+  `/boot/efi` oder ein Dateisystem, das das Home-Verzeichnis enthält. VeraCrypt-Volumes trennt VeraCrypt
+  selbst, sonst bliebe der Container geöffnet.
+  - Ausgehängt wird wie vom Desktop: FUSE mit `fusermount -u`, Datenträger mit `udisksctl unmount`
+    (fragt bei Bedarf selbst nach dem Administratorpasswort), fstab-Einträge mit Option `user` mit `umount`.
+  - **Aushängen und Gerät ausschalten** (wie „Sicher entfernen“): im Rechtsklick-Menü und im Untermenü
+    für USB-Sticks, Platten und SD-Karten unter `/media` bzw. `/run/media`. Nach dem Aushängen schaltet
+    `udisksctl power-off` das Gerät aus, danach kann es abgezogen werden. Sind noch andere Partitionen
+    desselben Sticks eingehängt, lehnt udisks ab und die Meldung sagt das; ausgehängt bleibt der Stick dann.
+  - Ansichten, die im Dateisystem stehen, wechseln vorher ins Home-Verzeichnis. Klappt das Aushängen
+    nicht, kehren sie zurück.
+  - Ist das Dateisystem belegt, zeigt ein Fenster die Fehlermeldung und die Prozesse, die darin arbeiten,
+    Dateien offen haben oder Programme daraus geladen haben, mit Befehl und Herkunft:
+
+    ```
+    /media/<user>/STICK konnte nicht ausgehängt werden:
+    umount: /media/<user>/STICK: target is busy.
+
+    ☑ vlc     12345  hat eine Datei darin offen   vlc /media/<user>/STICK/film.mp4
+    ☑ bash    12001  arbeitet darin               bash   (gestartet von xfce4-terminal)
+    ```
+
+    *Beenden und aushängen* schickt den angehakten Prozessen SIGTERM (Programme können noch speichern),
+    wartet bis zu 3 Sekunden und hängt erneut aus. *Abschießen und aushängen* (SIGKILL) beendet
+    hartnäckige Prozesse sofort, nicht gespeicherte Daten gehen dabei verloren. Den Dateimanager selbst
+    beendet das Fenster nie. Prozesse anderer Benutzer und des Systems sind ohne Administratorrechte nicht
+    sichtbar; dann sagt das Fenster das und bietet nur *Erneut versuchen*.
 - **Eine Ebene höher**: Knopf ▲ rechts neben der Laufwerksauswahl (wie Alt+↑ oder Rücktaste)
 - **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, ausgefüllt
   = an) gilt pro Dateiansicht. Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf,
@@ -297,22 +328,21 @@ Selbst bauen: siehe [Installation](#installation).
     (GNOME-Schlüsselbund/KWallet, unter Windows die Anmeldeinformationsverwaltung), nie in der
     Konfigurationsdatei. Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort.
     Stimmt ein gespeichertes Passwort nicht mehr, wird gefragt und danach das neue gespeichert.
-  - Verbundene Netzlaufwerke stehen auch in der Laufwerksauswahl, *Netzwerk → Trennen* trennt sie.
-    Lässt sich eine Verbindung nicht trennen („Dateisystem ist belegt“), nennt die Meldung die Programme,
-    die darin arbeiten oder Dateien darin offen haben, und von wo sie gestartet wurden (Linux), z.B.:
+  - Verbundene Netzlaufwerke stehen auch in der Laufwerksauswahl. *Netzwerk → Trennen* trennt sie, ebenso
+    ein Rechtsklick in der Laufwerksauswahl. Lässt sich eine Verbindung nicht trennen („Dateisystem ist
+    belegt“), zeigt das Fenster wie beim *Aushängen* (siehe Laufwerksauswahl) die Programme, die darin
+    arbeiten oder Dateien darin offen haben, und von wo sie gestartet wurden (Linux), z.B.:
 
     ```
     <user>@raspi (SFTP) konnte nicht getrennt werden:
-
     gio: sftp://<user>@raspi/: Dateisystem ist belegt
 
-    Belegt von:
-    • bfs (PID 252966) hat 53 924 Dateien/Verzeichnisse darin offen: find / -name Merge.rc … – gestartet von claude in PyCharm
+    ☑ bfs   252966   hat 53 924 Dateien/Verzeichnisse darin offen   find / -name Merge.rc …   (gestartet von claude in PyCharm)
     ```
 
     Hier durchsuchte ein `find /` alle Verzeichnisse, auch die Netzlaufwerke unter `/run/user/1000/gvfs/`.
-    Nach `kill 252966` lässt sich die Verbindung trennen. Bei einer Suche über das ganze System hält
-    `find / -xdev …` sie aus den Netzlaufwerken heraus.
+    *Beenden und trennen* beendet es und trennt die Verbindung. Bei einer Suche über das ganze System
+    hält `find / -xdev …` sie aus den Netzlaufwerken heraus.
   - Hoch- und Herunterladen = Kopieren/Verschieben zwischen den Ansichten (F5/F6, Drag & Drop)
   - Beispiele für NAS, Webserver und SSH-Hosts: siehe [Netzwerkverbindungen: Beispiele](#netzwerkverbindungen-beispiele)
 
@@ -1099,6 +1129,8 @@ mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten
 mhsfm/remote.py      Netzwerkverbindungen: Linux über gio/gvfs, wählt unter Windows remote_win
 mhsfm/remote_win.py  Netzwerkverbindungen unter Windows (WNetAddConnection2, NetShareEnum)
 mhsfm/connections.py Dialog für Netzwerkverbindungen
+mhsfm/mounts.py      Dateisysteme aushängen (fusermount, udisksctl, umount), Systemdateisysteme sperren
+mhsfm/unmount_ui.py  Fenster „belegt“: Prozesse anzeigen, beenden, erneut aushängen
 mhsfm/archive.py     Archive: auflisten, entpacken, erzeugen, ändern (zipfile/tarfile, 7z)
 mhsfm/archive_ui.py  Archivfenster, Dialoge Entpacken/Erstellen, Hintergrund-Lauf mit Fortschritt
 mhsfm/qtutil.py      run_modal(): modale Dialoge/Menüs nach Gebrauch löschen

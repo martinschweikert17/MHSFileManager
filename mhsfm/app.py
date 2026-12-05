@@ -12,11 +12,10 @@ from PySide6.QtGui import QAction, QActionGroup, QCursor, QFont, QGuiApplication
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
                                QDockWidget, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog,
-                               QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QToolButton,
-                               QVBoxLayout, QWidget)
+                               QPushButton, QSizePolicy, QSplitter, QStyle, QToolBar, QVBoxLayout, QWidget)
 
 from . import (APP_NAME, AUTHOR, AUTHOR_MAIL, HOMEPAGE, archive, conflict, descriptions, desktop_entry, diff, filetype,
-               remote, scrollbar)
+               mounts, remote, scrollbar, unmount_ui)
 from .archive_ui import ArchiveWindow, CreateDialog, ExtractDialog, needs_subfolder
 from .archive_ui import run as run_archive
 from .archive_ui import dispose_progress
@@ -369,6 +368,7 @@ class MainWindow(QMainWindow):
             p.statusChanged.connect(lambda p=p: self._update_status(p))
             p.historyChanged.connect(lambda p=p: self._update_history_actions(p))
             p.dropRequested.connect(self.handle_drop)
+            p.drive.unmountRequested.connect(self.unmount_volume)
             p.switchRequested.connect(lambda p=p: self._switch_from(p))
             p.menuRequested.connect(lambda pos, p=p: self._file_menu(p, pos))
             p.hist_menu.aboutToShow.connect(lambda p=p: self._fill_panel_history(p))
@@ -1943,21 +1943,72 @@ class MainWindow(QMainWindow):
         return conn, password
 
     def disconnect_remote(self, root, url, title):
-        for p in self.panels:  # Ansichten, die im Netzlaufwerk stehen, nach Hause schicken
-            if p.path and (p.path == root or p.path.startswith(root + "/")):
-                p.set_path(os.path.expanduser("~"))
-        err = remote.unmount(url) if url else "Adresse unbekannt"
-        self.output.write(title, f"Trennen fehlgeschlagen: {err}" if err else "Getrennt")
-        if err:
-            users = remote.busy_users(root)  # z.B. „Dateisystem ist belegt“: wer hält es fest?
-            if users:
-                self.output.write(title, "belegt von:\n" + "\n".join(users))
-                err += "\n\nBelegt von:\n" + "\n".join(f"• {u}" for u in users)
-            QMessageBox.warning(self, APP_NAME, f"{title} konnte nicht getrennt werden:\n\n{err}")
+        self._unmount(root, title, lambda: remote.unmount(url) if url else "Adresse unbekannt", "Trennen", "getrennt")
+
+    def unmount_volume(self, info):
+        """Aus dem Laufwerksmenü (Rechtsklick oder Untermenü „Aushängen“): Netzlaufwerk trennen oder
+        Dateisystem aushängen."""
+        if info["url"]:
+            self.disconnect_remote(info["root"], info["url"], info["title"])
+        elif info["refusal"]:
+            QMessageBox.information(self, APP_NAME, f"{info['title']} wird nicht ausgehängt: {info['refusal']}.")
         else:
-            self.statusBar().showMessage(f"{title} getrennt", 4000)
+            ok = self._unmount(info["root"], info["title"],
+                               lambda: mounts.unmount(info["root"], info["fstype"], info["device"]),
+                               "Aushängen", "ausgehängt")
+            if ok and info.get("power_off"):
+                QApplication.setOverrideCursor(Qt.WaitCursor)
+                try:
+                    err = mounts.power_off(info["device"])
+                finally:
+                    QApplication.restoreOverrideCursor()
+                if err:
+                    self.output.write(info["title"], f"Ausschalten fehlgeschlagen: {err}")
+                    QMessageBox.warning(self, APP_NAME, f"{info['title']} ist ausgehängt, das Gerät ließ sich "
+                                                        f"aber nicht ausschalten:\n\n{err}")
+                else:
+                    self.output.write(info["title"], "Gerät ausgeschaltet – kann entfernt werden")
+                    self.statusBar().showMessage(f"{info['title']}: Gerät ausgeschaltet, kann entfernt werden", 6000)
+
+    def _unmount(self, root, title, do, verb, done_word):
+        """Ansichten aus root herausholen, aushängen (do() → Fehlermeldung oder ''); ist es belegt, die
+        Prozesse zeigen, die es festhalten, und anbieten, sie zu beenden. Misslingt es endgültig, kehren
+        die Ansichten zurück. Rückgabe: True, wenn ausgehängt."""
+        root = root.rstrip("/") or "/"
+        moved = []
+        for p in self.panels:  # Ansichten, die darin stehen, nach Hause schicken
+            if p.path and (p.path == root or p.path.startswith(root + "/")):
+                moved.append((p, p.path))
+                p.set_path(os.path.expanduser("~"))
+        try:
+            if os.path.realpath(os.getcwd()).startswith(root + "/") or os.path.realpath(os.getcwd()) == root:
+                os.chdir(os.path.expanduser("~"))  # eigenes Arbeitsverzeichnis würde es ebenfalls belegen
+        except OSError:
+            pass
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            err = do()
+        finally:
+            QApplication.restoreOverrideCursor()
+        if err:
+            self.output.write(title, f"{verb} fehlgeschlagen: {err}")
+            if mounts.busy_message(err) or remote.busy_processes(root):
+                ok = unmount_ui.ask(self, title, root, err, do, verb.lower(), done_word)
+            else:
+                QMessageBox.warning(self, APP_NAME, f"{title}: {verb} fehlgeschlagen.\n\n{err}")
+                ok = False
+        else:
+            ok = True
+        if ok:
+            self.output.write(title, done_word.capitalize())
+            self.statusBar().showMessage(f"{title} {done_word}", 4000)
+        else:
+            for p, path in moved:
+                if os.path.isdir(path):
+                    p.set_path(path)
         for p in self.panels:
             p.drive.set_path(p.path)
+        return ok
 
     # -- Verlauf ------------------------------------------------------------
     def _history_off(self, menu):

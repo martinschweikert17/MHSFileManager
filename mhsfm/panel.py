@@ -12,11 +12,11 @@ from PySide6.QtCore import (QDateTime, QDir, QEvent, QFileInfo, QItemSelection, 
 from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QMouseEvent,
                            QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QListView, QMenu, QSizePolicy, QStackedWidget, QStyle,
+                               QHeaderView, QLineEdit, QListView, QMenu, QSizePolicy, QStackedWidget, QStyle,
                                QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeView, QVBoxLayout,
                                QWidget)
 
-from . import descriptions, filetype, remote
+from . import descriptions, filetype, mounts, remote
 from .scrollbar import DragScrollBar
 from .theme import style_popup
 from .qtutil import run_modal
@@ -1072,9 +1072,19 @@ def volume_title(v) -> str:
     return f"{root} [{name}]" if name and name != root else root
 
 
+def volume_info(v) -> dict:
+    """Angaben zum Aushängen: root, title, fstype, device, refusal (Grund, warum nicht – '' = erlaubt)."""
+    root, t, dev = v.rootPath(), _fs_type(v), bytes(v.device()).decode(errors="replace")
+    return dict(root=root, title=volume_title(v), fstype=t, device=dev, url="",
+                refusal=mounts.refusal(root, t, dev), power_off=False,
+                can_power_off=mounts.can_power_off(root, t, dev))
+
+
 class DriveButton(QToolButton):
-    """Zeigt das Dateisystem des aktuellen Verzeichnisses mit freiem Platz; Klick öffnet die Auswahl."""
+    """Zeigt das Dateisystem des aktuellen Verzeichnisses mit freiem Platz; Klick öffnet die Auswahl.
+    Rechtsklick auf einen Eintrag (oder das Untermenü „Aushängen“) hängt Dateisysteme aus."""
     driveSelected = Signal(str)
+    unmountRequested = Signal(object)  # volume_info() bzw. Netzlaufwerk mit url
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1087,6 +1097,8 @@ class DriveButton(QToolButton):
         self.setToolTip("Laufwerke" if IS_WIN else "Dateisysteme")
         self._menu = QMenu(self)
         self._menu.aboutToShow.connect(self._fill)
+        self._menu.installEventFilter(self)
+        self._menu.setToolTipsVisible(True)
         self.setMenu(self._menu)
         self._root = None
 
@@ -1124,6 +1136,7 @@ class DriveButton(QToolButton):
         m = self._menu
         m.clear()
         style_popup(m)
+        removable = []  # (Symbol, Angaben) für das Untermenü „Aushängen“
         for v in mounted_volumes():
             total = v.bytesTotal()
             text = volume_title(v)
@@ -1132,20 +1145,68 @@ class DriveButton(QToolButton):
             a = m.addAction(volume_icon(v), text)
             self._mark_current(a, v.rootPath() == self._root)
             a.triggered.connect(lambda _=False, r=v.rootPath(): self.driveSelected.emit(r))
+            info = volume_info(v)
+            a.setData(info)
+            if not info["refusal"]:
+                removable.append((volume_icon(v), info))
         net = remote.mounted() if remote.available() else []
         if net:
             m.addSeparator()
             m.addAction("Netzwerk").setEnabled(False)  # Überschrift (addSection zeigt mit Stylesheet keinen Text)
-            for root, title, _url in net:
+            for root, title, url in net:
                 a = m.addAction(net_icon(), title)
                 self._mark_current(a, root == self._root)
                 a.triggered.connect(lambda _=False, r=root: self.driveSelected.emit(r))
+                info = dict(root=root, title=title, fstype="", device="", url=url, refusal="", power_off=False,
+                            can_power_off=False)
+                a.setData(info)
+                removable.append((net_icon(), info))
         if IS_WIN:
             m.addSeparator()
             m.addAction(QApplication.style().standardIcon(QStyle.SP_ComputerIcon), "Dieser PC",
                         lambda: self.driveSelected.emit(""))
         if not m.actions():
             m.addAction("(keine gefunden)").setEnabled(False)
+        if removable:
+            m.addSeparator()
+            sub = m.addMenu("Aushängen" if not IS_WIN else "Trennen")
+            style_popup(sub)
+            for icon, info in removable:
+                sub.addAction(icon, info["title"], lambda i=info: self.unmountRequested.emit(i))
+            off = [(icon, info) for icon, info in removable if info["can_power_off"]]
+            if off:
+                sub.addSeparator()
+                for icon, info in off:
+                    sub.addAction(icon, f"{info['title']} – und Gerät ausschalten",
+                                  lambda i=info: self.unmountRequested.emit(dict(i, power_off=True)))
+
+    def eventFilter(self, obj, ev):
+        """Rechtsklick auf einen Eintrag im Menü: kleines Menü mit „Öffnen“ und „Aushängen“."""
+        if obj is self._menu and ev.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease) \
+                and ev.button() == Qt.RightButton:
+            if ev.type() == QEvent.MouseButtonPress:
+                a = self._menu.actionAt(ev.position().toPoint())
+                info = a.data() if a else None
+                if isinstance(info, dict):
+                    self._entry_menu(info, ev.globalPosition().toPoint())
+            return True  # sonst löst Qt den Eintrag beim Loslassen aus
+        return super().eventFilter(obj, ev)
+
+    def _entry_menu(self, info, pos):
+        cm = QMenu(self._menu)
+        style_popup(cm)
+        cm.addAction("Öffnen", lambda: (self._menu.close(), self.driveSelected.emit(info["root"])))
+        if info["url"]:
+            text, why = "Trennen", ""
+        else:
+            text, why = "Aushängen", info["refusal"]
+        a = cm.addAction(text if not why else f"{text} – {why}",
+                         lambda: (self._menu.close(), self.unmountRequested.emit(info)))
+        a.setEnabled(not why)
+        if info.get("can_power_off"):
+            cm.addAction("Aushängen und Gerät ausschalten",
+                         lambda: (self._menu.close(), self.unmountRequested.emit(dict(info, power_off=True))))
+        run_modal(cm, pos)
 
 
 def _box_icon(palette: QPalette, draw, states=((QIcon.Off, False),)) -> QIcon:

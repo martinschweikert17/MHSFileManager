@@ -465,14 +465,15 @@ def _inside(link, root):
     return link == root or link.startswith(root + "/")
 
 
-def busy_users(root, limit=5):
-    """Prozesse, die im Verzeichnis root arbeiten oder darin Dateien offen haben (Linux), als lesbare Zeilen:
-    „bfs (PID 252966) hat 53 924 Dateien/Ordner darin offen: find / -name Merge.rc … – gestartet von claude in
-    PyCharm“. Liest nur /proc, greift also nicht selbst aufs Netzlaufwerk zu."""
+def busy_processes(root):
+    """Prozesse, die im Verzeichnis root arbeiten, darin Dateien offen haben oder Programme/Bibliotheken
+    daraus geladen haben (Linux), neueste zuerst: Liste von dict(pid, name, how, cmd, origin, me).
+    Liest nur /proc, greift also nicht selbst aufs Dateisystem zu (wichtig bei hängenden Netzlaufwerken).
+    Prozesse anderer Benutzer sind ohne Root-Rechte nicht sichtbar."""
     if IS_WIN or not root:
         return []
-    root = root.rstrip("/")
-    lines = []
+    root = root.rstrip("/") or "/"
+    found = []
     try:
         pids = sorted((int(n) for n in os.listdir("/proc") if n.isdigit()), reverse=True)
     except OSError:
@@ -499,24 +500,35 @@ def busy_users(root, limit=5):
         if n:
             how.append(f"hat {n:,} Dateien/Verzeichnisse darin offen".replace(",", "\u202f") if n > 1
                        else "hat eine Datei darin offen")
+        if "läuft von dort" not in how:
+            maps = _proc(pid, "maps").decode(errors="replace")
+            if root + "/" in maps and any(_inside(ln.split(None, 5)[-1], root)
+                                          for ln in maps.splitlines() if ln.count(" ") >= 5):
+                how.append("hat Programmdateien daraus geladen")
         if not how:
             continue
-        name = _proc(pid, "comm").decode(errors="replace").strip() or "?"
-        if pid == os.getpid():
-            name = "MHSFileManager selbst"
+        me = pid == os.getpid()
+        name = "MHSFileManager selbst" if me else (_proc(pid, "comm").decode(errors="replace").strip() or "?")
         cmd = _proc(pid, "cmdline").replace(b"\0", b" ").decode(errors="replace").strip()
-        if len(cmd) > 90:
-            cmd = cmd[:89] + "…"
-        line = f"{name} (PID {pid}) {' und '.join(how)}"
-        if cmd:
-            line += f": {cmd}"
-        origin = _origin(pid)
-        if origin:
-            line += f" – gestartet von {' in '.join(origin)}"
-        lines.append(line)
+        found.append(dict(pid=pid, name=name, how=how, cmd=cmd, origin=_origin(pid), me=me))
+    return found
+
+
+def busy_users(root, limit=5):
+    """busy_processes() als lesbare Zeilen: „bfs (PID 252966) hat 53 924 Dateien/Verzeichnisse darin offen:
+    find / -name Merge.rc … – gestartet von claude in PyCharm“."""
+    lines = []
+    for p in busy_processes(root):
         if len(lines) >= limit:
             lines.append("…")
             break
+        cmd = p["cmd"] if len(p["cmd"]) <= 90 else p["cmd"][:89] + "…"
+        line = f"{p['name']} (PID {p['pid']}) {' und '.join(p['how'])}"
+        if cmd:
+            line += f": {cmd}"
+        if p["origin"]:
+            line += f" – gestartet von {' in '.join(p['origin'])}"
+        lines.append(line)
     return lines
 
 
