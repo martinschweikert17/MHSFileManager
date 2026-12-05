@@ -85,7 +85,7 @@ def apply_theme(name: str) -> None:
 
 
 def tint() -> QColor:
-    """Zarter Hintergrund für Lesezeichen und Auswahllisten: Grundfarbe mit etwas Markierungsfarbe."""
+    """Zarter Hintergrund für Favoriten und Auswahllisten: Grundfarbe mit etwas Markierungsfarbe."""
     pal = QApplication.palette()
     base, hl = pal.color(QPalette.Base), pal.color(QPalette.Highlight)
     a = 0.07 if base.lightness() > 128 else 0.16  # auf dunklem Grund braucht es mehr Farbe

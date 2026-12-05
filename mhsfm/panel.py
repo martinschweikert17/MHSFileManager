@@ -1187,33 +1187,31 @@ def _draw_cursor(p, fg, bg):
     p.drawPath(path)
 
 
-def _draw_dotdot(p, fg, _bg):
-    p.setPen(Qt.NoPen)
-    p.setBrush(fg)
-    for x in (5.6, 10.4):
-        p.drawEllipse(QPointF(x, 10), 1.5, 1.5)
-
-
 def mark_mode_icon(palette: QPalette) -> QIcon:
     """Kästchen mit Mauszeiger: hohl = normale Auswahl, ausgefüllt = Markierungsmodus."""
     return _box_icon(palette, _draw_cursor, ((QIcon.Off, False), (QIcon.On, True)))
 
 
-def _draw_arrow(left):
+def _draw_arrow(direction):
+    """Gefülltes Dreieck nach links, rechts oder oben."""
+    pts = {"left": ((10.5, 4.5), (5, 8), (10.5, 11.5)), "right": ((5.5, 4.5), (11, 8), (5.5, 11.5)),
+           "up": ((4.5, 10.5), (8, 5), (11.5, 10.5))}[direction]
+
     def draw(p, fg, _bg):
         p.setPen(Qt.NoPen)
         p.setBrush(fg)
-        pts = ((10.5, 4.5), (5, 8), (10.5, 11.5)) if left else ((5.5, 4.5), (11, 8), (5.5, 11.5))
         p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in pts]))
     return draw
 
 
 def back_icon(palette: QPalette) -> QIcon:
-    return _box_icon(palette, _draw_arrow(True))
+    return _box_icon(palette, _draw_arrow("left"))
 
 
 def fwd_icon(palette: QPalette) -> QIcon:
-    return _box_icon(palette, _draw_arrow(False))
+    return _box_icon(palette, _draw_arrow("right"))
+
+
 
 
 def swap_icon(palette: QPalette, vertical=False) -> QIcon:
@@ -1241,9 +1239,37 @@ def swap_icon(palette: QPalette, vertical=False) -> QIcon:
     return icon
 
 
+def eye_icon(palette: QPalette) -> QIcon:
+    """Auge für „Versteckte anzeigen“: offen (Zustand On, Knopf eingedrückt) = versteckte Dateien sichtbar,
+    durchgestrichen (Off) = ausgeblendet. Selbst gezeichnet, damit es überall gleich aussieht."""
+    icon = QIcon()
+    fg = palette.color(QPalette.WindowText)
+    for size in (16, 22, 24, 32, 48):
+        for shown in (False, True):
+            pm = QPixmap(size, size)
+            pm.fill(Qt.transparent)
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.scale(size / 24, size / 24)
+            p.setPen(QPen(fg, 1.7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            lid = QPainterPath()
+            lid.moveTo(2, 12)
+            lid.quadTo(12, 2, 22, 12)
+            lid.quadTo(12, 22, 2, 12)
+            p.drawPath(lid)
+            p.setBrush(fg if shown else Qt.NoBrush)
+            p.drawEllipse(QPointF(12, 12), 3.5, 3.5)
+            if not shown:
+                p.setPen(QPen(fg, 1.9, Qt.SolidLine, Qt.RoundCap))
+                p.drawLine(QPointF(4, 20), QPointF(20, 4))
+            p.end()
+            icon.addPixmap(pm, QIcon.Normal, QIcon.On if shown else QIcon.Off)
+    return icon
+
+
 def up_icon(palette: QPalette) -> QIcon:
-    """Kästchen mit „..“: eine Ebene höher."""
-    return _box_icon(palette, _draw_dotdot)
+    """Kästchen mit ▲: eine Ebene höher (über den Dateilisten und in der Werkzeugleiste)."""
+    return _box_icon(palette, _draw_arrow("up"))
 
 
 class BoxButton(QToolButton):
@@ -1400,9 +1426,9 @@ class DescFileModel(QFileSystemModel):
                 return self.description(index) or None
             return None
         if index.column() == TYPE_COL and role in (Qt.DisplayRole, Qt.ToolTipRole, Qt.ForegroundRole):
-            if IS_WIN and role == Qt.DisplayRole:  # Qt liefert dort Englisch („File Folder“, „Drive“)
+            if role == Qt.DisplayRole:  # Qt: unter Windows Englisch („File Folder“, „Drive“), sonst „Ordner“
                 info = self.fileInfo(index.siblingAtColumn(0))
-                if info.isRoot():
+                if IS_WIN and info.isRoot():
                     return "Laufwerk"
                 if info.isDir():
                     return "Verzeichnis"
@@ -1436,7 +1462,7 @@ class DescFileModel(QFileSystemModel):
         return info.isSymLink() and not os.path.exists(info.absoluteFilePath())
 
     def file_type(self, index):
-        """Typ aus dem Inhalt (filetype.py) – nur für Dateien, Ordner behalten Qts Bezeichnung."""
+        """Typ aus dem Inhalt (filetype.py) – nur für Dateien; Verzeichnisse siehe data()."""
         info = self.fileInfo(index.siblingAtColumn(0))
         if not info.isFile():
             return None

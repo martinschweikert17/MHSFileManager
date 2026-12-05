@@ -37,7 +37,7 @@ class SettingsDialog(QDialog):
                                    "oder Strg+Shift+L")
         form.addRow("Dateilisten anordnen:", self.layout_box)
 
-        look = QGroupBox("Schrift und Symbole der Dateilisten (auch Verzeichnisbaum und Lesezeichen)")
+        look = QGroupBox("Schrift und Symbole der Dateilisten (auch Verzeichnisbaum und Favoriten)")
         ll = QFormLayout(look)
         self.own_font = QCheckBox("Eigene Schrift")
         self.font_box = QFontComboBox()

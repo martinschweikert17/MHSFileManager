@@ -41,25 +41,25 @@ Selbst bauen: siehe [Installation](#installation).
 
 - **Zwei Dateiansichten**, links davon auf Wunsch eine **Baumansicht** (Strg+B oder *Ansicht → Baumansicht*,
   beim Start immer aus)
-- **Anordnung der Dateilisten**: nebeneinander (Standard) oder untereinander. Umschalten mit dem Knopf
-  in der Werkzeugleiste (er heißt *Untereinander* bzw. *Nebeneinander*, je nachdem, wohin er wechselt), mit Strg+Shift+L oder über *Ansicht → Dateilisten untereinander*.
+- **Anordnung der Dateilisten**: nebeneinander (Standard) oder untereinander. Umschalten mit Strg+Shift+L
+  oder über *Ansicht → Dateilisten untereinander*.
   Dauerhaft einstellbar unter *Optionen → Einstellungen → Dateilisten anordnen*. Die Wahl wird gespeichert
   und gilt beim nächsten Start. Untereinander ist praktisch bei sehr langen Dateinamen oder einem
   Hochformat-Bildschirm.
-- **Lesezeichen**:
+- **Favoriten**:
   - Strg+D zeigt sie als Auswahlliste an der aktiven Ansicht. Die ersten neun lassen sich dort mit 1…9
     wählen, Strg+1…9 öffnet sie direkt. Darunter stehen die Verzeichnispaare, wählbar mit a, b, c …
-  - Hinzufügen über das Menü *Lesezeichen*, die Auswahlliste oder das Kontextmenü eines Verzeichnisses
-  - *Lesezeichen → Bearbeiten …*: Reihenfolge ändern (per Drag oder Strg+↑/↓), umbenennen, Pfad
+  - Hinzufügen über das Menü *Favoriten*, die Auswahlliste oder das Kontextmenü eines Verzeichnisses
+  - *Favoriten → Favoriten bearbeiten …*: Reihenfolge ändern (per Drag oder Strg+↑/↓), umbenennen, Pfad
     ändern, entfernen
-  - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Lesezeichen-Leiste* oder Strg+F (F wie Favoriten; Standard: aus).
+  - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Favoritenleiste* oder Strg+F (Standard: aus).
     Auch dort per Drag sortierbar, Kontextmenü zum Umbenennen und Entfernen.
-- **Verzeichnispaare** (Favoriten für beide Ansichten auf einmal):
-  - *Lesezeichen → Verzeichnispaare → Aktuelles Verzeichnispaar speichern …* merkt sich die beiden gerade
+- **Verzeichnispaare** (gespeicherte Paare für beide Ansichten auf einmal):
+  - *Favoriten → Verzeichnispaare → Aktuelles Verzeichnispaar speichern …* merkt sich die beiden gerade
     angezeigten Verzeichnisse unter einem Namen.
   - Strg+Shift+F zeigt die gespeicherten Paare als Auswahlliste, 1…9 wählen direkt. Ein Paar setzt die
     erste Ansicht (links bzw. oben) und die zweite (rechts bzw. unten) gleichzeitig. Auch Strg+D bietet
-    sie an, unter den Lesezeichen (dort mit a, b, c …).
+    sie an, unter den Favoriten (dort mit a, b, c …).
   - *Verzeichnispaare bearbeiten …*: Reihenfolge, Name, erstes oder zweites Verzeichnis ändern, entfernen
   - Beispiel: Paar „Fotos sichern“ mit `~/Bilder/Import` links und `/media/<Laufwerk>/Fotos` rechts.
     Einmal Strg+Shift+F, 1, schon kann mit F5 kopiert werden.
@@ -72,8 +72,9 @@ Selbst bauen: siehe [Installation](#installation).
   „command not found“ und bleibt offen.
 - **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
   Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
-- **Versteckte Dateien** mit Strg+H oder dem Knopf in der Werkzeugleiste schnell ein- und ausblenden. Der
-  Knopf sagt, was ein Klick bewirkt: *Versteckte anzeigen* bzw. *Versteckte ausblenden*. Unter Linux sind das Dateien mit Punkt am
+- **Versteckte Dateien** mit Strg+H oder dem Auge in der Werkzeugleiste schnell ein- und ausblenden. Ist
+  der Knopf eingedrückt (offenes Auge), werden sie angezeigt; durchgestrichen sind sie ausgeblendet. Menü
+  und Tooltip sagen, was ein Klick bewirkt: *Versteckte anzeigen* bzw. *Versteckte ausblenden*. Unter Linux sind das Dateien mit Punkt am
   Anfang (`.bashrc`), unter Windows Dateien mit dem Attribut „versteckt“. Für Punkt-Dateien unter Windows gibt
   es eine eigene Einstellung (*Optionen → Einstellungen → Allgemein → Dateien mit Punkt am Anfang (.foo) als
   versteckt behandeln*):
@@ -89,7 +90,7 @@ Selbst bauen: siehe [Installation](#installation).
   freiem und gesamtem Platz. Ein Klick öffnet die Liste aller Dateisysteme (unter Windows: Laufwerke)
   und wechselt dorthin. Unter Linux erscheinen echte Datenträger sowie Netz- und FUSE-Laufwerke,
   Systemeinträge wie tmpfs oder Snap-Images werden ausgeblendet.
-- **Eine Ebene höher**: Knopf mit „..“ rechts neben der Laufwerksauswahl (wie Alt+↑ oder Rücktaste)
+- **Eine Ebene höher**: Knopf ▲ rechts neben der Laufwerksauswahl (wie Alt+↑ oder Rücktaste)
 - **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, ausgefüllt
   = an) gilt pro Dateiansicht. Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf,
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
@@ -186,14 +187,14 @@ Selbst bauen: siehe [Installation](#installation).
   - Versteckte Verzeichnisse erscheinen, sobald man mit `.` beginnt, auch wenn versteckte Dateien
     ausgeblendet sind (z.B. `~/.co` → `~/.config`).
   - `~` und Umgebungsvariablen werden aufgelöst.
-- **Zurück / Vor**: Die Knöpfe ◀ ▶ oben an jeder Dateiliste (neben „..“) gehen im Verlauf dieser Ansicht
+- **Zurück / Vor**: Die Knöpfe ◀ ▶ oben an jeder Dateiliste (neben ▲) gehen im Verlauf dieser Ansicht
   einen Schritt zurück bzw. vor, wie Alt+← / Alt+→ und die Pfeile in der Werkzeugleiste. Der Tooltip
   nennt das Ziel (z.B. „Zurück zu /home/<benutzer>/Projekte“); ohne vorheriges bzw. späteres Verzeichnis
   ist der Knopf ausgegraut. Beispiel: `~/Projekte` → `~/Projekte/web` → `~/Projekte/web/css`, zweimal ◀
   führt nach `~/Projekte`, ▶ wieder nach `~/Projekte/web`.
-- **Tauschen**: Der Knopf *Tauschen* (⇄, bei untereinander angeordneten Listen ⇅) in der Werkzeugleiste
+- **Tauschen**: Der Knopf ⇄ (bei untereinander angeordneten Listen ⇅) in der Werkzeugleiste
   oder Strg+U vertauscht die Verzeichnisse der beiden Dateilisten.
-- **Darstellung** je Dateiliste, über den Knopf *Darstellung* in der Werkzeugleiste, *Ansicht →
+- **Darstellung** je Dateiliste, über *Ansicht →
   Darstellung*, das Kontextmenü einer freien Fläche oder Strg+F1 … Strg+F4. Sie gilt für die aktive Ansicht
   und wird für jede Ansicht getrennt gespeichert.
 
@@ -255,7 +256,7 @@ Selbst bauen: siehe [Installation](#installation).
   (3 Zeilen pro Raste).
 - **Schrift und Symbolgröße** unter *Optionen → Einstellungen → Schrift und Symbole der Dateilisten*:
   eigene Schriftart und -größe (z.B. „DejaVu Sans Mono, 12 pt“), Symbole in Listen 16 … 48 Pixel, bei
-  Kacheln 32 … 128 Pixel. Gilt für beide Dateilisten, den Verzeichnisbaum und die Lesezeichen-Leiste;
+  Kacheln 32 … 128 Pixel. Gilt für beide Dateilisten, den Verzeichnisbaum und die Favoritenleiste;
   Menüs und Dialoge behalten die Systemschrift. Beim Ändern der Schriftgröße wachsen bzw. schrumpfen
   die Spalten im selben Verhältnis.
 - **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
@@ -965,8 +966,8 @@ lässt er sich mit Strg+Shift+C.
 | F7 | neues Verzeichnis |
 | Entf, F8 / Alt+Entf | Papierkorb / endgültig löschen |
 | Strg+Shift+N / C / P | Kopiere Name / Name mit Pfad / Pfad |
-| Strg+D | Lesezeichen-Auswahl (dort 1…9), darunter Verzeichnispaare (dort a, b, c …) |
-| Strg+1…9 | Lesezeichen direkt öffnen |
+| Strg+D | Favoriten-Auswahl (dort 1…9), darunter Verzeichnispaare (dort a, b, c …) |
+| Strg+1…9 | Favoriten direkt öffnen |
 | F9 | externes Terminal |
 | Shift+F9, Shift+Klick auf *F9 Terminal* | Terminal mit Claude Code (`claude`, einstellbar) |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
@@ -976,7 +977,7 @@ lässt er sich mit Strg+Shift+C.
 | Strg+Shift+O | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |
 | Alt+F7 | Dateien suchen |
-| Strg+F | Lesezeichen-Leiste (Favoriten) ein/aus |
+| Strg+F | Favoritenleiste ein/aus |
 | Strg+U | Ansichten tauschen |
 | Strg+Shift+L | Dateilisten untereinander / nebeneinander |
 | Strg+Shift+F | Verzeichnispaar-Auswahl (dort 1…9) |
@@ -1022,7 +1023,7 @@ lässt er sich mit Strg+Shift+C.
   dauerte vor der Umstellung etwa 7 bzw. 4 Sekunden. Dabei kann die Ansicht kurz stehen, während die vielen
   geänderten Zeilen einsortiert werden. Auf Netzlaufwerken ist das Einlesen deutlich langsamer,
   weil jeder Eintrag über das Netz abgefragt wird.
-- **Einstellungen** (Lesezeichen, Fenstergröße, Verzeichnisse, Erscheinungsbild) werden per
+- **Einstellungen** (Favoriten, Fenstergröße, Verzeichnisse, Erscheinungsbild) werden per
   `QSettings` gespeichert, unter Linux in `~/.config/MHSFileManager/`, unter Windows in der
   Registry.
 
@@ -1077,7 +1078,7 @@ build.py             baut die Programmdatei (PyInstaller)
 ci/smoke_test.py     Funktionstest für die CI (Fenster, Archive, Schlüsselbund, Windows-Netzwerk)
 .github/workflows/windows-build.yml  baut und testet Windows-Installer und -ZIP auf GitHub
 packaging/windows/MHSFileManager.iss  Inno-Setup-Skript für den Windows-Installer
-mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Lesezeichen
+mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Favoriten
 mhsfm/panel.py       Dateiansicht, Pfadzeile, Verzeichnisbaum, Drag & Drop
 mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Terminal
 mhsfm/conflict.py    Rückfrage bei vorhandenem Ziel (Vorschau, ersetzen/behalten/überspringen)

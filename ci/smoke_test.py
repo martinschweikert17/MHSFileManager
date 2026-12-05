@@ -547,9 +547,8 @@ def _layout_pairs():
     w.show()
     wait(300)
     assert w.panel_split.orientation() == Qt.Horizontal and not w.a_vertical.isChecked()
-    assert w.a_layout.text() == "Untereinander"
-    w.a_layout.trigger()
-    assert w.a_layout.text() == "Nebeneinander" and w.a_vertical.isChecked()
+    w.a_vertical.trigger()
+    assert w.a_vertical.isChecked()
     assert w.panel_split.orientation() == Qt.Vertical
     old = QInputDialog.getText
     QInputDialog.getText = staticmethod(lambda *x, **k: ("Mein Paar", True))
@@ -565,7 +564,7 @@ def _layout_pairs():
     w.panels[1].set_path(tmp)
     entry.trigger()
     assert appmod.same_dir(w.panels[0].path, a) and appmod.same_dir(w.panels[1].path, b)
-    # Strg+D bietet die Paare unter den Lesezeichen an, mit a…z wählbar
+    # Strg+D bietet die Paare unter den Favoriten an, mit a…z wählbar
     shown = []
     orig = appmod.run_modal
     appmod.run_modal = lambda m, *x: shown.extend(act.text() for act in m.actions()) or 0
@@ -1073,6 +1072,11 @@ def _hidden_toggle():
         w.a_hidden.trigger()
         assert w.show_hidden and names() == {geheim, punkt, "normal.txt"}, names()
         assert w.a_hidden.text() == "Versteckte ausblenden"
+        assert w.a_hidden_btn.isChecked() and w.a_hidden_btn.toolTip().startswith("Versteckte ausblenden")
+        w.a_hidden_btn.trigger()  # Knopf in der Werkzeugleiste: rastet aus, blendet aus
+        assert not w.show_hidden and names() == {"normal.txt"} and w.a_hidden.text() == "Versteckte anzeigen"
+        w.a_hidden_btn.trigger()
+        assert w.show_hidden and w.a_hidden_btn.isChecked()
         w.a_hidden.trigger()
         assert not w.show_hidden and names() == {"normal.txt"}, names()
         # Verzeichnisbaum
