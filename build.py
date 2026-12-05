@@ -1,4 +1,4 @@
-"""Baut eine eigenständige Programmdatei mit PyInstaller.
+r"""Baut eine eigenständige Programmdatei mit PyInstaller.
 
     python build.py            -> dist/MHSFileManager (Linux) bzw. dist/MHSFileManager.exe (Windows)
     python build.py --dir      -> dist/MHSFileManager/ als Ordner (startet schneller)
