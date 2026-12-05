@@ -497,7 +497,7 @@ def busy_users(root, limit=5):
         except OSError:
             pass
         if n:
-            how.append(f"hat {n:,} Dateien/Ordner darin offen".replace(",", "\u202f") if n > 1
+            how.append(f"hat {n:,} Dateien/Verzeichnisse darin offen".replace(",", "\u202f") if n > 1
                        else "hat eine Datei darin offen")
         if not how:
             continue

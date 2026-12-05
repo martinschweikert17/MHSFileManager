@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from . import APP_NAME
 from . import archive as A
-from .panel import human_size, native
+from .panel import counted, human_size, native
 from .qtutil import run_modal
 
 _running = set()  # laufende Vorgänge (hält die Python-Objekte am Leben)
@@ -201,10 +201,10 @@ class ExtractDialog(QDialog):
         form = QFormLayout(self)
         self.dest = QLineEdit(native(dest))
         form.addRow("Ziel:", _dir_row(self.dest, self))
-        sub = "einen Ordner je Archiv" if many else f"den neuen Ordner „{A.stem(archives[0])}“"
+        sub = "ein Verzeichnis je Archiv" if many else f"das neue Verzeichnis „{A.stem(archives[0])}“"
         self.subfolder = QCheckBox(f"In {sub} entpacken")
         self.subfolder.setChecked(many or needs_subfolder(archives[0]))
-        self.subfolder.setToolTip("Vorgeschlagen, wenn das Archiv nicht schon genau einen Ordner enthält –\n"
+        self.subfolder.setToolTip("Vorgeschlagen, wenn das Archiv nicht schon genau ein Verzeichnis enthält –\n"
                                   "so landen nicht viele einzelne Dateien im Ziel.")
         form.addRow("", self.subfolder)
         self.overwrite = QCheckBox("Vorhandene Dateien überschreiben (sonst überspringen)")
@@ -502,7 +502,8 @@ class ArchiveWindow(QMainWindow):
         packed = os.path.getsize(self.path)
         ratio = f", {packed * 100 // size} %" if size else ""
         ro = "" if self.writable else "  —  nur lesbar"
-        self.status.setText(f"{len(files)} Dateien, {len(self.entries) - len(files)} Ordner — {human_size(size)} "
+        self.status.setText(f"{counted(len(files), 'Datei', 'Dateien')}, "
+                            f"{counted(len(self.entries) - len(files), 'Verzeichnis', 'Verzeichnisse')} — {human_size(size)} "
                             f"(Archiv {human_size(packed)}{ratio}){ro}")
 
     # -- Auswahl -------------------------------------------------------------------------------------

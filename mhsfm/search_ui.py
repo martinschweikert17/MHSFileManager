@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QC
 from . import diff
 from . import search as S
 from .fileops import human_size
-from .panel import clean, native
+from .panel import clean, counted, native
 
 IS_WIN = sys.platform.startswith("win")
 COL_NAME, COL_DIR, COL_SIZE, COL_DATE, COL_GROUP = range(5)
@@ -26,9 +26,9 @@ if IS_WIN:
     LINKS_DAT = "symbolischen Links und Junctions"
     FILE_LINKS = "Symbolische und harte Links"
     UP_EXAMPLE = "z.B. eine Junction auf C:\\"
-    MOUNTS = "In Ordner eingebundene Laufwerke durchsuchen"
+    MOUNTS = "In Verzeichnisse eingebundene Laufwerke durchsuchen"
     MOUNTS_TIP = ("Aus: nur das Laufwerk des Startverzeichnisses – auch wenn ein anderes Laufwerk\n"
-                  "als Ordner darin eingebunden ist (Datenträgerverwaltung: „In leeren Ordner bereitstellen“).")
+                  "als Verzeichnis darin eingebunden ist (Datenträgerverwaltung: „In leeren Ordner bereitstellen“).")
 else:
     LINKS = "symbolische Links"
     LINKS_DAT = "symbolischen Links"
@@ -111,7 +111,7 @@ class SearchDialog(QDialog):
         lay.addLayout(buttons)
 
         self.results = QTreeWidget()
-        self.results.setHeaderLabels(["Name", "Ordner", "Größe", "Geändert", "Gruppe"])
+        self.results.setHeaderLabels(["Name", "Verzeichnis", "Größe", "Geändert", "Gruppe"])
         self.results.setRootIsDecorated(False)
         self.results.setUniformRowHeights(True)
         self.results.setTextElideMode(Qt.ElideMiddle)  # lange Ordnerpfade: Anfang und Ende bleiben sichtbar
@@ -140,10 +140,10 @@ class SearchDialog(QDialog):
     def _general_tab(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        self.subdirs = QCheckBox("Unterordner einschließen", checked=True)
+        self.subdirs = QCheckBox("Unterverzeichnisse einschließen", checked=True)
         self.follow = QCheckBox(f"{LINKS_DAT[0].upper()}{LINKS_DAT[1:]} folgen", checked=True)
-        self.follow.setToolTip(f"{LINKS[0].upper()}{LINKS[1:]} auf Ordner werden durchsucht; Schleifen werden "
-                               f"erkannt.\n{LINKS[0].upper()}{LINKS[1:]} auf einen Ordner über dem Startverzeichnis ({UP_EXAMPLE}) werden\n"
+        self.follow.setToolTip(f"{LINKS[0].upper()}{LINKS[1:]} auf Verzeichnisse werden durchsucht; Schleifen werden "
+                               f"erkannt.\n{LINKS[0].upper()}{LINKS[1:]} auf ein Verzeichnis über dem Startverzeichnis ({UP_EXAMPLE}) werden\n"
                                "nicht verfolgt – sonst würde alles darüber mit durchsucht.")
         self.mounts = QCheckBox(MOUNTS)
         self.mounts.setToolTip(MOUNTS_TIP)
@@ -161,14 +161,14 @@ class SearchDialog(QDialog):
             lay.addWidget(c)
         row = QHBoxLayout()
         self.exclude = QLineEdit(placeholderText="z.B. /timeshift; .git; node_modules; ~/tmp")
-        self.exclude.setToolTip("Ordner, die nicht durchsucht werden, durch ; getrennt.\n"
-                                "Mit / (oder ~ am Anfang): genau dieser Ordner samt Inhalt.\n"
-                                "Ohne /: jeder Ordner mit diesem Namen, auch mit * und ? (z.B. *.bak).\n"
+        self.exclude.setToolTip("Verzeichnisse, die nicht durchsucht werden, durch ; getrennt.\n"
+                                "Mit / (oder ~ am Anfang): genau dieses Verzeichnis samt Inhalt.\n"
+                                "Ohne /: jedes Verzeichnis mit diesem Namen, auch mit * und ? (z.B. *.bak).\n"
                                 "Die Liste wird gespeichert.")
         self.exclude.setText(self.win.settings.value("search_exclude", "") or "")
-        pick = QToolButton(text="…", toolTip="Ordner auswählen und an die Liste anhängen")
+        pick = QToolButton(text="…", toolTip="Verzeichnis auswählen und an die Liste anhängen")
         pick.clicked.connect(self._pick_exclude)
-        row.addWidget(QLabel("Ordner ausnehmen:"))
+        row.addWidget(QLabel("Verzeichnisse ausnehmen:"))
         row.addWidget(self.exclude, 1)
         row.addWidget(pick)
         lay.addLayout(row)
@@ -348,7 +348,7 @@ class SearchDialog(QDialog):
     def _pick_exclude(self):
         """Ordner per Dateiauswahl an „Ordner ausnehmen“ anhängen; die Liste bleibt von Hand änderbar."""
         start = os.path.expanduser(self.root.text().strip() or "~")
-        d = QFileDialog.getExistingDirectory(self, "Ordner ausnehmen", start)
+        d = QFileDialog.getExistingDirectory(self, "Verzeichnis ausnehmen", start)
         if not d:
             return
         d = native(d)
@@ -457,15 +457,16 @@ class SearchDialog(QDialog):
         n = self.results.topLevelItemCount()
         parts = [f"{n} Treffer" + (f" in {len({i.hit.group for i in self._items()})} Gruppen"
                                    if w.searcher.spec.dupes and n else ""),
-                 f"{st['dirs']} Ordner, {st['files']} Dateien durchsucht"]
+                 f"{counted(st['dirs'], 'Verzeichnis', 'Verzeichnisse')}, "
+                 f"{counted(st['files'], 'Datei', 'Dateien')} durchsucht"]
         if w.searcher.cancelled:
             parts.insert(0, "Abgebrochen")
         if st["errors"]:
-            parts.append(f"{st['errors']} Ordner nicht lesbar")
+            parts.append(f"{counted(st['errors'], 'Verzeichnis', 'Verzeichnisse')} nicht lesbar")
         if st["skipped_mounts"]:
             parts.append(f"{st['skipped_mounts']} eingehängte Dateisysteme übergangen")
         if st["excluded"]:
-            parts.append(f"{st['excluded']} Ordner ausgenommen")
+            parts.append(f"{counted(st['excluded'], 'Verzeichnis', 'Verzeichnisse')} ausgenommen")
         if st["up_links"]:
             parts.append(f"{st['up_links']} {LINKS} nach oben nicht verfolgt")
         if st["no_btime"]:
@@ -603,7 +604,7 @@ class SearchDialog(QDialog):
         if len(items) == 1:
             h = items[0].hit
             if h.is_dir:
-                m.addAction("Ordner öffnen", lambda: self.win.navigate(h.path))
+                m.addAction("Verzeichnis öffnen", lambda: self.win.navigate(h.path))
             else:
                 m.addAction("Öffnen", lambda: self.win.open_file(h.path))
             m.addAction("In der aktiven Ansicht zeigen", lambda: self.show_in_panel(items[0]))

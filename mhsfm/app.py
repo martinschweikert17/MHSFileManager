@@ -447,7 +447,7 @@ class MainWindow(QMainWindow):
         self.a_back = A("Zurück", lambda: self.active.back(), "Alt+Left", S.SP_ArrowBack)
         self.a_fwd = A("Vor", lambda: self.active.forward(), "Alt+Right", S.SP_ArrowForward)
         self.a_up = A("Übergeordnetes Verzeichnis", lambda: self.active.go_up(), "Alt+Up", S.SP_ArrowUp)
-        self.a_home = A("Persönlicher Ordner", lambda: self.navigate(os.path.expanduser("~")), "Alt+Home",
+        self.a_home = A("Home-Verzeichnis", lambda: self.navigate(os.path.expanduser("~")), "Alt+Home",
                         S.SP_DirHomeIcon)
         self.a_edit_path = A("Pfad bearbeiten", lambda: self.active.bar.start_edit(), "Ctrl+L")
         self.a_desc_col = A("Spalte Beschreibung", self.set_show_descriptions, checkable=True)
@@ -492,7 +492,7 @@ class MainWindow(QMainWindow):
                               lambda: self.op_to_other("copy", newer=True), None, local=True)
         self.a_compare = A("Markierte vergleichen", self.compare_marked, None, local=True)
         self.a_move_to = A("Verschieben ins andere Fenster", lambda: self.op_to_other("move"), "F6", local=True)
-        self.a_mkdir = A("Neuer Ordner …", self.mkdir, "F7", S.SP_FileDialogNewFolder, local=True)
+        self.a_mkdir = A("Neues Verzeichnis …", self.mkdir, "F7", S.SP_FileDialogNewFolder, local=True)
         self.a_rename = A("Umbenennen …", self.rename, "F2", local=True)
         self.a_duplicate = A("Duplizieren", self.duplicate, "Ctrl+Shift+D", local=True)
         self.a_multi_rename = A("Markierte umbenennen …", self.multi_rename, "Shift+F2", local=True)
@@ -637,7 +637,7 @@ class MainWindow(QMainWindow):
         lay.setSpacing(3)
         for key, text, act in (("F2", "Umbenennen", self.a_rename), ("F3", "Ansehen", self.a_view),
                                ("F4", "Bearbeiten", self.a_edit), ("F5", "Kopieren", self.a_copy_to),
-                               ("F6", "Verschieben", self.a_move_to), ("F7", "Neuer Ordner", self.a_mkdir),
+                               ("F6", "Verschieben", self.a_move_to), ("F7", "Neues Verzeichnis", self.a_mkdir),
                                ("F8", "Löschen", self.a_trash), ("F9", "Terminal", self.a_term)):
             b = QPushButton(f"{key} {text}")
             b.setFocusPolicy(Qt.NoFocus)  # Fokus bleibt in der Dateiansicht
@@ -944,7 +944,7 @@ class MainWindow(QMainWindow):
     def pack_selected(self):
         paths = self._focused_paths()
         if not paths:
-            self.statusBar().showMessage("Bitte Dateien oder Ordner auswählen.", 3000)
+            self.statusBar().showMessage("Bitte Dateien oder Verzeichnisse auswählen.", 3000)
             return
         dlg = CreateDialog(paths, os.path.dirname(paths[0]), self, fmt=self.settings.value("archive_format", "zip"),
                            level=self.settings.value("archive_level", "normal"))
@@ -1359,14 +1359,14 @@ class MainWindow(QMainWindow):
         base = self.active.path
         if not base:
             return
-        name, ok = QInputDialog.getText(self, "Neuer Ordner", "Name:")
+        name, ok = QInputDialog.getText(self, "Neues Verzeichnis", "Name:")
         name = name.strip()
         if ok and name:
             try:
                 os.makedirs(os.path.join(base, name))
                 self._after_own_change(self.active, base, name.split("/")[0])
             except OSError as e:
-                QMessageBox.warning(self, APP_NAME, f"Ordner konnte nicht angelegt werden:\n{e}")
+                QMessageBox.warning(self, APP_NAME, f"Verzeichnis konnte nicht angelegt werden:\n{e}")
 
     def rename(self):
         path = self.active.current_path() if not self.tree.hasFocus() else (self.tree.selected_paths() or [None])[0]
@@ -1542,7 +1542,7 @@ class MainWindow(QMainWindow):
             m.addAction(self.a_desc)
             m.addAction(self.a_props)
         elif panel.path:
-            m.addAction("Eigenschaften dieses Ordners", lambda: self.show_properties([panel.path]))
+            m.addAction("Eigenschaften dieses Verzeichnisses", lambda: self.show_properties([panel.path]))
         run_modal(m, panel.view.viewport().mapToGlobal(pos))
         self.a_clear_marks.setEnabled(True)  # im Menü Bearbeiten immer verfügbar
 
@@ -1996,7 +1996,7 @@ class MainWindow(QMainWindow):
         own = os.path.join(d, NO_HISTORY)
         if marker is None:
             a = menu.addAction("Dieses Verzeichnis ausnehmen", lambda: self.set_history_excluded(d, True))
-            a.setToolTip(f"Legt {native(own)} an: {native(d)} und alle Unterordner kommen nicht mehr in den Verlauf")
+            a.setToolTip(f"Legt {native(own)} an: {native(d)} und alle Unterverzeichnisse kommen nicht mehr in den Verlauf")
         elif os.path.normcase(marker) == os.path.normcase(own):
             a = menu.addAction("Dieses Verzeichnis wieder aufnehmen", lambda: self.set_history_excluded(d, False))
             a.setToolTip(f"Löscht {native(own)}")
@@ -2166,7 +2166,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, f"Konnte nicht als Standard-Dateimanager festgelegt werden:\n\n{e}")
             return
         self.output.write("Standard-Dateimanager", f"{APP_NAME} (vorher: {prev or 'keiner'})")
-        QMessageBox.information(self, APP_NAME, f"{APP_NAME} öffnet jetzt Ordner (z.B. vom Schreibtisch, aus "
+        QMessageBox.information(self, APP_NAME, f"{APP_NAME} öffnet jetzt Verzeichnisse (z.B. vom Schreibtisch, aus "
                                 f"„Im Ordner anzeigen“ oder Downloads).\n\nVorher: {prev or 'keiner'} – "
                                 "zurück über Optionen → Startmenü-Eintrag.")
 
@@ -2217,7 +2217,7 @@ Strg+L oder Klick auf Pfad\tPfad bearbeiten (z.B. ~/.config)
 Strg+H\tversteckte Dateien ein/aus
 Strg+Z\tBeschreibung der markierten Einträge bearbeiten
 Strg+Shift+A\talle Markierungen löschen
-Strg+Shift+D\tmarkierte Einträge duplizieren (Kopie im selben Ordner)
+Strg+Shift+D\tmarkierte Einträge duplizieren (Kopie im selben Verzeichnis)
 Strg+Shift+O\tAusgabebereich ein/aus
 F5 / F6\tins andere Fenster kopieren (auch „nur neue und geänderte“) / verschieben
 Drag & Drop\tkopieren (mit Shift: verschieben)
@@ -2226,7 +2226,7 @@ F2\tumbenennen
 Shift+F2\tmarkierte Einträge umbenennen
 Alt+Enter\tEigenschaften (unter Linux mit Zugriffsrechten)
 Alt+P / Alt+E\tArchiv erstellen / entpacken (auch Alt+F5 / Alt+F9; Enter öffnet ein Archiv)
-F7\tneuer Ordner
+F7\tneues Verzeichnis
 Entf, F8 / Alt+Entf\tPapierkorb / endgültig löschen
 F3 / F4\tinterner Viewer / Bearbeiten
   im Viewer\t→ / ↓ / Leertaste nächste Datei, ← / ↑ / Rücktaste vorige

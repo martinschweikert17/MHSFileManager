@@ -1405,7 +1405,7 @@ class DescFileModel(QFileSystemModel):
                 if info.isRoot():
                     return "Laufwerk"
                 if info.isDir():
-                    return "Ordner"
+                    return "Verzeichnis"
             ft = self.file_type(index)
             if ft is not None:
                 path = self.filePath(index)
@@ -2042,11 +2042,16 @@ class FilePanel(QWidget):
             self._counts = (dirs, n - dirs)
         dirs, files = self._counts
         sel = self.view.selectionModel().selectedRows(0)
-        text = f"{dirs} Ordner, {files} Dateien"
+        text = f"{counted(dirs, 'Verzeichnis', 'Verzeichnisse')}, {counted(files, 'Datei', 'Dateien')}"
         if sel:
             size = sum(max(0, self.model.size(i)) for i in sel if not self.model.isDir(i))
             text += f" — {len(sel)} ausgewählt ({human_size(size)})"
         return text
+
+
+def counted(n: int, one: str, many: str) -> str:
+    """„1 Verzeichnis“, „2 Verzeichnisse“, „0 Dateien“."""
+    return f"{n} {one if n == 1 else many}"
 
 
 def human_size(n: int) -> str:

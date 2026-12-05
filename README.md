@@ -49,7 +49,7 @@ Selbst bauen: siehe [Installation](#installation).
 - **Lesezeichen**:
   - Strg+D zeigt sie als Auswahlliste an der aktiven Ansicht. Die ersten neun lassen sich dort mit 1…9
     wählen, Strg+1…9 öffnet sie direkt. Darunter stehen die Verzeichnispaare, wählbar mit a, b, c …
-  - Hinzufügen über das Menü *Lesezeichen*, die Auswahlliste oder das Kontextmenü eines Ordners
+  - Hinzufügen über das Menü *Lesezeichen*, die Auswahlliste oder das Kontextmenü eines Verzeichnisses
   - *Lesezeichen → Bearbeiten …*: Reihenfolge ändern (per Drag oder Strg+↑/↓), umbenennen, Pfad
     ändern, entfernen
   - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Lesezeichen-Leiste* oder Strg+F (F wie Favoriten; Standard: aus).
@@ -95,17 +95,17 @@ Selbst bauen: siehe [Installation](#installation).
   ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
-- **Beschreibungen** zu Dateien und Ordnern (wie früher bei 4DOS), ohne Datenbank:
+- **Beschreibungen** zu Dateien und Verzeichnissen (wie früher bei 4DOS), ohne Datenbank:
   - *Beschreibung …* (Strg+Z, Kontextmenü, *Datei*) bearbeitet die Beschreibung der markierten Einträge
     bzw. des Eintrags unter dem Cursor; bei mehreren bekommen alle dieselbe. Leer lassen entfernt sie.
   - *Ansicht → Spalte Beschreibung* blendet eine Spalte dafür ein (Standard: aus). Sie ist so breit wie die
-    längste Beschreibung im Ordner; passt das nicht in die Ansicht, erscheint unten ein Rollbalken. Unabhängig davon zeigt
+    längste Beschreibung im Verzeichnis; passt das nicht in die Ansicht, erscheint unten ein Rollbalken. Unabhängig davon zeigt
     der Tooltip über dem Namen eine vorhandene Beschreibung, ebenso der Eigenschaften-Dialog.
   - Gespeichert wird **am Objekt selbst**: unter Linux als erweitertes Attribut `user.xdg.comment`
     (Freedesktop-Standard, zeigt z.B. auch Dolphin), unter Windows als NTFS-Datenstrom `datei:comment`.
     So wandert die Beschreibung mit, auch wenn ein anderes Programm die Datei verschiebt oder umbenennt.
   - Kann das Dateisystem das nicht (FAT/exFAT-USB-Sticks, SFTP und manche Netzlaufwerke, symbolische
-    Links), landet sie in **`descript.ion`** im selben Ordner – dem Format von 4DOS, Total Commander und
+    Links), landet sie in **`descript.ion`** im selben Verzeichnis – dem Format von 4DOS, Total Commander und
     Double Commander, die diese Beschreibungen ebenfalls anzeigen. Gelesen werden beide; das Attribut hat
     Vorrang. Wird an einem Ort gespeichert, wird der andere für diesen Eintrag geleert.
   - Einstellbar unter *Optionen → Einstellungen → Beschreibungen speichern*: automatisch (Standard), nur am
@@ -115,7 +115,7 @@ Selbst bauen: siehe [Installation](#installation).
     Festplatte (Attribut) auf einen USB-Stick (`descript.ion`). Wird ein vorhandenes Ziel übersprungen,
     behält es seine eigene Beschreibung.
   - Benennt ein *anderes* Programm eine Datei um, deren Beschreibung in `descript.ion` steht, fehlt sie
-    danach nur; verwaiste Zeilen werden beim nächsten Speichern in diesem Ordner entfernt.
+    danach nur; verwaiste Zeilen werden beim nächsten Speichern in diesem Verzeichnis entfernt.
   - Archive, E-Mail-Anhänge und Cloud-Uploads nehmen Beschreibungen nicht mit; beim Packen weist die
     Statuszeile darauf hin. `cp -a` und `rsync -X` behalten Attribute, ein einfaches `cp` nicht.
   - Nach der Spalte „Beschreibung“ lässt sich nicht sortieren.
@@ -174,16 +174,16 @@ Selbst bauen: siehe [Installation](#installation).
 - **Pfadzeile** über jeder Dateiansicht:
   - Ein Klick auf einen Teil des Pfads wechselt direkt in dieses Verzeichnis. Beispiel: Die Ansicht zeigt
     `/home/<benutzer>/Projekte/web/css`, ein Klick auf `Projekte` wechselt nach `/home/<benutzer>/Projekte`,
-    und der Ordner `web`, aus dem man kam, ist markiert. Unter der Maus wird der Teil unterstrichen.
+    und das Verzeichnis `web`, aus dem man kam, ist markiert. Unter der Maus wird der Teil unterstrichen.
   - Erst ein Klick hinter den Pfad (auf die freie Fläche rechts) oder Strg+L macht ihn editierbar.
   - Ist der Pfad zu lang, wird er vorne mit `…` gekürzt; ein Klick auf `…` führt in das letzte
     ausgeblendete Verzeichnis.
 
   Beim Bearbeiten:
-  - Beim Tippen wird der erste passende Ordner markiert ergänzt (`~/dow` → `~/Downloads`), darunter
+  - Beim Tippen wird das erste passende Verzeichnis markiert ergänzt (`~/dow` → `~/Downloads`), darunter
     erscheint die Liste aller passenden. Groß-/Kleinschreibung muss nicht stimmen.
-  - Tab oder → übernimmt den Vorschlag samt `/` und zeigt die Unterordner, Enter wechselt hin.
-  - Versteckte Ordner erscheinen, sobald man mit `.` beginnt, auch wenn versteckte Dateien
+  - Tab oder → übernimmt den Vorschlag samt `/` und zeigt die Unterverzeichnisse, Enter wechselt hin.
+  - Versteckte Verzeichnisse erscheinen, sobald man mit `.` beginnt, auch wenn versteckte Dateien
     ausgeblendet sind (z.B. `~/.co` → `~/.config`).
   - `~` und Umgebungsvariablen werden aufgelöst.
 - **Zurück / Vor**: Die Knöpfe ◀ ▶ oben an jeder Dateiliste (neben „..“) gehen im Verlauf dieser Ansicht
@@ -226,11 +226,11 @@ Selbst bauen: siehe [Installation](#installation).
   Zwei Einstellungen unter *Optionen → Einstellungen → Allgemein*, sie wirken sofort:
   - *Beim Sortieren nach Namen Groß-/Kleinschreibung beachten* – unter Linux standardmäßig an (wie `ls`:
     Großbuchstaben vor allen kleinen), unter Windows aus.
-  - *Ordner vor Dateien anzeigen* – standardmäßig an: erst die Ordner, nach jeder Spalte und auch
-    absteigend. Ausgeschaltet stehen Ordner und Dateien gemischt (wie `ls`).
+  - *Verzeichnisse vor Dateien anzeigen* – standardmäßig an: erst die Verzeichnisse, nach jeder Spalte und auch
+    absteigend. Ausgeschaltet stehen Verzeichnisse und Dateien gemischt (wie `ls`).
 
   ```
-  beachten, Ordner vorn   nicht beachten, Ordner vorn   beachten, gemischt (wie ls)
+  beachten, Verz. vorn    nicht beachten, Verz. vorn    beachten, gemischt (wie ls)
   Bilder/                 Bilder/                       Bilder/
   notizen/                notizen/                      Zebra.txt
   Zebra.txt               apfel.txt                     apfel.txt
@@ -267,12 +267,12 @@ Selbst bauen: siehe [Installation](#installation).
     ändern. Einzeln gepackte Dateien (`.gz`, `.bz2`, `.xz`) lassen sich entpacken.
   - Enter, Doppelklick oder F3 auf ein Archiv öffnet das **Archivfenster** (eine passende „Öffnen mit“-Regel
     hat Vorrang): Inhalt als Baum, *Entpacken …* (Auswahl oder alles), Datei öffnen per Doppelklick,
-    *Hinzufügen …* (auch per Drag & Drop aus den Ansichten auf einen Ordner im Archiv), *Umbenennen* (F2),
+    *Hinzufügen …* (auch per Drag & Drop aus den Ansichten auf ein Verzeichnis im Archiv), *Umbenennen* (F2),
     *Löschen* (Entf)
   - **Entpacken** (Alt+E oder Alt+F9, Kontextmenü): Ziel wählbar, vorgeschlagen ist das Verzeichnis der
-    anderen Ansicht; auf Wunsch in einen neuen Ordner mit dem Archivnamen. *Hier entpacken* legt diesen
-    Ordner nur an, wenn das Archiv nicht schon genau einen Ordner enthält.
-  - **Archiv erstellen** (Alt+P oder Alt+F5, Kontextmenü) aus der Auswahl: Name, Format, Zielordner und
+    anderen Ansicht; auf Wunsch in ein neues Verzeichnis mit dem Archivnamen. *Hier entpacken* legt dieses
+    Verzeichnis nur an, wenn das Archiv nicht schon genau ein Verzeichnis enthält.
+  - **Archiv erstellen** (Alt+P oder Alt+F5, Kontextmenü) aus der Auswahl: Name, Format, Zielverzeichnis und
     - *Kompression*: Ohne (am schnellsten), Schnell, Normal, Klein (langsam). TAR packt nur zusammen.
     - *Passwort* (nur ZIP und 7z, braucht 7z): AES-256. Bei 7z sind auch die Dateinamen verschlüsselt,
       bei ZIP bleiben sie lesbar. Leer lassen = unverschlüsselt.
@@ -306,7 +306,7 @@ Selbst bauen: siehe [Installation](#installation).
     gio: sftp://<user>@raspi/: Dateisystem ist belegt
 
     Belegt von:
-    • bfs (PID 252966) hat 53 924 Dateien/Ordner darin offen: find / -name Merge.rc … – gestartet von claude in PyCharm
+    • bfs (PID 252966) hat 53 924 Dateien/Verzeichnisse darin offen: find / -name Merge.rc … – gestartet von claude in PyCharm
     ```
 
     Hier durchsuchte ein `find /` alle Verzeichnisse, auch die Netzlaufwerke unter `/run/user/1000/gvfs/`.
@@ -362,7 +362,7 @@ Selbst bauen: siehe [Installation](#installation).
     Es geht ohne Rückfrage los. Fehlende
     Dateien kommen dazu. Eine vorhandene Datei wird nur ersetzt, wenn die neue jünger ist oder bei
     gleichem Datum (±2 s, wegen FAT/exFAT) eine andere Größe hat, unveränderte werden übersprungen.
-    Verglichen wird nur bei Dateien: In Ordner wird immer hineingeschaut, auch wenn der Ordner selbst alt
+    Verglichen wird nur bei Dateien: In Verzeichnisse wird immer hineingeschaut, auch wenn das Verzeichnis selbst alt
     oder unverändert ist, denn sein Datum sagt nichts über die Dateien darin.
     Die Änderungszeit kommt beim Kopieren mit, auch auf Netzlaufwerke (SFTP über gvfs). Nachgefragt wird
     nur, wenn eine Datei im Ziel **neuer ist und einen anderen Inhalt hat**, also vermutlich dort geändert
@@ -374,7 +374,7 @@ Selbst bauen: siehe [Installation](#installation).
     Bei Textdateien zeigt *Unterschiede …* ein diff (Ziel ↔ Quelle, siehe *Markierte vergleichen*).
     *Kopieren* legt los, *Abbrechen* kopiert gar nichts.
 
-    Beispiel: Ordner `Homepage` per SFTP-Verbindung auf den Server ziehen → *Hierher kopieren (nur neue
+    Beispiel: Verzeichnis `Homepage` per SFTP-Verbindung auf den Server ziehen → *Hierher kopieren (nur neue
     und geänderte)*. Lokal geänderte Seiten, auch tief in `de/`, werden hochgeladen, unveränderte
     übersprungen. Wurde eine Seite auf dem Server geändert, erscheint sie in *Ziel ist neuer*;
     *Unterschiede …* zeigt, was dort anders ist.
@@ -384,10 +384,10 @@ Selbst bauen: siehe [Installation](#installation).
     Änderungsdatum mit Vergleich, z.B. „2,4 MB (größer)“ und „geändert 12.11.26 18:03 (neuer)“.
     - Dateien: *Ersetzen*, *Beide behalten* (die neue heißt dann z.B. `foto (2).jpg`), *Überspringen*,
       *Abbrechen*
-    - Ordner: *Zusammenführen, gleichnamige Dateien ersetzen*, *Zusammenführen, vorhandene Dateien
-      behalten*, *Beide behalten* (`ordner (2)`), *Überspringen*, *Abbrechen*
+    - Verzeichnisse: *Zusammenführen, gleichnamige Dateien ersetzen*, *Zusammenführen, vorhandene Dateien
+      behalten*, *Beide behalten* (`fotos (2)`), *Überspringen*, *Abbrechen*
     - Vorausgewählt ist *Überspringen*, Esc bricht ab, ohne etwas zu kopieren.
-    - Mit *Für alle weiteren … übernehmen* gilt die Antwort für alle übrigen Dateien bzw. Ordner mit
+    - Mit *Für alle weiteren … übernehmen* gilt die Antwort für alle übrigen Dateien bzw. Verzeichnisse mit
       vorhandenem Ziel dieses Vorgangs.
   - **Markierte vergleichen** (Kontextmenü, *Datei*): erscheint im Kontextmenü, wenn genau zwei
     Textdateien markiert sind, in einer Liste oder je eine in beiden Listen. Das Vergleichsprogramm ist unter
@@ -411,8 +411,8 @@ Selbst bauen: siehe [Installation](#installation).
     Für Argumente mit Leerzeichen gilt das nicht, die brauchen weiter Anführungszeichen; Dateinamen, die
     für `{a}`, `{b}` oder `{file}` eingesetzt werden, aber nicht.
   - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
-    (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Ordner an, wie Kopieren und Einfügen in einem
-    Schritt. Ordner werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
+    (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Verzeichnis an, wie Kopieren und Einfügen in einem
+    Schritt. Verzeichnisse werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
     Beispiel: `bericht.odt` → `bericht (Kopie).odt`; gibt es die schon, `bericht (Kopie 2).odt`.
   - Fortschrittsanzeige mit Abbrechen; bei bereits vorhandenen Zielen wird gefragt, ob
     überschrieben oder übersprungen werden soll
@@ -463,15 +463,15 @@ Selbst bauen: siehe [Installation](#installation).
   Tooltip nennt das fehlende Ziel. Beispiel: `ln -s ~/Downloads/bericht.pdf ~/Desktop/bericht.pdf`, danach
   `bericht.pdf` in Downloads löschen → der Link auf dem Desktop wird rot.
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
-  Dateioperationen (Umbenennen, Papierkorb, Löschen, Neuer Ordner …)
-- **Eigenschaften** (Alt+Enter oder Kontextmenü): Typ, Ort, Größe (bei Ordnern samt Inhalt, wird im
+  Dateioperationen (Umbenennen, Papierkorb, Löschen, Neues Verzeichnis …)
+- **Eigenschaften** (Alt+Enter oder Kontextmenü): Typ, Ort, Größe (bei Verzeichnissen samt Inhalt, wird im
   Hintergrund gezählt), Zeitstempel, Eigentümer. Unter Linux/macOS lassen sich die **Zugriffsrechte** wie
   mit `chmod` ändern: per Häkchen für Eigentümer/Gruppe/Andere, Sonderrechte (Set-UID, Set-GID, Sticky)
-  oder als Oktalzahl, auf Wunsch rekursiv für den Ordnerinhalt. Bei mehreren ausgewählten Elementen
+  oder als Oktalzahl, auf Wunsch rekursiv für den Verzeichnisinhalt. Bei mehreren ausgewählten Elementen
   bleiben uneinheitliche Rechte („teilweise“ angehakt) unverändert. Unter Windows gibt es stattdessen
   das Attribut *Schreibgeschützt*.
 - **Funktionstastenleiste** unten wie bei Double Commander: F2 Umbenennen, F3 Ansehen, F4 Bearbeiten,
-  F5 Kopieren, F6 Verschieben, F7 Neuer Ordner, F8 Löschen, F9 Terminal (mit Shift: Claude Code; über *Ansicht* ausblendbar)
+  F5 Kopieren, F6 Verschieben, F7 Neues Verzeichnis, F8 Löschen, F9 Terminal (mit Shift: Claude Code; über *Ansicht* ausblendbar)
 - **Interner Viewer** (F3) für Text, Hex und Bilder:
   - erkennt UTF-8, UTF-16 und Windows-1252
   - Suche mit Strg+F, weitersuchen mit F3
@@ -479,14 +479,14 @@ Selbst bauen: siehe [Installation](#installation).
   - Blättern mit den Knöpfen *◀ Vorige* / *Nächste ▶*, vor mit → / ↓ / Leertaste / N / Alt+→, zurück
     mit ← / ↑ / Rücktaste / P / Alt+← (im Suchfeld gelten die Tasten dem Suchtext; Text rollen mit Bild↑/Bild↓,
     Mausrad oder Rollbalken), in der Reihenfolge der
-    Dateiliste (deren Sortierung, ohne ausgeblendete Dateien; Ordner werden übersprungen). Daneben steht
+    Dateiliste (deren Sortierung, ohne ausgeblendete Dateien; Verzeichnisse werden übersprungen). Daneben steht
     die Position, z.B. „4 / 27 Dateien“.
   - Sind in der Dateiliste mindestens zwei Dateien markiert, blättert der Viewer nur durch die markierten
     („2 / 5 markierte Dateien“). Beispiel: Fotos `IMG_0012.jpg`, `IMG_0040.jpg` und `IMG_0107.jpg` mit
     Strg+Klick markieren, auf der ersten F3 drücken, mit N durch genau diese drei blättern. Ist die
     angezeigte Datei selbst nicht markiert, geht es zur nächsten markierten davor bzw. danach.
   - Welche Datei F3 (und F4) öffnet: die unter dem Cursor, wenn sie markiert ist oder nichts markiert
-    ist; sonst die erste markierte. Steht der Cursor nach dem Markieren z.B. auf einem Ordner, öffnet F3
+    ist; sonst die erste markierte. Steht der Cursor nach dem Markieren z.B. auf einem Verzeichnis, öffnet F3
     trotzdem die markierte Datei.
   - Esc schließt
 - **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
@@ -541,18 +541,18 @@ Selbst bauen: siehe [Installation](#installation).
 
   - **Groß-/Kleinschreibung beachten** (für Name und Inhalt): unter Linux standardmäßig an, unter
     Windows aus.
-  - **Unterordner einschließen** und **Symbolischen Links folgen**: standardmäßig an. Schleifen werden
-    erkannt. Einem Link auf einen Ordner über dem Startverzeichnis folgt die Suche nicht, sonst würde
+  - **Unterverzeichnisse einschließen** und **Symbolischen Links folgen**: standardmäßig an. Schleifen werden
+    erkannt. Einem Link auf ein Verzeichnis über dem Startverzeichnis folgt die Suche nicht, sonst würde
     sie alles darüber mit durchsuchen. Ein Beispiel ist Wines `~/.wine/dosdevices/z:`, das auf `/` zeigt.
   - **Unter Windows** gelten diese Regeln für symbolische Links *und* Junctions (Verzeichnisverknüpfungen);
     so heißen die Optionen dort auch. Die Kompatibilitäts-Junctions im Benutzerprofil (`Anwendungsdaten`,
     `Eigene Dateien`, `C:\Dokumente und Einstellungen` …) sind versteckt und als Systemdatei markiert.
     Ihr Inhalt lässt sich absichtlich nicht auflisten; die Suche übergeht sie still, statt sie als „nicht
     lesbar“ zu melden.
-  - **Ordner ausnehmen**, durch `;` getrennt. Mit `/` oder `~` am Anfang ist das genau dieser Ordner
-    samt Inhalt, ohne `/` jeder Ordner dieses Namens, auch mit `*` und `?`. Die Liste wird gespeichert.
-    Der Knopf *…* daneben hängt einen per Dateiauswahl gewählten Ordner an (unter dem persönlichen
-    Ordner als `~/…`); von Hand ergänzen lässt sich die Liste weiterhin.
+  - **Verzeichnisse ausnehmen**, durch `;` getrennt. Mit `/` oder `~` am Anfang ist das genau dieses
+    Verzeichnis samt Inhalt, ohne `/` jedes Verzeichnis dieses Namens, auch mit `*` und `?`. Die Liste wird gespeichert.
+    Der Knopf *…* daneben hängt ein per Dateiauswahl gewähltes Verzeichnis an (unter dem
+    Home-Verzeichnis als `~/…`); von Hand ergänzen lässt sich die Liste weiterhin.
 
     ```
     /timeshift; .git; node_modules; ~/tmp
@@ -588,16 +588,16 @@ Selbst bauen: siehe [Installation](#installation).
     | F4 | Bearbeiten |
     | F5 / F6 | in das Verzeichnis der aktiven Ansicht kopieren / verschieben (mit Rückfrage) |
     | Entf / F8 | in den Papierkorb |
-    | Strg+Umschalt+N / C / P | Name / Name mit Pfad / Ordner kopieren |
+    | Strg+Umschalt+N / C / P | Name / Name mit Pfad / Verzeichnis kopieren |
     | Alt+Enter | Eigenschaften |
 
     Das Kontextmenü bietet außerdem *Öffnen*, *Öffnen mit*, *Vergleichen* (zwei ausgewählte Textdateien)
     und *Aus der Liste entfernen*. Beispiel: Nach `*.log` suchen, alle Treffer auswählen, F3 drücken und
     mit N ein Protokoll nach dem anderen ansehen.
-- **Startverzeichnisse**: Standardmäßig starten beide Ansichten im persönlichen Ordner. Unter
+- **Startverzeichnisse**: Standardmäßig starten beide Ansichten im Home-Verzeichnis. Unter
   *Optionen → Einstellungen → Beim Start die zuletzt angezeigten Verzeichnisse öffnen* lässt sich
   einschalten, dass die Verzeichnisse vom letzten Beenden wieder geöffnet werden. Gibt es eines davon
-  nicht mehr (z.B. ein abgezogener USB-Stick), startet diese Ansicht im persönlichen Ordner.
+  nicht mehr (z.B. ein abgezogener USB-Stick), startet diese Ansicht im Home-Verzeichnis.
   Beim Aufruf mit Verzeichnissen (`MHSFileManager <Verzeichnis1> <Verzeichnis2>`) gelten diese.
 - **Öffnen mit …**: Enter bzw. Doppelklick benutzt standardmäßig die System-Standardanwendung. Das lässt sich
   pro Dateityp ändern:
@@ -611,8 +611,8 @@ Selbst bauen: siehe [Installation](#installation).
   - Menü *Verlauf* und der Knopf ▾ neben der Pfadzeile
   - standardmäßig eingeschaltet; unter *Optionen → Einstellungen* abschaltbar (dabei wird der gespeicherte
     Verlauf gelöscht)
-  - **Ordner ausnehmen:** Liegt in einem Verzeichnis oder einem übergeordneten eine Datei `.nohistory`,
-    kommen weder dieses Verzeichnis noch seine Unterordner oder die darin geöffneten Dateien in den Verlauf.
+  - **Verzeichnisse ausnehmen:** Liegt in einem Verzeichnis oder einem übergeordneten eine Datei `.nohistory`,
+    kommen weder dieses Verzeichnis noch seine Unterverzeichnisse oder die darin geöffneten Dateien in den Verlauf.
     Ein früher gemerkter Eintrag darunter verschwindet beim nächsten Besuch. Zurück/Vor (Alt+←/→) gilt
     weiter. Beispiel:
 
@@ -676,7 +676,7 @@ Rückfrage. Ein hier eingetragener Benutzer oder Port würde die Angaben aus `~/
 | Pfad | z.B. `var/www/html` |
 | Benutzer / Passwort | Zugangsdaten des Hosters |
 
-→ Adresse `sftp://deploy@www.example.com:2222/var/www/html`. Hochladen: lokalen Ordner in der einen Ansicht,
+→ Adresse `sftp://deploy@www.example.com:2222/var/www/html`. Hochladen: lokales Verzeichnis in der einen Ansicht,
 Webserver in der anderen öffnen, Dateien markieren und F5 drücken.
 
 **Shell auf dem Webserver über SSH** – öffnet ein Terminal, kein Netzlaufwerk
@@ -706,11 +706,11 @@ lässt sich hier nicht speichern – dafür einen SSH-Schlüssel nehmen (`ssh-co
 
 ## Archive: Beispiele
 
-**Ordner als ZIP verschicken:** Ordner `Fotos-Urlaub` markieren, Alt+P, Format *ZIP*, Ziel z.B. `~/Schreibtisch`
+**Verzeichnis als ZIP verschicken:** Verzeichnis `Fotos-Urlaub` markieren, Alt+P, Format *ZIP*, Ziel z.B. `~/Schreibtisch`
 → `~/Schreibtisch/Fotos-Urlaub.zip`. Bei mehreren markierten Elementen schlägt der Dialog den Namen des
-Ordners vor, in dem sie liegen.
+Verzeichnisses vor, in dem sie liegen.
 
-**Backup klein packen:** Ordner markieren, Alt+P, Format *TAR mit xz*, Kompression *Klein* →
+**Backup klein packen:** Verzeichnis markieren, Alt+P, Format *TAR mit xz*, Kompression *Klein* →
 `projekt.tar.xz` (Rechte und symbolische Links bleiben erhalten, anders als bei ZIP).
 
 **Schnell viel zusammenpacken:** z.B. bereits komprimierte Fotos oder Videos – Format *ZIP*, Kompression
@@ -723,24 +723,24 @@ Ordners vor, in dem sie liegen.
 | Normal | Stufe 6 | Preset 6 | Stufe 9 | -mx5 |
 | Klein | Stufe 9 | Preset 9 | Stufe 9 | -mx9 |
 
-**Vertrauliches verschicken:** Ordner `Steuer-2025` markieren, Alt+P, Format *7z*, Passwort zweimal eingeben
+**Vertrauliches verschicken:** Verzeichnis `Steuer-2025` markieren, Alt+P, Format *7z*, Passwort zweimal eingeben
 → `Steuer-2025.7z`; ohne Passwort sieht man nicht einmal die Dateinamen. Soll der Empfänger mit dem
 Windows-Explorer entpacken, besser kein verschlüsseltes ZIP wählen: AES-256 kann der Explorer nicht,
 7-Zip oder WinRAR schon.
 
 **Download entpacken:** Links `~/Downloads` mit `programm-1.2.tar.gz`, rechts das Zielverzeichnis öffnen,
-Archiv markieren, Alt+E → Ziel ist schon die rechte Ansicht; *In den neuen Ordner „programm-1.2“ entpacken*
-ist nur angehakt, wenn das Archiv nicht ohnehin genau einen Ordner enthält.
+Archiv markieren, Alt+E → Ziel ist schon die rechte Ansicht; *In das neue Verzeichnis „programm-1.2“ entpacken*
+ist nur angehakt, wenn das Archiv nicht ohnehin genau ein Verzeichnis enthält.
 
 **Einzelne Datei aus einem Archiv holen:** Enter auf das Archiv, Datei markieren, *Entpacken …* – oder per
-Doppelklick nur ansehen (wird dazu in einen temporären Ordner entpackt; Änderungen daran landen nicht im
+Doppelklick nur ansehen (wird dazu in ein temporäres Verzeichnis entpackt; Änderungen daran landen nicht im
 Archiv).
 
-**Archiv ergänzen:** Archivfenster öffnen und Dateien aus einer Ansicht auf den Zielordner im Baum ziehen
+**Archiv ergänzen:** Archivfenster öffnen und Dateien aus einer Ansicht auf das Zielverzeichnis im Baum ziehen
 – gleichnamige Einträge werden ersetzt. Bei ZIP und TAR wird dabei das ganze Archiv neu geschrieben (in eine
 temporäre Datei, das alte wird erst am Ende ersetzt).
 
-**Mehrere Archive auf einmal:** alle markieren, Alt+E → jedes landet in einem eigenen Ordner im Ziel.
+**Mehrere Archive auf einmal:** alle markieren, Alt+E → jedes landet in einem eigenen Verzeichnis im Ziel.
 
 Tastenkürzel: Alt+F5 belegt Cinnamon selbst (Fenster wiederherstellen), deshalb gibt es zusätzlich Alt+P
 und Alt+E.
@@ -768,7 +768,7 @@ Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links 
 - *Anlegen / aktualisieren*: Eintrag im Anwendungsmenü (Linux: unter *Zubehör*, Windows: im Startmenü).
   Er startet das, was gerade läuft: die Programmdatei bzw. – aus dem Quellcode gestartet – Python mit
   `main.py`. *Entfernen* nimmt ihn wieder heraus.
-- *Als Standard-Dateimanager festlegen* (Linux): Ordner öffnen sich dann in MHSFileManager, z.B. vom
+- *Als Standard-Dateimanager festlegen* (Linux): Verzeichnisse öffnen sich dann in MHSFileManager, z.B. vom
   Schreibtisch, über „Ordner öffnen“ im Browser-Download oder mit `xdg-open ~/Dokumente`. Der bisherige
   Standard (unter Cinnamon `nemo.desktop`) wird gemerkt, *Standard-Dateimanager zurücksetzen auf …*
   stellt ihn wieder her. Das entspricht *Systemeinstellungen → Bevorzugte Anwendungen → Dateimanager*.
@@ -801,7 +801,7 @@ Windows installiert `--install` nach `%LOCALAPPDATA%\Programs\MHSFileManager\` u
 ```bash
 pip install -r requirements-dev.txt
 python build.py           # eine Datei: dist/MHSFileManager bzw. dist\MHSFileManager.exe
-python build.py --dir     # Ordner dist/MHSFileManager/ (startet schneller)
+python build.py --dir     # Verzeichnis dist/MHSFileManager/ (startet schneller)
 python build.py --install # bauen, nach ~/bin kopieren, Startmenü-Eintrag aktualisieren
 python build.py --dir --package  # nur Windows: dazu ZIP und Installer (braucht Inno Setup 6)
 ```
@@ -823,7 +823,7 @@ Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rech
    (Anmeldeinformationsverwaltung) und die Windows-Netzwerkfunktionen. Für den Netzwerktest wird eine
    Freigabe auf dem Testrechner selbst angelegt, verbunden, gelesen und wieder getrennt.
 2. PyInstaller wird mit **selbst übersetztem Bootloader** neu installiert (siehe unten).
-3. `python build.py --dir --package` → Programmordner `dist\MHSFileManager\`, daraus
+3. `python build.py --dir --package` → Programmverzeichnis `dist\MHSFileManager\`, daraus
    `MHSFileManager-<Version>-windows.zip` und mit Inno Setup `MHSFileManager-<Version>-setup.exe`
 4. Starttest: Die `.exe` wird gestartet und muss sich nach 5 s von selbst sauber beenden
    (Umgebungsvariable `MHSFM_QUIT_AFTER=5000`). Ein Fehlerdialog beim Start fällt so auf. Geprüft werden
@@ -844,7 +844,7 @@ Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rech
 
    Bis das Fenster steht, zeigt der Mauszeiger eine Sanduhr.
 5. Installer-Test: still installieren, das installierte Programm starten, wieder deinstallieren;
-   Programmordner und Startmenü-Eintrag müssen danach weg sein.
+   Programmverzeichnis und Startmenü-Eintrag müssen danach weg sein.
 
 Jedes Release enthält den Installer zweimal: mit Versionsnummer und als `MHSFileManager-setup.exe`. Der
 zweite Name bleibt immer gleich, so führt ein fester Link stets zum neuesten Installer:
@@ -854,7 +854,7 @@ zweite Name bleibt immer gleich, so führt ein fester Link stets zum neuesten In
 **Installer** (`…-setup.exe`): installiert ohne Administratorrechte nach
 `%LOCALAPPDATA%\Programs\MHSFileManager` (wahlweise für alle Benutzer nach *Programme*), legt den
 Startmenü-Eintrag an, auf Wunsch ein Desktop-Symbol, und trägt sich unter *Einstellungen → Apps* zum
-Deinstallieren ein. Eine neuere Version einfach darüber installieren. **ZIP**: derselbe Programmordner
+Deinstallieren ein. Eine neuere Version einfach darüber installieren. **ZIP**: dasselbe Programmverzeichnis
 zum Auspacken an beliebiger Stelle, ohne Installation (Startmenü-Eintrag dann über *Optionen →
 Startmenü-Eintrag*).
 
@@ -864,12 +864,12 @@ einstuft):
 | Maßnahme | Warum |
 |---|---|
 | Selbst übersetzter PyInstaller-Bootloader | Der mitgelieferte steckt auch in Schadprogrammen und ist in Erkennungsmustern |
-| Programmordner statt Einzeldatei | Die Einzeldatei entpackt sich bei jedem Start in einen temporären Ordner, ein typisches Verhalten von Schadsoftware |
+| Programmverzeichnis statt Einzeldatei | Die Einzeldatei entpackt sich bei jedem Start in ein temporäres Verzeichnis, ein typisches Verhalten von Schadsoftware |
 | Versionsangaben in der `.exe` (Hersteller, Produkt, Version) | Programme ohne Angaben wirken anonym |
 | Kein UPX | Gepackte Programme gelten als besonders verdächtig |
 
 Ganz verschwinden die Warnungen erst mit einer digitalen Signatur (z.B. kostenlos für Open-Source-Projekte
-über die SignPath Foundation). Bis dahin: Programmordner im Virenscanner als Ausnahme eintragen oder die
+über die SignPath Foundation). Bis dahin: Programmverzeichnis im Virenscanner als Ausnahme eintragen oder die
 Datei beim Hersteller als Fehlalarm melden.
 
 Wann er läuft und wo die Dateien landen:
@@ -948,7 +948,7 @@ lässt er sich mit Strg+Shift+C.
 | Enter / Doppelklick | öffnen (Verzeichnis betreten, Archiv im Archivfenster, sonst Datei mit Standardprogramm) |
 | Backspace, Alt+↑ | übergeordnetes Verzeichnis |
 | Alt+← / Alt+→ | zurück / vor |
-| Alt+Pos1 | persönlicher Ordner |
+| Alt+Pos1 | Home-Verzeichnis |
 | Strg+L, Klick hinter den Pfad | Pfad bearbeiten |
 | Klick auf einen Teil des Pfads | in dieses Verzeichnis wechseln |
 | Strg+F1 / F2 / F3 / F4 | Darstellung Details / Lang / Kurz / Kacheln |
@@ -962,7 +962,7 @@ lässt er sich mit Strg+Shift+C.
 | Alt+E (Alt+F9) | Archiv entpacken |
 | F3 | interner Viewer |
 | F4 | bearbeiten (Editor einstellbar, sonst System-Standard) |
-| F7 | neuer Ordner |
+| F7 | neues Verzeichnis |
 | Entf, F8 / Alt+Entf | Papierkorb / endgültig löschen |
 | Strg+Shift+N / C / P | Kopiere Name / Name mit Pfad / Pfad |
 | Strg+D | Lesezeichen-Auswahl (dort 1…9), darunter Verzeichnispaare (dort a, b, c …) |
@@ -998,7 +998,7 @@ lässt er sich mit Strg+Shift+C.
   Terminal). Unter Linux läuft der Befehl in einer interaktiven Shell (`$SHELL -ic …`), damit
   PATH-Ergänzungen aus `~/.bashrc` wie `~/.local/bin` gelten.
 - **Umgebung gestarteter Programme:** Die Programmdatei (PyInstaller) setzt beim Start für sich selbst
-  `_PYI_*`-Variablen und unter Linux `LD_LIBRARY_PATH` auf ihren Programmordner (`/tmp/_MEI…`).
+  `_PYI_*`-Variablen und unter Linux `LD_LIBRARY_PATH` auf ihr Programmverzeichnis (`/tmp/_MEI…`).
   MHSFileManager entfernt sie gleich wieder bzw. stellt `LD_LIBRARY_PATH` wie vorher her, damit Terminal,
   Shellfenster, „Öffnen mit“ usw. nichts davon erben. Sonst würden andere Programme Bibliotheken aus dem
   Paket laden, und ein in so einem Terminal gestarteter MHSFileManager bräche nach Ende der alten
@@ -1015,8 +1015,8 @@ lässt er sich mit Strg+Shift+C.
 - **Verknüpfen unter Windows:** Symbolische Links brauchen dort Administratorrechte oder den
   Entwicklermodus. Für Verzeichnisse wird ersatzweise eine Junction angelegt.
 - **Viewer:** Bei Textdateien werden höchstens 32 MB geladen, in der Hex-Ansicht höchstens die ersten 2 MB.
-- **Sehr große Ordner** (getestet mit 50 000 Dateien): Einlesen samt Sortieren dauert etwa 3 Sekunden
-  (ein Ordner mit 2000 Dateien gut 0,1 Sekunden). Die rein lexikalische Sortierung vergleicht in Python;
+- **Sehr große Verzeichnisse** (getestet mit 50 000 Dateien): Einlesen samt Sortieren dauert etwa 3 Sekunden
+  (ein Verzeichnis mit 2000 Dateien gut 0,1 Sekunden). Die rein lexikalische Sortierung vergleicht in Python;
   Qts eigene, schnellere Sortierung bewertet Zahlen (`Bild2` vor `Bild10`) und lässt sich nicht umstellen.
   Cursor bewegen und *Alles markieren* gehen ohne Verzögerung. Kopieren bzw. Löschen aller 50 000 Dateien
   dauerte vor der Umstellung etwa 7 bzw. 4 Sekunden. Dabei kann die Ansicht kurz stehen, während die vielen
@@ -1064,7 +1064,7 @@ das Austauschen von Qt ermöglichen. Beides ist erfüllt:
   und Release.
 - **Qt austauschen:** Der Quellcode ist vollständig öffentlich. Man kann mit beliebigem PySide6 direkt aus
   dem Quellcode starten (`python main.py`) oder neu bauen (`python build.py`). Mit `python build.py --dir`
-  liegen die Qt-Bibliotheken als einzelne Dateien im Programmordner.
+  liegen die Qt-Bibliotheken als einzelne Dateien im Programmverzeichnis.
 
 Wer eine selbst gebaute Programmdatei weitergibt, legt einfach `dist/licenses/` dazu (oder verweist auf
 *Hilfe → Lizenzen*).

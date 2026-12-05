@@ -99,7 +99,7 @@ def _install_linux():
         "Terminal=false",
         "Categories=Utility;FileTools;FileManager;",
         "MimeType=inode/directory;",
-        "Keywords=Dateien;Ordner;Dateimanager;files;folder;",
+        "Keywords=Dateien;Verzeichnis;Ordner;Dateimanager;files;folder;directory;",
         f"StartupWMClass={APP_NAME}",
         "StartupNotify=true",
         "",
@@ -214,7 +214,7 @@ def set_default():
     """Diesen Dateimanager zum Standard für Ordner machen (legt den Eintrag bei Bedarf an).
     Rückgabe: der bisherige Standard (wird für unset_default gemerkt)."""
     if IS_WIN:
-        raise OSError("Unter Windows lässt sich der Explorer nicht als Standard für Ordner ersetzen.")
+        raise OSError("Unter Windows lässt sich der Explorer nicht als Standard für Verzeichnisse ersetzen.")
     if not installed():
         install()
     prev = default_file_manager()

@@ -77,9 +77,9 @@ def _side(title, where, path, other):
     if info.isDir() and not info.isSymLink():
         try:
             n = len(os.listdir(path))
-            lines.append(f"Ordner mit {n} {'Eintrag' if n == 1 else 'Einträgen'}")
+            lines.append(f"Verzeichnis mit {n} {'Eintrag' if n == 1 else 'Einträgen'}")
         except OSError:
-            lines.append("Ordner")
+            lines.append("Verzeichnis")
     else:
         size = info.size()
         cmp = ""
@@ -114,13 +114,13 @@ class ConflictDialog(QDialog):
         self.choice, self.apply_all = CANCEL, False
         name = os.path.basename(dst)
         dirs = os.path.isdir(src) and os.path.isdir(dst) and not os.path.islink(src) and not os.path.islink(dst)
-        self.setWindowTitle("Ordner existiert bereits" if dirs else "Datei existiert bereits")
+        self.setWindowTitle("Verzeichnis existiert bereits" if dirs else "Datei existiert bereits")
         verb = "verschoben" if op == "move" else "kopiert"
 
         lay = QVBoxLayout(self)
         msg = QLabel(f"⚠ Im Ziel <b>{_native(os.path.dirname(dst))}</b> gibt es "
-                     f"{'den Ordner ' if dirs else ''}<b>„{name}“</b> bereits.<br>Was soll mit dem "
-                     f"{'Ordner' if dirs else 'Element'} geschehen, das {verb} wird?")
+                     f"{'das Verzeichnis ' if dirs else ''}<b>„{name}“</b> bereits.<br>Was soll mit dem "
+                     f"{'Verzeichnis' if dirs else 'Element'} geschehen, das {verb} wird?")
         msg.setWordWrap(True)
         self.setMinimumWidth(640)
         lay.addWidget(msg)
@@ -138,7 +138,7 @@ class ConflictDialog(QDialog):
         else:
             options = [(REPLACE, "Ersetzen"), (RENAME, f"Beide behalten (neu als „{new_name}“)"),
                        (SKIP, "Überspringen"), (CANCEL, "Abbrechen")]
-        self.all_box = QCheckBox(f"Für alle weiteren {remaining} {'Ordner' if dirs else 'Dateien'} "
+        self.all_box = QCheckBox(f"Für alle weiteren {remaining} {'Verzeichnisse' if dirs else 'Dateien'} "
                                  "mit vorhandenem Ziel übernehmen")
         self.all_box.setVisible(remaining > 0)
         lay.addWidget(self.all_box)

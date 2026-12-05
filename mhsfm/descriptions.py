@@ -33,7 +33,7 @@ XATTR = "user.xdg.comment"
 STREAM = ":comment"
 DESC_NAMES = ("descript.ion", "DESCRIPT.ION")
 MODES = (("auto", "Automatisch (am Objekt, sonst descript.ion)"), ("xattr", "Nur am Objekt (Dateiattribut)"),
-         ("descript", "Nur descript.ion im Ordner"))
+         ("descript", "Nur descript.ion im Verzeichnis"))
 _TC_MULTILINE = "\x04\xc2"  # Total Commander: Kennung für mehrzeilige Beschreibungen
 
 mode = "auto"

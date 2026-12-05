@@ -79,7 +79,7 @@ class SettingsDialog(QDialog):
         self.drop_ask.setChecked(s.value("drop_ask", True, type=bool))
         form.addRow("", self.drop_ask)
         self.restore_dirs = QCheckBox("Beim Start die zuletzt angezeigten Verzeichnisse öffnen")
-        self.restore_dirs.setToolTip("Ausgeschaltet: Beide Ansichten starten im persönlichen Ordner.")
+        self.restore_dirs.setToolTip("Ausgeschaltet: Beide Ansichten starten im Home-Verzeichnis.")
         self.restore_dirs.setChecked(s.value("restore_dirs", False, type=bool))
         form.addRow("", self.restore_dirs)
         from . import panel as _panel
@@ -88,9 +88,9 @@ class SettingsDialog(QDialog):
                                   "Zebra vor apfel.\nAusgeschaltet (unter Windows üblich): apfel vor Zebra.")
         self.sort_case.setChecked(_panel.SORT_CASE)
         form.addRow("", self.sort_case)
-        self.dirs_first = QCheckBox("Ordner vor Dateien anzeigen")
-        self.dirs_first.setToolTip("Eingeschaltet: erst die Ordner, dann die Dateien – nach jeder Spalte, auch "
-                                   "absteigend.\nAusgeschaltet: Ordner und Dateien gemischt in einer Reihenfolge "
+        self.dirs_first = QCheckBox("Verzeichnisse vor Dateien anzeigen")
+        self.dirs_first.setToolTip("Eingeschaltet: erst die Verzeichnisse, dann die Dateien – nach jeder Spalte, auch "
+                                   "absteigend.\nAusgeschaltet: Verzeichnisse und Dateien gemischt in einer Reihenfolge "
                                    "(wie ls).")
         self.dirs_first.setChecked(_panel.DIRS_FIRST)
         form.addRow("", self.dirs_first)
@@ -124,7 +124,7 @@ class SettingsDialog(QDialog):
         self.desc_mode.setCurrentIndex(max(0, self.desc_mode.findData(s.value("desc_mode", "auto"))))
         self.desc_mode.setToolTip("Dateiattribut: wandert mit der Datei, auch wenn andere Programme sie verschieben; "
                                   "geht nicht auf FAT/exFAT und manchen Netzlaufwerken.\n"
-                                  "descript.ion: Textdatei im Ordner, geht überall, kompatibel mit Total "
+                                  "descript.ion: Textdatei im Verzeichnis, geht überall, kompatibel mit Total "
                                   "Commander und Double Commander.")
         form.addRow("Beschreibungen speichern:", self.desc_mode)
 
@@ -142,8 +142,8 @@ class SettingsDialog(QDialog):
         hl.addRow("Maximale Einträge:", self.hist_max)
         hl.addRow("", clear)
         hl.addRow(QLabel("Ist der Verlauf ausgeschaltet, wird nichts gespeichert und der "
-                         "vorhandene Verlauf gelöscht.\nEinzelne Ordner ausnehmen: dort eine (leere) Datei "
-                         ".nohistory anlegen – gilt auch für alle Unterordner."))
+                         "vorhandene Verlauf gelöscht.\nEinzelne Verzeichnisse ausnehmen: dort eine (leere) Datei "
+                         ".nohistory anlegen – gilt auch für alle Unterverzeichnisse."))
         form.addRow(hist)
         tabs.addTab(gen, "Allgemein")
 

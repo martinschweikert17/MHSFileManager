@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileIconPr
                                QWidget)
 
 from . import APP_NAME, descriptions, filetype
-from .panel import human_size, native
+from .panel import counted, human_size, native
 
 IS_WIN = sys.platform.startswith("win")
 
@@ -21,9 +21,9 @@ _CLASSES = (("Eigentümer", (stat.S_IRUSR, stat.S_IWUSR, stat.S_IXUSR)),
             ("Gruppe", (stat.S_IRGRP, stat.S_IWGRP, stat.S_IXGRP)),
             ("Andere", (stat.S_IROTH, stat.S_IWOTH, stat.S_IXOTH)))
 _SPECIAL = (("Set-UID", stat.S_ISUID, "Programm läuft mit den Rechten des Eigentümers"),
-            ("Set-GID", stat.S_ISGID, "Programm läuft mit den Rechten der Gruppe; in Ordnern erben neue "
-                                      "Einträge die Gruppe des Ordners"),
-            ("Sticky", stat.S_ISVTX, "In Ordnern dürfen nur Eigentümer ihre Einträge löschen oder umbenennen "
+            ("Set-GID", stat.S_ISGID, "Programm läuft mit den Rechten der Gruppe; in Verzeichnissen erben neue "
+                                      "Einträge die Gruppe des Verzeichnisses"),
+            ("Sticky", stat.S_ISVTX, "In Verzeichnissen dürfen nur Eigentümer ihre Einträge löschen oder umbenennen "
                                      "(wie bei /tmp)"))
 
 
@@ -180,7 +180,7 @@ class PropertiesDialog(QDialog):
                 form.addRow("Typ:", sel(kind))
                 form.addRow("Ziel:", sel(target))
             elif n_dirs:
-                form.addRow("Typ:", sel("Ordner"))
+                form.addRow("Typ:", sel("Verzeichnis"))
             else:
                 ft = filetype.detect(p)
                 how = {"content": "aus dem Inhalt", "refined": "Inhalt + Endung",
@@ -192,7 +192,8 @@ class PropertiesDialog(QDialog):
                     warn.setStyleSheet("color: #d08000;")
                     form.addRow("Achtung:", warn)
         else:
-            form.addRow("Typ:", sel(f"{n_dirs} Ordner, {len(paths) - n_dirs} Dateien"))
+            form.addRow("Typ:", sel(f"{counted(n_dirs, 'Verzeichnis', 'Verzeichnisse')}, "
+                                        f"{counted(len(paths) - n_dirs, 'Datei', 'Dateien')}"))
         parents = {os.path.dirname(p.rstrip("/\\")) for p in paths}
         form.addRow("Ort:", sel(native(parents.pop()) if len(parents) == 1 else "verschiedene Orte"))
         if len(paths) == 1 and descriptions.get(first):
@@ -236,7 +237,8 @@ class PropertiesDialog(QDialog):
         more = "" if done else " …"
         self.size_label.setText(f"{human_size(total)} ({total:,} Bytes){more}".replace(",", "."))
         if self.content_label is not None:
-            self.content_label.setText(f"{files} Dateien, {dirs} Ordner{more}")
+            self.content_label.setText(f"{counted(files, 'Datei', 'Dateien')}, "
+                                       f"{counted(dirs, 'Verzeichnis', 'Verzeichnisse')}{more}")
 
     # -- Berechtigungen -----------------------------------------------------
     def _permissions_tab(self):
@@ -281,8 +283,8 @@ class PropertiesDialog(QDialog):
         form.addRow("Oktal (chmod):", row)
         lay.addLayout(form)
 
-        self.recursive = QCheckBox("Auch auf den gesamten Inhalt der Ordner anwenden (wie chmod -R)")
-        self.recursive.setToolTip("Gilt für alle enthaltenen Dateien und Unterordner. Nur die geänderten "
+        self.recursive = QCheckBox("Auch auf den gesamten Inhalt der Verzeichnisse anwenden (wie chmod -R)")
+        self.recursive.setToolTip("Gilt für alle enthaltenen Dateien und Unterverzeichnisse. Nur die geänderten "
                                   "Rechte werden übertragen; symbolische Links werden übersprungen.")
         self.recursive.setVisible(has_dir)
         lay.addWidget(self.recursive)

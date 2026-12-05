@@ -1329,7 +1329,7 @@ def _busy_users():
         print("      " + "\n      ".join(lines))
         mine = [ln for ln in lines if f"(PID {proc.pid})" in ln]
         assert mine, lines
-        assert "arbeitet darin" in mine[0] and "hat 3 Dateien/Ordner darin offen" in mine[0], mine[0]
+        assert "arbeitet darin" in mine[0] and "hat 3 Dateien/Verzeichnisse darin offen" in mine[0], mine[0]
         assert remote.busy_users(os.path.join(tmp, "frei")) == []
     finally:
         proc.kill()

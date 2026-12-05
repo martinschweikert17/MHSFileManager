@@ -216,7 +216,7 @@ GERMAN = {
     "application/pgp-signature": "PGP-Signatur",
     "application/x-x509-ca-cert": "Zertifikat",
     "application/pkcs12": "Zertifikat mit Schlüssel (PKCS #12)",
-    "inode/directory": "Ordner",
+    "inode/directory": "Verzeichnis",
 }
 
 
