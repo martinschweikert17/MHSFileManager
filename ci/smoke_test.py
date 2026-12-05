@@ -1433,7 +1433,8 @@ def _unmount():
                     power_off=False, can_power_off=True)
         orig_info, orig_app_modal = panel.mount_info, appmod.run_modal
         menus = []
-        panel.mount_info = lambda path: fake if path.rstrip("/\\") == sub.replace("\\", "/").rstrip("/") else None
+        # nur den Namen vergleichen: unter Windows ist tmp ein 8.3-Kurzpfad (RUNNER~1), das Modell liefert den langen
+        panel.mount_info = lambda path: fake if os.path.basename(path.rstrip("/\\")) == "stick" else None
         appmod.run_modal = lambda m, *a: menus.append([x.text() for x in m.actions()])
         try:
             p0 = w.panels[0]
