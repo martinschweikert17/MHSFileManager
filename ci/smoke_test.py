@@ -1044,6 +1044,38 @@ def _compare():
     wait(100)
 
 
+@check("Neu einlesen (Strg+R): keine Qt-Warnung „index from wrong model“, Datei bleibt ausgewählt")
+def _reload_no_warning():
+    import mhsfm.app as appmod
+    from PySide6.QtCore import qInstallMessageHandler
+    d = os.path.join(tmp, "neu-einlesen")
+    os.makedirs(os.path.join(d, "unter"))
+    for n in ("a.txt", "b.txt"):
+        open(os.path.join(d, n), "w").close()
+    msgs = []
+    qInstallMessageHandler(lambda _mode, _ctx, msg: msgs.append(msg))
+    w = appmod.MainWindow([d, d])
+    w.show()
+    try:
+        p = w.panels[0]
+        wait(300)
+        p.select_name("b.txt")
+        wait(100)
+        w.refresh()
+        wait(300)
+        assert p.current_path() and p.current_path().endswith("b.txt"), p.current_path()
+        w.set_auto_refresh(False)
+        w.set_auto_refresh(True)
+        wait(200)
+        bad = [m for m in msgs if "wrong model" in m]
+        assert not bad, bad
+    finally:
+        qInstallMessageHandler(None)
+        w.close()
+        w.deleteLater()
+        wait(100)
+
+
 @check("Versteckte anzeigen/ausblenden: Liste und Baum schalten um, Beschriftung folgt")
 def _hidden_toggle():
     import mhsfm.app as appmod

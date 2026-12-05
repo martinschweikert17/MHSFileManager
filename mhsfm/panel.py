@@ -1619,6 +1619,11 @@ class FilePanel(QWidget):
         hdr = tv.header()
         state = hdr.saveState() if old is not None else None  # Spaltenbreiten, Sortierung
         old_sel = tv.selectionModel()
+        # Wurzel (angezeigtes Verzeichnis) des alten Modells vorher lösen: sonst reicht Qt beim Modellwechsel
+        # deren Index an das neue Modell weiter („QSortFilterProxyModel: index from wrong model passed to
+        # mapToSource“). set_path() setzt die Wurzel danach im neuen Modell.
+        for v in (tv, lv):
+            v.setRootIndex(QModelIndex())
         tv.setModel(m)
         lv.setModel(m)
         own = lv.selectionModel()
