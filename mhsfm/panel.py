@@ -1085,6 +1085,7 @@ class DriveButton(QToolButton):
     Rechtsklick auf einen Eintrag (oder das Untermenü „Aushängen“) hängt Dateisysteme aus."""
     driveSelected = Signal(str)
     unmountRequested = Signal(object)  # volume_info() bzw. Netzlaufwerk mit url
+    busyRequested = Signal(object)  # „Wer belegt es?“ – volume_info()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1206,6 +1207,9 @@ class DriveButton(QToolButton):
         if info.get("can_power_off"):
             cm.addAction("Aushängen und Gerät ausschalten",
                          lambda: (self._menu.close(), self.unmountRequested.emit(dict(info, power_off=True))))
+        if not IS_WIN and info["root"] != "/":  # unter / läuft immer alles
+            cm.addSeparator()
+            cm.addAction("Wer belegt es? …", lambda: (self._menu.close(), self.busyRequested.emit(info)))
         run_modal(cm, pos)
 
 

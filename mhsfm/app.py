@@ -369,6 +369,7 @@ class MainWindow(QMainWindow):
             p.historyChanged.connect(lambda p=p: self._update_history_actions(p))
             p.dropRequested.connect(self.handle_drop)
             p.drive.unmountRequested.connect(self.unmount_volume)
+            p.drive.busyRequested.connect(self.show_busy)
             p.switchRequested.connect(lambda p=p: self._switch_from(p))
             p.menuRequested.connect(lambda pos, p=p: self._file_menu(p, pos))
             p.hist_menu.aboutToShow.connect(lambda p=p: self._fill_panel_history(p))
@@ -1969,6 +1970,16 @@ class MainWindow(QMainWindow):
                 else:
                     self.output.write(info["title"], "Gerät ausgeschaltet – kann entfernt werden")
                     self.statusBar().showMessage(f"{info['title']}: Gerät ausgeschaltet, kann entfernt werden", 6000)
+
+    def show_busy(self, info):
+        """Rechtsklick → „Wer belegt es?“: Prozesse im Dateisystem zeigen und auf Wunsch beenden. Gedacht
+        für Dateisysteme, die ein anderes Programm trennt (VeraCrypt: „das Ziel wird gerade benutzt“)."""
+        note = ""
+        if "VeraCrypt" in info.get("refusal", ""):
+            note = "Danach das Volume in VeraCrypt trennen."
+        elif info.get("refusal"):
+            note = f"Aushängen hier nicht möglich: {info['refusal']}."
+        unmount_ui.inspect(self, info["title"], info["root"], note)
 
     def _unmount(self, root, title, do, verb, done_word):
         """Ansichten aus root herausholen, aushängen (do() → Fehlermeldung oder ''); ist es belegt, die

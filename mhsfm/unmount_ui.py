@@ -8,12 +8,16 @@ from .qtutil import run_modal
 
 
 class BusyDialog(QDialog):
-    """retry() hängt erneut aus und gibt die Fehlermeldung zurück ('' = ausgehängt)."""
+    """retry() hängt erneut aus und gibt die Fehlermeldung zurück ('' = ausgehängt).
+    Ohne retry nur nachsehen („Wer belegt es?“): Prozesse zeigen und beenden, nicht selbst aushängen –
+    z.B. bei VeraCrypt, das sein Volume selbst trennt; note erscheint dann unter der Liste."""
 
-    def __init__(self, parent, title, root, error, retry, verb="aushängen", done="ausgehängt"):
+    def __init__(self, parent, title, root, error, retry, verb="aushängen", done="ausgehängt", note=""):
         super().__init__(parent)
-        self.setWindowTitle(f"{title} ist belegt")
-        self.root, self.retry, self.title, self.done_word = root, retry, title, done
+        self.setWindowTitle(f"{title} ist belegt" if retry else f"Wer belegt {title}?")
+        self.root, self.retry, self.title, self.done_word, self.note = root, retry, title, done, note
+        if not retry:
+            verb = ""
         lay = QVBoxLayout(self)
         self.msg = QLabel()
         self.msg.setWordWrap(True)
@@ -32,13 +36,13 @@ class BusyDialog(QDialog):
         self.hint.setWordWrap(True)
         lay.addWidget(self.hint)
         bb = QDialogButtonBox()
-        self.b_term = bb.addButton(f"Beenden und {verb}", QDialogButtonBox.ActionRole)
-        self.b_term.setToolTip("Schickt den angehakten Prozessen SIGTERM (Programme können noch speichern)\n"
-                               f"und versucht danach erneut zu {verb}.")
-        self.b_kill = bb.addButton(f"Abschießen und {verb}", QDialogButtonBox.ActionRole)
+        self.b_term = bb.addButton(f"Beenden und {verb}" if verb else "Beenden", QDialogButtonBox.ActionRole)
+        self.b_term.setToolTip("Schickt den angehakten Prozessen SIGTERM (Programme können noch speichern)"
+                               + (f"\nund versucht danach erneut zu {verb}." if verb else "."))
+        self.b_kill = bb.addButton(f"Abschießen und {verb}" if verb else "Abschießen", QDialogButtonBox.ActionRole)
         self.b_kill.setToolTip("SIGKILL: beendet sofort, ungespeicherte Daten gehen verloren.\n"
                                "Für Prozesse, die auf „Beenden“ nicht reagieren.")
-        self.b_retry = bb.addButton("Erneut versuchen", QDialogButtonBox.ActionRole)
+        self.b_retry = bb.addButton("Erneut versuchen" if retry else "Aktualisieren", QDialogButtonBox.ActionRole)
         bb.addButton("Schließen", QDialogButtonBox.RejectRole)
         bb.rejected.connect(self.reject)
         self.b_term.clicked.connect(lambda: self._kill(False))
@@ -49,10 +53,17 @@ class BusyDialog(QDialog):
         self._show(error)
 
     def _show(self, error):
-        self.msg.setText(f"<b>{self.title}</b> konnte nicht {self.done_word} werden:<br>"
-                         f"<tt>{_html(error)}</tt><br><br>Diese Prozesse verwenden das Dateisystem:")
-        self.tree.clear()
         procs = remote.busy_processes(self.root)
+        if self.retry:
+            text = f"<b>{self.title}</b> konnte nicht {self.done_word} werden:<br><tt>{_html(error)}</tt>"
+            if procs:
+                text += "<br><br>Diese Prozesse verwenden das Dateisystem:"
+        else:
+            text = (f"Diese Prozesse verwenden <b>{self.title}</b>:" if procs else
+                    f"Keine eigenen Prozesse verwenden <b>{self.title}</b>.")
+        self.msg.setText(text)
+        self.tree.clear()
+        self.tree.setVisible(bool(procs))
         for p in procs:
             cmd = p["cmd"]
             if p["origin"]:
@@ -66,15 +77,13 @@ class BusyDialog(QDialog):
                 it.setCheckState(0, Qt.Checked)
             self.tree.addTopLevelItem(it)
         others = not procs or all(p["me"] for p in procs)
-        if not procs:
-            self.tree.hide()
-            self.msg.setText(self.msg.text().rsplit("<br><br>", 1)[0])
-        self.hint.setText("Keine eigenen Prozesse gefunden, die es verwenden. Prozesse anderer Benutzer oder des "
-                          "Systems sind ohne Administratorrechte nicht sichtbar."
-                          if others and mounts.busy_message(error) else
-                          "" if others else
-                          "Beenden schickt den angehakten Prozessen SIGTERM; nicht gespeicherte Daten in diesen "
-                          "Programmen können verloren gehen.")
+        hint = ("Keine eigenen Prozesse gefunden, die es verwenden. Prozesse anderer Benutzer oder des "
+                "Systems sind ohne Administratorrechte nicht sichtbar."
+                if others and (mounts.busy_message(error) or not self.retry) else
+                "" if others else
+                "Beenden schickt den angehakten Prozessen SIGTERM; nicht gespeicherte Daten in diesen "
+                "Programmen können verloren gehen.")
+        self.hint.setText("\n".join(t for t in (hint, self.note) if t))
         for b in (self.b_term, self.b_kill):
             b.setEnabled(not others)
 
@@ -98,6 +107,9 @@ class BusyDialog(QDialog):
         self._retry()
 
     def _retry(self):
+        if not self.retry:  # nur nachsehen: Liste neu einlesen
+            self._show("")
+            return
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             err = self.retry()
@@ -116,3 +128,8 @@ def _html(text):
 def ask(parent, title, root, error, retry, verb="aushängen", done="ausgehängt") -> bool:
     """Zeigt den Dialog; True, wenn das Dateisystem danach ausgehängt bzw. getrennt ist."""
     return run_modal(BusyDialog(parent, title, root, error, retry, verb, done)) == QDialog.Accepted
+
+
+def inspect(parent, title, root, note=""):
+    """„Wer belegt es?“: Prozesse zeigen und auf Wunsch beenden, ohne selbst auszuhängen."""
+    run_modal(BusyDialog(parent, title, root, "", None, note=note))

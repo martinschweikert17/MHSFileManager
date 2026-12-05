@@ -412,6 +412,12 @@ _SESSION = {"systemd", "init", "lightdm", "gdm", "gdm3", "sddm", "cinnamon", "ci
             "plasmashell", "kwin_x11", "kwin_wayland", "xfce4-panel", "xfce4-session", "mate-panel", "sshd",
             "tmux: server", "screen", "login", "konsole", "gnome-terminal-", "xfce4-terminal", "tilix",
             "mate-terminal", "x-terminal-emul", "kitty", "alacritty", "xterm", "wezterm-gui"}
+# Terminals (comm ist auf 15 Zeichen gekürzt) mit lesbarem Namen
+_TERMINALS = {"gnome-terminal-": "GNOME Terminal", "konsole": "Konsole", "xfce4-terminal": "Xfce-Terminal",
+              "tilix": "Tilix", "mate-terminal": "MATE-Terminal", "x-terminal-emul": "Terminal", "kitty": "kitty",
+              "alacritty": "Alacritty", "xterm": "xterm", "wezterm-gui": "WezTerm", "terminator": "Terminator",
+              "ptyxis": "Ptyxis", "kgx": "GNOME Console", "foot": "foot", "qterminal": "QTerminal",
+              "lxterminal": "LXTerminal", "sakura": "Sakura", "guake": "Guake", "yakuake": "Yakuake"}
 # Programme, die als „java“, „python3“, „node“ … laufen: am Aufruf erkennen
 _APPS = (("pycharm", "PyCharm"), ("intellij", "IntelliJ IDEA"), ("idea", "IntelliJ IDEA"), ("clion", "CLion"),
          ("webstorm", "WebStorm"), ("android-studio", "Android Studio"), ("eclipse", "Eclipse"),
@@ -451,6 +457,9 @@ def _origin(pid):
     names, p = [], _ppid(pid)
     while p > 1 and len(names) < 3:
         comm = _proc(p, "comm").decode(errors="replace").strip()
+        if comm in _TERMINALS:  # Shell in einem Terminalfenster: das Terminal nennen, dann Schluss
+            names.append(_TERMINALS[comm])
+            break
         if not comm or comm in _SESSION or comm.endswith("-session"):
             break
         if comm not in _SHELLS:

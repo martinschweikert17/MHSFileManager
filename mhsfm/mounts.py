@@ -112,13 +112,17 @@ def busy_message(err: str) -> bool:
 
 
 def terminate(pids, hard=False, wait=3.0):
-    """Sendet SIGTERM (hard: SIGKILL) und wartet bis zu wait Sekunden auf das Ende.
+    """Sendet SIGTERM (Shells vorher SIGHUP; hard: SIGKILL) und wartet bis zu wait Sekunden auf das Ende.
     Rückgabe: Liste (pid, Fehlermeldung) für Prozesse, die nicht beendet werden konnten."""
-    sig = signal.SIGKILL if hard else signal.SIGTERM
     failed, pending = [], []
     for pid in pids:
         try:
-            os.kill(pid, sig)
+            if hard:
+                os.kill(pid, signal.SIGKILL)
+            else:
+                if _comm(pid) in _SHELLS:  # interaktive Shells ignorieren SIGTERM, beenden sich aber bei
+                    os.kill(pid, signal.SIGHUP)  # SIGHUP – wie beim Schließen des Terminalfensters
+                os.kill(pid, signal.SIGTERM)
             pending.append(pid)
         except ProcessLookupError:
             pass
@@ -132,6 +136,17 @@ def terminate(pids, hard=False, wait=3.0):
         pending = [p for p in pending if _alive(p)]
     failed += [(p, "läuft noch") for p in pending]
     return failed
+
+
+_SHELLS = {"bash", "sh", "dash", "zsh", "fish", "ksh", "tcsh", "csh", "mksh", "nu", "xonsh"}
+
+
+def _comm(pid):
+    try:
+        with open(f"/proc/{pid}/comm", "rb") as f:
+            return f.read().decode(errors="replace").strip()
+    except OSError:
+        return ""
 
 
 def _alive(pid):

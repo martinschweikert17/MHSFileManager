@@ -1455,6 +1455,42 @@ def _unmount():
         assert proc.poll() is not None, "Prozess läuft noch"
         assert calls == [d, d], calls
         assert w.panels[0].path == home and w.panels[1].path == home, [p.path for p in w.panels]
+        # „Wer belegt es?“ (z.B. VeraCrypt): nur nachsehen und beenden, nicht aushängen. Eine interaktive
+        # Shell im Terminal ignoriert SIGTERM – „Beenden“ muss sie trotzdem beenden (SIGHUP).
+        import pty
+        pid, _fd = pty.fork()
+        if pid == 0:
+            os.chdir(d)
+            os.execvp("bash", ["bash", "--norc", "-i"])
+        for _ in range(50):
+            if os.path.exists(f"/proc/{pid}/cwd") and os.readlink(f"/proc/{pid}/cwd") == d:
+                break
+            wait(50)
+        mounts.unmount = lambda *a: calls.append("falsch") or ""
+        calls.clear()
+        seen.clear()
+
+        def on_inspect():
+            for tw in QApplication.topLevelWidgets():
+                if isinstance(tw, unmount_ui.BusyDialog) and tw.isVisible():
+                    seen["before"] = [tw.tree.topLevelItem(i).text(1) for i in range(tw.tree.topLevelItemCount())]
+                    seen["buttons"] = [tw.b_term.text(), tw.b_retry.text()]
+                    tw.b_term.click()
+                    seen["after"] = tw.msg.text()
+                    seen["hint"] = tw.hint.text()
+                    seen["open"] = tw.isVisible()
+                    tw.reject()
+                    return
+            QTimer.singleShot(50, on_inspect)
+        QTimer.singleShot(50, on_inspect)
+        w.show_busy(dict(root=d, title="Tresor", fstype="ext4", device="/dev/mapper/veracrypt1", url="",
+                         refusal=mounts.refusal("/media/veracrypt1", "ext4", "/dev/mapper/veracrypt1")))
+        os.waitpid(pid, 0)
+        assert str(pid) in seen.get("before", []), seen
+        assert seen["buttons"] == ["Beenden", "Aktualisieren"], seen
+        assert seen["open"] and "Keine eigenen Prozesse" in seen["after"], seen
+        assert "VeraCrypt" in seen["hint"], seen
+        assert not calls, calls  # nichts ausgehängt
         # Aushängen und Gerät ausschalten: power-off nur nach erfolgreichem Aushängen
         offs = []
         mounts.power_off = lambda dev: offs.append(dev) or ""

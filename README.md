@@ -103,6 +103,13 @@ Selbst bauen: siehe [Installation](#installation).
     für USB-Sticks, Platten und SD-Karten unter `/media` bzw. `/run/media`. Nach dem Aushängen schaltet
     `udisksctl power-off` das Gerät aus, danach kann es abgezogen werden. Sind noch andere Partitionen
     desselben Sticks eingehängt, lehnt udisks ab und die Meldung sagt das; ausgehängt bleibt der Stick dann.
+  - **Wer belegt es? …** (Rechtsklick, bei jedem Eintrag außer `/`): zeigt dieselbe Prozessliste, ohne
+    selbst auszuhängen, mit *Beenden*, *Abschießen* und *Aktualisieren*. Gedacht für Dateisysteme, die ein
+    anderes Programm trennt. Beispiel: VeraCrypt meldet beim Trennen
+    `umount: /media/veracrypt1: das Ziel wird gerade benutzt.` Rechtsklick auf `/media/veracrypt1` →
+    *Wer belegt es?* zeigt z.B. `bash  413698  arbeitet darin  bash (gestartet von GNOME Terminal)`, also
+    ein Terminal-Tab, der noch in dem Verzeichnis steht. Nach *Beenden* lässt sich das Volume in VeraCrypt
+    trennen.
   - Ansichten, die im Dateisystem stehen, wechseln vorher ins Home-Verzeichnis. Klappt das Aushängen
     nicht, kehren sie zurück.
   - Ist das Dateisystem belegt, zeigt ein Fenster die Fehlermeldung und die Prozesse, die darin arbeiten,
@@ -116,7 +123,8 @@ Selbst bauen: siehe [Installation](#installation).
     ☑ bash    12001  arbeitet darin               bash   (gestartet von xfce4-terminal)
     ```
 
-    *Beenden und aushängen* schickt den angehakten Prozessen SIGTERM (Programme können noch speichern),
+    *Beenden und aushängen* schickt den angehakten Prozessen SIGTERM (Programme können noch speichern;
+    Shells im Terminal, die SIGTERM ignorieren, bekommen zusätzlich SIGHUP wie beim Schließen des Fensters),
     wartet bis zu 3 Sekunden und hängt erneut aus. *Abschießen und aushängen* (SIGKILL) beendet
     hartnäckige Prozesse sofort, nicht gespeicherte Daten gehen dabei verloren. Den Dateimanager selbst
     beendet das Fenster nie. Prozesse anderer Benutzer und des Systems sind ohne Administratorrechte nicht
