@@ -1287,6 +1287,202 @@ def _busy_users():
         proc.wait()
 
 
+@check("Suche: Name, Muster, Regex, Typen, Inhalt, Alter, Größe, Datum, Links, Abbruch")
+def _search_core():
+    import time as _t
+    from mhsfm import search as S
+    base = os.path.join(tmp, "suche")
+    os.makedirs(os.path.join(base, "Unter", "tief"))
+    files = {"Rechnung_2026.pdf": b"x" * 2000, "rechnung-alt.PDF": b"", "Notiz.txt": "Hallo Welt, Grüße".encode(),
+             "Unter/bild001.jpg": b"j" * 50, "Unter/tief/IMG_1234.jpg": b"j" * 50,
+             "Unter/tief/text.md": "die Weltreise\n".encode(), "Unter/Kopie.txt": "Hallo Welt, Grüße".encode()}
+    for rel, data in files.items():
+        with open(os.path.join(base, rel), "wb") as f:
+            f.write(data)
+    old = _t.time() - 10 * 86400
+    os.utime(os.path.join(base, "Notiz.txt"), (old, old))
+
+    def names(**kw):
+        spec = S.Spec(root=base, **kw)
+        return sorted(os.path.relpath(h.path, base).replace(os.sep, "/") for h in S.Searcher(spec).run())
+
+    assert names(name="rechnung", case=False) == ["Rechnung_2026.pdf", "rechnung-alt.PDF"]
+    assert names(name="rechnung", case=True) == ["rechnung-alt.PDF"]
+    assert names(name="*.jpg", part=False) == ["Unter/bild001.jpg", "Unter/tief/IMG_1234.jpg"]
+    assert names(name="*.jpg", part=False, subdirs=False) == []
+    assert names(name=r"^IMG_\d+\.jpg$", regex=True) == ["Unter/tief/IMG_1234.jpg"]
+    assert names(name="unter", case=False, part=False) == ["Unter"], "Ordner zählen ohne Dateibedingungen"
+    assert names(exts=S.TYPE_GROUPS["Dokumente"], case=False) == \
+        ["Notiz.txt", "Rechnung_2026.pdf", "Unter/Kopie.txt", "Unter/tief/text.md", "rechnung-alt.PDF"]
+    assert names(exts=S.extensions(".md, pdf")) == ["Rechnung_2026.pdf", "Unter/tief/text.md", "rechnung-alt.PDF"]
+    assert names(content="welt") == [], "Groß-/Kleinschreibung auch im Inhalt"
+    assert names(content="welt", case=False) == ["Notiz.txt", "Unter/Kopie.txt", "Unter/tief/text.md"]
+    assert names(content="welt", case=False, whole_words=True) == ["Notiz.txt", "Unter/Kopie.txt"]
+    assert names(content="Grüße Weltreise") == ["Notiz.txt", "Unter/Kopie.txt", "Unter/tief/text.md"], "oder"
+    assert names(content="Grüße Weltreise", content_all=True) == [], "und"
+    assert names(content='"Hallo Welt"', content_all=True) == ["Notiz.txt", "Unter/Kopie.txt"], "Wortgruppe"
+    assert names(age_min=5 * 86400) == ["Notiz.txt"]
+    assert "Notiz.txt" not in names(age_max=5 * 86400)
+    mid = _t.time() - 3 * 86400
+    os.utime(os.path.join(base, "Unter", "Kopie.txt"), (mid, mid))
+    assert names(age_min=2 * 86400, age_max=5 * 86400) == ["Unter/Kopie.txt"], "Bereich"
+    assert names(age_min=2 * 86400, age_max=20 * 86400) == ["Notiz.txt", "Unter/Kopie.txt"]
+    # auszunehmende Ordner: Name/Muster überall, Pfad genau
+    assert names(name="*.jpg", part=False, exclude=("tief",)) == ["Unter/bild001.jpg"]
+    assert names(name="*.jpg", part=False, exclude=("T*",), case=False) == ["Unter/bild001.jpg"]
+    assert names(name="*.jpg", part=False, exclude=(os.path.join(base, "Unter"),)) == []
+    assert names(name="*.jpg", part=False, exclude=(os.path.join(base, "Unte"),)) == \
+        ["Unter/bild001.jpg", "Unter/tief/IMG_1234.jpg"], "Pfad-Präfix ist kein Ordner"
+    assert S.split_list(" /timeshift; .git ;a,b; ") == ("/timeshift", ".git", "a,b")
+    assert names(size_min=1024) == ["Rechnung_2026.pdf"]
+    assert names(size_max=1, name="*", part=False, exts=S.extensions("pdf")) == ["rechnung-alt.PDF"]
+    assert names(modified_before=_t.time() - 86400) == ["Notiz.txt", "Unter/Kopie.txt"]
+    assert S.looks_like_regex(r"^IMG_\d+") and S.looks_like_regex("a.*b") and not S.looks_like_regex("*.txt")
+    assert not S.looks_like_regex("Bild[12].jpg"), "Klammern allein: Shell-Muster"
+    # Erzeugungsdatum: Dateien ohne bekanntes Datum zählen nicht und werden gezählt
+    s = S.Searcher(S.Spec(root=base, created_after=0))
+    got = s.run()
+    assert len(got) + s.stats["no_btime"] == 9, (len(got), s.stats)  # 7 Dateien, 2 Ordner
+    # Symlink-Schleife und Links
+    if not IS_WIN:
+        os.symlink(base, os.path.join(base, "Unter", "schleife"))
+        os.symlink(os.path.join(base, "Notiz.txt"), os.path.join(base, "Unter", "notiz-link.txt"))
+        s = S.Searcher(S.Spec(root=base, name="*.jpg", part=False))
+        assert len(s.run()) == 2 and s.stats["loops"] == 1, s.stats
+        assert names(name="schleife", follow_links=False) == ["Unter/schleife"]
+        # Symlinks ins Leere: nur mit „nur Symlinks ins Leere“, dann ausschließlich diese
+        os.symlink(os.path.join(base, "gibt-es-nicht.txt"), os.path.join(base, "Unter", "tot.txt"))
+        assert "Unter/tot.txt" not in names()
+        s = S.Searcher(S.Spec(root=base, broken_links=True, content="egal", size_min=10 ** 9))
+        got = s.run()
+        assert [os.path.relpath(h.path, base) for h in got] == [os.path.join("Unter", "tot.txt")], got
+        assert got[0].target.endswith("gibt-es-nicht.txt")
+        assert names(broken_links=True, name="anders") == []
+        # Link nach oben (wie Wines dosdevices/z: → /): nicht verfolgen, sonst wird alles darüber durchsucht
+        os.symlink(os.path.dirname(base), os.path.join(base, "Unter", "z:"))
+        s = S.Searcher(S.Spec(root=base, name="*.jpg", part=False))
+        assert len(s.run()) == 2 and s.stats["up_links"] == 1, s.stats
+        os.remove(os.path.join(base, "Unter", "z:"))
+    # Doubletten: gleicher Inhalt; der Symlink auf Notiz.txt zählt nicht
+    s = S.Searcher(S.Spec(root=base, dupes=frozenset({"hash"})))
+    hits = s.run()
+    groups = {}
+    for h in hits:
+        groups.setdefault(h.group, []).append(os.path.relpath(h.path, base).replace(os.sep, "/"))
+    assert sorted(map(sorted, groups.values())) == [["Notiz.txt", "Unter/Kopie.txt"],
+                                                    ["Unter/bild001.jpg", "Unter/tief/IMG_1234.jpg"]], groups
+    assert names(dupes=frozenset({"name"}), case=False) == [], "keine gleichen Namen"
+    assert len(names(dupes=frozenset({"size"}))) == 4
+    # Abbruch
+    s = S.Searcher(S.Spec(root=base))
+    s.cancel()
+    assert s.run() == [] and s.cancelled
+    try:
+        S.Searcher(S.Spec(root=base, name="(", regex=True))
+        raise AssertionError("ungültiger Ausdruck nicht gemeldet")
+    except S.re.error:
+        pass
+
+
+@check("Suche unter Windows: Junctions wie symbolische Links, Kompatibilitäts-Junctions still übergehen")
+def _search_junctions():
+    if not IS_WIN:
+        print("      (nur unter Windows)")
+        return
+    import ctypes
+    from mhsfm import search as S
+    from mhsfm.fileops import make_junction
+    base = os.path.join(tmp, "junctions")
+    start, outside = os.path.join(base, "start"), os.path.join(base, "draussen")
+    os.makedirs(start)
+    os.makedirs(outside)
+    open(os.path.join(outside, "ziel.txt"), "w").close()
+    assert make_junction(outside, os.path.join(start, "j")), "Junction anlegen"
+
+    def run(**kw):
+        sr = S.Searcher(S.Spec(root=start, **kw))
+        return sorted(os.path.relpath(h.path, start) for h in sr.run()), sr.stats
+    got, st = run(name="ziel.txt", part=False)
+    assert got == [os.path.join("j", "ziel.txt")], (got, st)
+    got, st = run(name="ziel.txt", part=False, follow_links=False)
+    assert got == [], "ohne Folgen: Junction wird nicht durchsucht"
+    # Junction nach oben (auf einen Ordner über dem Startverzeichnis)
+    assert make_junction(base, os.path.join(start, "hoch"))
+    got, st = run(name="ziel.txt", part=False)
+    assert st["up_links"] == 1 and got == [os.path.join("j", "ziel.txt")], (got, st)
+    # versteckt + System wie „Anwendungsdaten“: still übergehen, nicht als „nicht lesbar“ melden
+    legacy = os.path.join(start, "Anwendungsdaten")
+    assert make_junction(outside, legacy)
+    assert ctypes.windll.kernel32.SetFileAttributesW(legacy, 0x2 | 0x4), "Attribute setzen"
+    got, st = run(name="ziel.txt", part=False)
+    assert st["legacy"] == 1 and st["errors"] == 0 and got == [os.path.join("j", "ziel.txt")], (got, st)
+    # Junction ins Leere
+    gone = os.path.join(base, "weg")
+    os.makedirs(gone)
+    assert make_junction(gone, os.path.join(start, "tot"))
+    os.rmdir(gone)
+    sr = S.Searcher(S.Spec(root=start, broken_links=True))
+    hits = sr.run()
+    assert [os.path.basename(h.path) for h in hits] == ["tot"] and hits[0].target, hits
+
+
+@check("Suchfenster: Alt+F7, suchen, Treffer zeigen, Doubletten")
+def _search_ui():
+    import mhsfm.app as appmod
+    base = os.path.join(tmp, "suche")
+    w = appmod.MainWindow()
+    w.show()
+    w.panels[0].set_path(base)
+    w.panels[0].view.setFocus()
+    wait(200)
+    w.a_search.trigger()
+    d = w.search_dlg
+    assert d.isVisible() and appmod.same_dir(d.root.text(), base)
+    d.name.setText("")
+    d.name.textEdited.emit(r"^IMG_\d+")
+    assert d.regex.isChecked(), "Regex automatisch erkannt"
+    d.name.textEdited.emit("*.jpg")
+    assert not d.regex.isChecked()
+    d.name.setText("*.jpg")
+    d.part.setChecked(False)
+    d.start()
+    for _ in range(100):
+        if d.worker is None:
+            break
+        wait(50)
+    found = sorted(os.path.basename(it.hit.path) for it in d._items())
+    assert found == ["IMG_1234.jpg", "bild001.jpg"], found
+    assert d.status.text().startswith("2 Treffer"), d.status.text()
+    it = [i for i in d._items() if i.hit.path.endswith("bild001.jpg")][0]
+    # Ordnerspalte: Tooltip mit vollem Pfad nur, wenn er gekürzt dargestellt wird
+    from mhsfm.search_ui import COL_DIR
+    idx = d.results.indexFromItem(it, COL_DIR)
+    d.results.header().resizeSection(COL_DIR, 60)
+    wait(50)
+    assert d.dir_tooltip(idx) == it.text(COL_DIR), "gekürzt: voller Pfad"
+    d.results.header().resizeSection(COL_DIR, 2000)
+    wait(50)
+    assert d.dir_tooltip(idx) == "", "passt: kein Tooltip"
+    d.show_in_panel(it)
+    wait(300)
+    assert appmod.same_dir(w.active.path, os.path.join(base, "Unter"))
+    assert w.active.current_path() and w.active.current_path().endswith("bild001.jpg"), w.active.current_path()
+    # Doubletten-Spalte nur bei der Doublettensuche
+    d.d_hash.setChecked(True)
+    d.name.setText("")
+    d.start()
+    for _ in range(100):
+        if d.worker is None:
+            break
+        wait(50)
+    assert not d.results.isColumnHidden(4) and "Gruppen" in d.status.text(), d.status.text()
+    d.d_hash.setChecked(False)
+    d.close()
+    w.close()
+    w.deleteLater()
+    wait(100)
+
+
 @check("Rollbalken: langsam zeilenweise, schnell bis ans Listenende")
 def _drag_scroll():
     from PySide6.QtCore import QPoint

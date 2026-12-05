@@ -524,6 +524,59 @@ Selbst bauen: siehe [Installation](#installation).
     eigenes Fenster) werden gespeichert. Es bleiben die letzten 5000 Zeilen.
   - Gestartete Programme laufen weiter, wenn der Dateimanager beendet wird; ihre Ausgabe wird dann
     nicht mehr angezeigt.
+- **Dateien suchen** (*Suche → Dateien suchen …*, Alt+F7): sucht ab dem Verzeichnis der aktiven Ansicht
+  (änderbar). Die Treffer erscheinen laufend in einer Liste im Suchfenster, *Abbrechen* oder Esc beendet
+  eine lange Suche. Alle gewählten Bedingungen müssen zutreffen.
+  - **Name:** ohne Platzhalter genügt ein Teil des Namens (abschaltbar mit *Namensteil genügt*),
+    mit `*` `?` `[…]` gilt ein Muster wie in der Shell, dazu reguläre Ausdrücke. Enthält die Eingabe
+    typische Zeichen wie `\` `^` `$` `|` `(` `+` oder `.*`, wird *Regulärer Ausdruck* beim Tippen von selbst
+    angehakt. Hast du das Häkchen von Hand gesetzt oder entfernt, bleibt es so.
+
+    ```
+    rechnung            Rechnung_2026.pdf, alte-rechnung.txt
+    *.pdf               alle PDF-Dateien
+    ^IMG_\d+\.jpg$      IMG_1234.jpg, nicht IMG_1234 (2).jpg
+    ```
+
+  - **Groß-/Kleinschreibung beachten** (für Name und Inhalt): unter Linux standardmäßig an, unter
+    Windows aus.
+  - **Unterordner einschließen** und **Symbolischen Links folgen**: standardmäßig an. Schleifen werden
+    erkannt. Einem Link auf einen Ordner über dem Startverzeichnis folgt die Suche nicht, sonst würde
+    sie alles darüber mit durchsuchen. Ein Beispiel ist Wines `~/.wine/dosdevices/z:`, das auf `/` zeigt.
+  - **Unter Windows** gelten diese Regeln für symbolische Links *und* Junctions (Verzeichnisverknüpfungen);
+    so heißen die Optionen dort auch. Die Kompatibilitäts-Junctions im Benutzerprofil (`Anwendungsdaten`,
+    `Eigene Dateien`, `C:\Dokumente und Einstellungen` …) sind versteckt und als Systemdatei markiert.
+    Ihr Inhalt lässt sich absichtlich nicht auflisten; die Suche übergeht sie still, statt sie als „nicht
+    lesbar“ zu melden.
+  - **Nur Symlinks suchen, die ins Leere zeigen:** findet Links, deren Ziel es nicht mehr gibt. Die
+    Liste zeigt das Ziel mit an (`alt.txt  →  /media/usb/alt.txt`). Name, Dateityp und Datum gelten
+    weiter; Inhalt, Größe und Doubletten sind dabei abgeschaltet.
+  - **Ordner ausnehmen**, durch `;` getrennt. Mit `/` oder `~` am Anfang ist das genau dieser Ordner
+    samt Inhalt, ohne `/` jeder Ordner dieses Namens, auch mit `*` und `?`. Die Liste wird gespeichert.
+
+    ```
+    /timeshift; .git; node_modules; ~/tmp
+    ```
+
+  - **Eingehängte Dateisysteme durchsuchen**: standardmäßig aus, wie `find -xdev`. Die Suche bleibt dann
+    im Dateisystem des Startverzeichnisses; ein in `~` eingehängtes Google Drive oder Netzlaufwerk bremst
+    sie so nicht aus.
+  - **Dateitypen:** Gruppen (Bilder, Dokumente, Audio, Video, Archive, Quelltext) und/oder eigene
+    Endungen, z.B. `pdf, odt`.
+  - **In Dateien suchen:** Wörter, `"Wortgruppen in Anführungszeichen"`; eines der Wörter (oder) oder
+    alle (und), auf Wunsch nur ganze Wörter. Gesucht wird im Text der Datei als UTF-8.
+  - **Erweitert:** Alter nach dem Änderungsdatum (*älter als* und/oder *nicht älter als*, Sekunden bis
+    Jahre; beide zusammen ergeben einen Bereich, z.B. älter als 7 und nicht älter als 30 Tage), Größe
+    (größer als / kleiner als), Erzeugungs- und Änderungsdatum (nach / vor). Ist ein Bereich leer,
+    etwa „älter als 30“ und „nicht älter als 7 Tage“, meldet das Fenster das, statt nichts zu finden. Das Erzeugungsdatum kennt Linux nur auf manchen
+    Dateisystemen (ext4, btrfs ja; Netzlaufwerke, FAT oft nicht). Dateien ohne dieses Datum zählen dann
+    nicht als Treffer; die Statuszeile nennt ihre Anzahl.
+  - **Doubletten finden:** Dateien mit gleichem Namen, gleicher Größe und/oder gleichem Inhalt
+    (Prüfsumme, nur für Dateien gleicher Größe berechnet). Die Liste zeigt sie in nummerierten Gruppen.
+    Symlinks und harte Links auf dieselbe Datei zählen nicht als Doubletten.
+  - **Treffer verwenden:** Doppelklick oder Enter zeigt die Datei in der aktiven Ansicht. Über das
+    Kontextmenü kannst du öffnen, in das Verzeichnis der aktiven Ansicht kopieren oder verschieben, in
+    den Papierkorb legen, Pfade kopieren oder Einträge aus der Liste nehmen.
 - **Startverzeichnisse**: Standardmäßig starten beide Ansichten im persönlichen Ordner. Unter
   *Optionen → Einstellungen → Beim Start die zuletzt angezeigten Verzeichnisse öffnen* lässt sich
   einschalten, dass die Verzeichnisse vom letzten Beenden wieder geöffnet werden. Gibt es eines davon
@@ -905,6 +958,7 @@ lässt er sich mit Strg+Shift+C.
 | Strg+Z | Beschreibung bearbeiten |
 | Strg+Shift+O | Ausgabebereich ein/aus |
 | Strg+B | Baumansicht ein/aus |
+| Alt+F7 | Dateien suchen |
 | Strg+F | Lesezeichen-Leiste (Favoriten) ein/aus |
 | Strg+U | Ansichten tauschen |
 | Strg+Shift+L | Dateilisten untereinander / nebeneinander |

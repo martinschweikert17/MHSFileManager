@@ -460,6 +460,7 @@ class MainWindow(QMainWindow):
         self.a_term = A("Externes Terminal hier öffnen", self.open_external_terminal, "F9",
                         S.SP_ComputerIcon)
         self.a_claude = A("Claude Code hier starten", self.open_claude_terminal, "Shift+F9")
+        self.a_search = A("Dateien suchen …", self.show_search, "Alt+F7")
         self.a_tree = A("Baumansicht", self.set_tree_visible, "Ctrl+B", checkable=True)
         self.a_bm_panel = A("Lesezeichen-Leiste", self.set_bookmarks_visible, "Ctrl+F", checkable=True)  # F: Favoriten
         self.a_vertical = A("Dateilisten untereinander", self.set_panels_vertical, "Ctrl+Shift+L",
@@ -537,6 +538,8 @@ class MainWindow(QMainWindow):
         for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_name, self.a_full,
                   self.a_dir, None, self.a_sel_all, self.a_clear_marks):
             m.addSeparator() if a is None else m.addAction(a)
+        m = mb.addMenu("&Suche")
+        m.addAction(self.a_search)
         m = mb.addMenu("&Ansicht")
         for a in (self.a_hidden, self.a_desc_col, self.a_tree, self.a_bm_panel, self.a_shell, None, self.a_vertical,
                   None, self.a_edit_path, self.a_back, self.a_fwd,
@@ -1094,6 +1097,13 @@ class MainWindow(QMainWindow):
         if not open_terminal(path, self.settings.value("terminal_cmd", ""), cmd):
             QMessageBox.warning(self, APP_NAME, "Kein Terminal gefunden. Bitte unter Optionen festlegen.")
 
+    def show_search(self):
+        """Suchfenster (nicht modal; bleibt mit Einstellungen und Treffern bis zum Beenden erhalten)."""
+        if getattr(self, "search_dlg", None) is None:
+            from .search_ui import SearchDialog
+            self.search_dlg = SearchDialog(self)
+        self.search_dlg.open_at(self.active.path)
+
     def show_settings(self):
         run_modal(SettingsDialog(self))
 
@@ -1229,7 +1239,7 @@ class MainWindow(QMainWindow):
             return
         diff.compare(pair[0], pair[1], self.settings, self, native(pair[0]), native(pair[1]))
 
-    def run_op(self, op, sources, dest, newer=False):
+    def run_op(self, op, sources, dest, newer=False, on_done=None):
         """newer: „nur neue und geänderte“ – ohne Konfliktdialog loslegen; vorhandene Dateien nur ersetzen,
         wenn die Quelle neuer ist oder bei gleichem Datum eine andere Größe hat. Nur wenn im Ziel Dateien
         neuer sind als die Quelle, wird einmal nachgefragt."""
@@ -1284,7 +1294,7 @@ class MainWindow(QMainWindow):
                 jobs.append((src, os.path.join(dest, new), False))
         if not jobs:
             return
-        self._start(op, jobs, False, force=force)
+        self._start(op, jobs, False, on_done=on_done, force=force)
 
     def delete(self, permanent):
         paths = self._focused_paths()
@@ -2208,6 +2218,7 @@ Strg+D\tLesezeichen-Auswahl (dort 1…9) und Verzeichnispaare (dort a…z), Strg
 Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)
 Strg+Shift+L\tDateilisten untereinander / nebeneinander
 Strg+F1 … F4\tDarstellung: Details, Lang, Kurz, Kacheln
+Alt+F7\tDateien suchen
 F9\texternes Terminal, Shift+F9 Terminal mit Claude Code, F12 Shellfenster (falls eingeschaltet)
 Strg+B\tBaumansicht ein/aus, Strg+F Lesezeichen-Leiste (Favoriten) ein/aus, Strg+U Ansichten tauschen
 """.strip())
