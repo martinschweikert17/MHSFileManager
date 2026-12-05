@@ -1426,6 +1426,28 @@ def _unmount():
         drive._menu.close()
         assert shown and shown[0][0] == "Öffnen" and shown[0][1].startswith(("Aushängen", "Trennen")), shown
         assert not picked, picked
+        # Kontextmenü der Dateiliste: ein Verzeichnis, das Einhängepunkt ist, bekommt dieselben Einträge
+        sub = os.path.join(d, "stick")
+        os.makedirs(sub, exist_ok=True)
+        fake = dict(root=sub, title="Stick", fstype="vfat", device="/dev/sdz1", url="", refusal="",
+                    power_off=False, can_power_off=True)
+        orig_info, orig_app_modal = panel.mount_info, appmod.run_modal
+        menus = []
+        panel.mount_info = lambda path: fake if path.rstrip("/\\") == sub.replace("\\", "/").rstrip("/") else None
+        appmod.run_modal = lambda m, *a: menus.append([x.text() for x in m.actions()])
+        try:
+            p0 = w.panels[0]
+            for _ in range(50):
+                wait(100)
+                p0.select_name("stick")
+                if (p0.current_path() or "").endswith("stick"):
+                    break
+            rect = p0.view.visualRect(p0.view.currentIndex())
+            w._file_menu(p0, rect.center())
+        finally:
+            panel.mount_info, appmod.run_modal = orig_info, orig_app_modal
+        assert menus and "Aushängen" in menus[0] and "Aushängen und Gerät ausschalten" in menus[0], menus
+        assert IS_WIN or "Wer belegt es? …" in menus[0], menus
         if IS_WIN:
             return
         # Belegt: Dialog zeigt den Prozess, „Beenden und aushängen“ beendet ihn und hängt erneut aus

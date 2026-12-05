@@ -1197,20 +1197,43 @@ class DriveButton(QToolButton):
         cm = QMenu(self._menu)
         style_popup(cm)
         cm.addAction("Öffnen", lambda: (self._menu.close(), self.driveSelected.emit(info["root"])))
-        if info["url"]:
-            text, why = "Trennen", ""
-        else:
-            text, why = "Aushängen", info["refusal"]
-        a = cm.addAction(text if not why else f"{text} – {why}",
-                         lambda: (self._menu.close(), self.unmountRequested.emit(info)))
-        a.setEnabled(not why)
-        if info.get("can_power_off"):
-            cm.addAction("Aushängen und Gerät ausschalten",
-                         lambda: (self._menu.close(), self.unmountRequested.emit(dict(info, power_off=True))))
-        if not IS_WIN and info["root"] != "/":  # unter / läuft immer alles
-            cm.addSeparator()
-            cm.addAction("Wer belegt es? …", lambda: (self._menu.close(), self.busyRequested.emit(info)))
+
+        def later(signal):  # erst das Laufwerksmenü schließen, dann handeln
+            return lambda i: (self._menu.close(), signal.emit(i))
+        add_mount_actions(cm, info, later(self.unmountRequested), later(self.busyRequested))
         run_modal(cm, pos)
+
+
+def mount_info(path):
+    """Angaben wie volume_info(), wenn path selbst ein Einhängepunkt aus der Laufwerksauswahl ist
+    (Datenträger, FUSE, Netzlaufwerk), sonst None. Liest nur die Liste der Dateisysteme, greift nicht auf
+    path zu – hängende Netzlaufwerke bremsen das Kontextmenü also nicht."""
+    if not path:
+        return None
+    path = path.rstrip("/") or "/"
+    for root, title, url in (remote.mounted() if remote.available() else []):
+        if root.rstrip("/") == path:
+            return dict(root=root, title=title, fstype="", device="", url=url, refusal="", power_off=False,
+                        can_power_off=False)
+    for v in mounted_volumes():
+        if (v.rootPath().rstrip("/") or "/") == path:
+            return volume_info(v)
+    return None
+
+
+def add_mount_actions(menu, info, on_unmount, on_busy):
+    """Aushängen/Trennen (gesperrt mit Grund), „… und Gerät ausschalten“, „Wer belegt es?“ – für das
+    Rechtsklick-Menü der Laufwerksauswahl und das Kontextmenü der Dateiliste."""
+    if info["url"]:
+        text, why = "Trennen", ""
+    else:
+        text, why = "Aushängen", info["refusal"]
+    a = menu.addAction(text if not why else f"{text} – {why}", lambda: on_unmount(info))
+    a.setEnabled(not why)
+    if info.get("can_power_off"):
+        menu.addAction("Aushängen und Gerät ausschalten", lambda: on_unmount(dict(info, power_off=True)))
+    if not IS_WIN and info["root"].rstrip("/"):  # unter / läuft immer alles
+        menu.addAction("Wer belegt es? …", lambda: on_busy(info))
 
 
 def _box_icon(palette: QPalette, draw, states=((QIcon.Off, False),)) -> QIcon:

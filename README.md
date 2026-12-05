@@ -91,7 +91,9 @@ Selbst bauen: siehe [Installation](#installation).
   und wechselt dorthin. Unter Linux erscheinen echte Datenträger sowie Netz- und FUSE-Laufwerke,
   Systemeinträge wie tmpfs oder Snap-Images werden ausgeblendet.
 - **Aushängen** (Linux): Rechtsklick auf einen Eintrag der Laufwerksauswahl → *Aushängen*, oder das
-  Untermenü *Aushängen* am Ende der Liste (auch per Tastatur). Angeboten werden USB-Sticks und Platten unter
+  Untermenü *Aushängen* am Ende der Liste (auch per Tastatur). Dieselben Einträge hat das Kontextmenü der
+  Dateiliste und des Verzeichnisbaums, wenn das angeklickte Verzeichnis ein Einhängepunkt ist, z.B.
+  `veracrypt1` in `/media` oder `GoogleDrive` im Home-Verzeichnis. Angeboten werden USB-Sticks und Platten unter
   `/media`, `/run/media` und `/mnt`, FUSE-Laufwerke wie Google Drive (google-drive-ocamlfuse, rclone) oder
   sshfs, NFS/CIFS-Freigaben sowie Netzlaufwerke (dort heißt es *Trennen*). Was das System braucht, ist
   gesperrt, der Grund steht im Rechtsklick-Menü, z.B. *Aushängen – wird vom System benötigt* für `/`,
@@ -103,7 +105,7 @@ Selbst bauen: siehe [Installation](#installation).
     für USB-Sticks, Platten und SD-Karten unter `/media` bzw. `/run/media`. Nach dem Aushängen schaltet
     `udisksctl power-off` das Gerät aus, danach kann es abgezogen werden. Sind noch andere Partitionen
     desselben Sticks eingehängt, lehnt udisks ab und die Meldung sagt das; ausgehängt bleibt der Stick dann.
-  - **Wer belegt es? …** (Rechtsklick, bei jedem Eintrag außer `/`): zeigt dieselbe Prozessliste, ohne
+  - **Wer belegt es? …** (Rechtsklick, bei jedem Einhängepunkt außer `/`): zeigt dieselbe Prozessliste, ohne
     selbst auszuhängen, mit *Beenden*, *Abschießen* und *Aktualisieren*. Gedacht für Dateisysteme, die ein
     anderes Programm trennt. Beispiel: VeraCrypt meldet beim Trennen
     `umount: /media/veracrypt1: das Ziel wird gerade benutzt.` Rechtsklick auf `/media/veracrypt1` →

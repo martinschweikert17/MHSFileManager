@@ -1506,6 +1506,7 @@ class MainWindow(QMainWindow):
                 path = panel.model.filePath(idx)
                 m.addAction("Im anderen Fenster öffnen", lambda: self.other_panel().set_path(path))
                 m.addAction("Zu den Favoriten hinzufügen", lambda: self.add_bookmark(path))
+                self._mount_actions(m, path)
             m.addSeparator()
             for a in (self.a_name, self.a_full, self.a_dir):
                 m.addAction(a)
@@ -1544,6 +1545,13 @@ class MainWindow(QMainWindow):
         run_modal(m, panel.view.viewport().mapToGlobal(pos))
         self.a_clear_marks.setEnabled(True)  # im Menü Bearbeiten immer verfügbar
 
+    def _mount_actions(self, m, path):
+        """Ist path ein Einhängepunkt (z.B. /media/veracrypt1): Aushängen, Wer belegt es? usw."""
+        info = panelmod.mount_info(path)
+        if info:
+            m.addSeparator()
+            panelmod.add_mount_actions(m, info, self.unmount_volume, self.show_busy)
+
     def _tree_menu(self, pos):
         idx = self.tree.indexAt(pos)
         if not idx.isValid():
@@ -1553,6 +1561,7 @@ class MainWindow(QMainWindow):
         m.addAction("Hier öffnen", lambda: self.navigate(path))
         m.addAction("Im anderen Fenster öffnen", lambda: self.other_panel().set_path(path))
         m.addAction("Zu den Favoriten hinzufügen", lambda: self.add_bookmark(path))
+        self._mount_actions(m, path)
         m.addSeparator()
         m.addAction("Kopiere Name", lambda: QGuiApplication.clipboard().setText(os.path.basename(path) or path))
         m.addAction("Kopiere Name mit Pfad", lambda: QGuiApplication.clipboard().setText(native(path)))
