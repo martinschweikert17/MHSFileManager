@@ -1049,12 +1049,14 @@ def _compare():
 def _hidden_toggle():
     import mhsfm.app as appmod
     d = os.path.join(tmp, "versteckt-umschalten")
-    os.makedirs(os.path.join(d, ".geheim"))
-    for n in (".punkt", "normal.txt"):
+    # unter Windows zählen Punkt-Dateien anfangs nicht als versteckt (dot_hidden), dort das Attribut nehmen
+    geheim, punkt = ("geheim", "punkt") if IS_WIN else (".geheim", ".punkt")
+    os.makedirs(os.path.join(d, geheim))
+    for n in (punkt, "normal.txt"):
         open(os.path.join(d, n), "w").close()
     if IS_WIN:
         import subprocess
-        for n in (".punkt", ".geheim"):
+        for n in (punkt, geheim):
             subprocess.run(["attrib", "+h", os.path.join(d, n)], check=True)
     w = appmod.MainWindow([d, d])
     w.show()
@@ -1069,7 +1071,7 @@ def _hidden_toggle():
         assert names() == {"normal.txt"}, names()
         assert w.a_hidden.text() == "Versteckte anzeigen" and w.a_hidden.iconText() == "Versteckte anzeigen"
         w.a_hidden.trigger()
-        assert w.show_hidden and names() == {".geheim", ".punkt", "normal.txt"}, names()
+        assert w.show_hidden and names() == {geheim, punkt, "normal.txt"}, names()
         assert w.a_hidden.text() == "Versteckte ausblenden"
         w.a_hidden.trigger()
         assert not w.show_hidden and names() == {"normal.txt"}, names()
@@ -1079,9 +1081,9 @@ def _hidden_toggle():
         fs.fetchMore(idx)  # der Baum liest Unterordner erst beim Aufklappen
         w.toggle_hidden(True)
         wait(400)
-        # nicht fs.index(".geheim") abfragen: das holt einen versteckten Eintrag selbst in die Liste
+        # nicht fs.index(geheim) abfragen: das holt einen versteckten Eintrag selbst in die Liste
         idx = fs.index(d)  # nach dem Umschalten neu holen: alte Indizes des Proxys gelten nicht mehr
-        assert fs.rowCount(idx) == 1 and fs.fileName(fs.index(0, 0, idx)) == ".geheim", fs.rowCount(idx)
+        assert fs.rowCount(idx) == 1 and fs.fileName(fs.index(0, 0, idx)) == geheim, fs.rowCount(idx)
         w.toggle_hidden(False)
         wait(400)
         assert fs.rowCount(fs.index(d)) == 0, "Baum: versteckter Ordner ausgeblendet"
