@@ -1045,6 +1045,53 @@ def _compare():
     wait(100)
 
 
+@check("Versteckte anzeigen/ausblenden: Liste und Baum schalten um, Beschriftung folgt")
+def _hidden_toggle():
+    import mhsfm.app as appmod
+    d = os.path.join(tmp, "versteckt-umschalten")
+    os.makedirs(os.path.join(d, ".geheim"))
+    for n in (".punkt", "normal.txt"):
+        open(os.path.join(d, n), "w").close()
+    if IS_WIN:
+        import subprocess
+        for n in (".punkt", ".geheim"):
+            subprocess.run(["attrib", "+h", os.path.join(d, n)], check=True)
+    w = appmod.MainWindow([d, d])
+    w.show()
+    try:
+        w.toggle_hidden(False)
+        p = w.panels[0]
+
+        def names():
+            wait(400)
+            root = p.view.rootIndex()
+            return {p.model.fileName(p.model.index(r, 0, root)) for r in range(p.model.rowCount(root))}
+        assert names() == {"normal.txt"}, names()
+        assert w.a_hidden.text() == "Versteckte anzeigen" and w.a_hidden.iconText() == "Versteckte anzeigen"
+        w.a_hidden.trigger()
+        assert w.show_hidden and names() == {".geheim", ".punkt", "normal.txt"}, names()
+        assert w.a_hidden.text() == "Versteckte ausblenden"
+        w.a_hidden.trigger()
+        assert not w.show_hidden and names() == {"normal.txt"}, names()
+        # Verzeichnisbaum
+        fs = w.tree.fs
+        idx = fs.index(d)
+        fs.fetchMore(idx)  # der Baum liest Unterordner erst beim Aufklappen
+        w.toggle_hidden(True)
+        wait(400)
+        # nicht fs.index(".geheim") abfragen: das holt einen versteckten Eintrag selbst in die Liste
+        idx = fs.index(d)  # nach dem Umschalten neu holen: alte Indizes des Proxys gelten nicht mehr
+        assert fs.rowCount(idx) == 1 and fs.fileName(fs.index(0, 0, idx)) == ".geheim", fs.rowCount(idx)
+        w.toggle_hidden(False)
+        wait(400)
+        assert fs.rowCount(fs.index(d)) == 0, "Baum: versteckter Ordner ausgeblendet"
+    finally:
+        w.toggle_hidden(False)
+        w.close()
+        w.deleteLater()
+        wait(100)
+
+
 @check("Versteckte Dateien: Punkt-Dateien nach Einstellung (Windows-Filter)")
 def _dot_hidden():
     import mhsfm.app as appmod

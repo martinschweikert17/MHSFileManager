@@ -453,9 +453,9 @@ class MainWindow(QMainWindow):
         self.a_desc_col = A("Spalte Beschreibung", self.set_show_descriptions, checkable=True)
         self.a_desc_col.setChecked(self.settings.value("show_descriptions", False, type=bool))
         self.a_desc = A("Beschreibung …", self.edit_description, "Ctrl+Z", local=True)
-        self.a_hidden = A("Versteckte Dateien anzeigen", self.toggle_hidden, ["Ctrl+H", "Ctrl+."],
-                          checkable=True)
-        self.a_hidden.setChecked(self.show_hidden)
+        # Beschriftung sagt, was ein Klick bewirkt („Versteckte anzeigen“ / „… ausblenden“), siehe _label_hidden
+        self.a_hidden = A("Versteckte anzeigen", lambda: self.toggle_hidden(not self.show_hidden),
+                          ["Ctrl+H", "Ctrl+."])
         self.a_shell = A("Shellfenster", self.toggle_shell, "F12", checkable=True)
         self.a_term = A("Externes Terminal hier öffnen", self.open_external_terminal, "F9",
                         S.SP_ComputerIcon)
@@ -611,7 +611,7 @@ class MainWindow(QMainWindow):
             tb.addSeparator() if a is None else tb.addAction(a)
         for a in (self.a_back, self.a_fwd, self.a_up, self.a_home, self.a_refresh):
             tb.widgetForAction(a).setToolButtonStyle(Qt.ToolButtonIconOnly)
-        self.a_hidden.setIconText("Versteckte")
+        self._label_hidden()
         self.a_shell.setIconText("Shell")
         self.a_term.setIconText("Terminal")
         # Darstellung der aktiven Ansicht als Knopf mit Auswahlmenü
@@ -790,8 +790,15 @@ class MainWindow(QMainWindow):
             p.model.resort()
         self.tree.fs.resort()
 
+    def _label_hidden(self):
+        text = "Versteckte ausblenden" if self.show_hidden else "Versteckte anzeigen"
+        self.a_hidden.setText(text)
+        self.a_hidden.setIconText(text)
+        self.a_hidden.setToolTip(f"{text} (Strg+H)")
+
     def toggle_hidden(self, on):
         self.show_hidden = on
+        self._label_hidden()
         for p in self.panels:
             p.set_show_hidden(on)
         self.tree.set_show_hidden(on)

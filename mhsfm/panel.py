@@ -1443,7 +1443,10 @@ class DescFileModel(QFileSystemModel):
         return filetype.detect(info.absoluteFilePath())
 
     def sort(self, column, order=Qt.AscendingOrder):
-        """Sortiert wird im FileProxy darüber – hier wäre es (bei großen Ordnern teure) Mühe umsonst."""
+        """Die angezeigte Reihenfolge macht der FileProxy darüber. Ganz weglassen darf man das Sortieren hier
+        aber nicht: QFileSystemModel baut erst dabei die Liste der sichtbaren Einträge neu auf – nach
+        setFilter (versteckte Dateien ein/aus) blieb sie sonst unverändert. Spalte 0 ist die günstigste."""
+        super().sort(0, Qt.AscendingOrder)
 
     def refresh_descriptions(self, paths=None):
         """Nach dem Bearbeiten: Zwischenspeicher leeren und neu anzeigen lassen."""

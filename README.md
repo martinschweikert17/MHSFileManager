@@ -72,7 +72,8 @@ Selbst bauen: siehe [Installation](#installation).
   „command not found“ und bleibt offen.
 - **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
   Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
-- **Versteckte Dateien** mit Strg+H schnell ein- und ausblenden. Unter Linux sind das Dateien mit Punkt am
+- **Versteckte Dateien** mit Strg+H oder dem Knopf in der Werkzeugleiste schnell ein- und ausblenden. Der
+  Knopf sagt, was ein Klick bewirkt: *Versteckte anzeigen* bzw. *Versteckte ausblenden*. Unter Linux sind das Dateien mit Punkt am
   Anfang (`.bashrc`), unter Windows Dateien mit dem Attribut „versteckt“. Für Punkt-Dateien unter Windows gibt
   es eine eigene Einstellung (*Optionen → Einstellungen → Allgemein → Dateien mit Punkt am Anfang (.foo) als
   versteckt behandeln*):
