@@ -549,11 +549,10 @@ Selbst bauen: siehe [Installation](#installation).
     `Eigene Dateien`, `C:\Dokumente und Einstellungen` …) sind versteckt und als Systemdatei markiert.
     Ihr Inhalt lässt sich absichtlich nicht auflisten; die Suche übergeht sie still, statt sie als „nicht
     lesbar“ zu melden.
-  - **Nur Symlinks suchen, die ins Leere zeigen:** findet Links, deren Ziel es nicht mehr gibt. Die
-    Liste zeigt das Ziel mit an (`alt.txt  →  /media/usb/alt.txt`). Name, Dateityp und Datum gelten
-    weiter; Inhalt, Größe und Doubletten sind dabei abgeschaltet.
   - **Ordner ausnehmen**, durch `;` getrennt. Mit `/` oder `~` am Anfang ist das genau dieser Ordner
     samt Inhalt, ohne `/` jeder Ordner dieses Namens, auch mit `*` und `?`. Die Liste wird gespeichert.
+    Der Knopf *…* daneben hängt einen per Dateiauswahl gewählten Ordner an (unter dem persönlichen
+    Ordner als `~/…`); von Hand ergänzen lässt sich die Liste weiterhin.
 
     ```
     /timeshift; .git; node_modules; ~/tmp
@@ -571,10 +570,15 @@ Selbst bauen: siehe [Installation](#installation).
     (größer als / kleiner als), Erzeugungs- und Änderungsdatum (nach / vor). Ist ein Bereich leer,
     etwa „älter als 30“ und „nicht älter als 7 Tage“, meldet das Fenster das, statt nichts zu finden. Das Erzeugungsdatum kennt Linux nur auf manchen
     Dateisystemen (ext4, btrfs ja; Netzlaufwerke, FAT oft nicht). Dateien ohne dieses Datum zählen dann
-    nicht als Treffer; die Statuszeile nennt ihre Anzahl.
+    nicht als Treffer; die Statuszeile nennt ihre Anzahl. *Alle Filter zurücksetzen* schaltet Alter,
+    Größe, Datum und Doubletten wieder aus und stellt die Vorgabewerte ein.
   - **Doubletten finden:** Dateien mit gleichem Namen, gleicher Größe und/oder gleichem Inhalt
     (Prüfsumme, nur für Dateien gleicher Größe berechnet). Die Liste zeigt sie in nummerierten Gruppen.
     Symlinks und harte Links auf dieselbe Datei zählen nicht als Doubletten.
+  - **Spezial → Nur Symlinks suchen, die ins Leere zeigen:** findet Links, deren Ziel es nicht mehr gibt.
+    Die Liste zeigt das Ziel mit an (`alt.txt  →  /media/usb/alt.txt`). Name, Dateityp und Datum gelten
+    weiter; Inhalt, Größe und Doubletten sind dabei abgeschaltet. Solange das gilt, heißt der Tab
+    *Spezial ●*, und auf den anderen Tabs steht „abgeschaltet wegen Spezial-Suche“.
   - **Treffer verwenden:** Doppelklick oder Enter zeigt die Datei in der aktiven Ansicht. Sonst gelten
     in der Trefferliste dieselben Tasten wie in der Dateiansicht:
 

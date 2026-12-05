@@ -1554,6 +1554,36 @@ def _search_ui():
         wait(50)
     assert not d.results.isColumnHidden(4) and "Gruppen" in d.status.text(), d.status.text()
     d.d_hash.setChecked(False)
+    # Erweitert: alle Filter zurücksetzen
+    d.age_min_on.setChecked(True)
+    d.age_min_n.setValue(99)
+    d.max_on.setChecked(True)
+    d.d_size.setChecked(True)
+    d.reset_filters()
+    sp = d.spec()
+    assert sp.age_min is None and sp.size_max is None and not sp.dupes, sp
+    assert d.age_min_n.value() == 7 and not d.age_min_n.isEnabled()
+    # Spezial: Links ins Leere schalten Größe und Doubletten ab
+    d.broken.setChecked(True)
+    assert not d.dupes_box.isEnabled() and not d.min_on.isEnabled()
+    assert d.tabs.tabText(d.special_index) == "Spezial ●" and not d.special_note_general.isHidden()
+    d.broken.setChecked(False)
+    assert d.tabs.tabText(d.special_index) == "Spezial" and d.special_note_advanced.isHidden()
+    # Ordner ausnehmen: Auswahl wird angehängt, doppelte nicht
+    import mhsfm.search_ui as SU
+    picked = os.path.join(base, "Unter")
+    orig_get = SU.QFileDialog.getExistingDirectory
+    SU.QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: picked)
+    try:
+        d.exclude.setText(".git")
+        d._pick_exclude()
+        d._pick_exclude()
+    finally:
+        SU.QFileDialog.getExistingDirectory = orig_get
+    shown = "~" + picked[len(os.path.expanduser("~")):] if not IS_WIN and picked.startswith(
+        os.path.expanduser("~") + os.sep) else appmod.native(picked)
+    assert d.exclude.text() == f".git; {shown}", d.exclude.text()
+    d.exclude.setText("")
     d.close()
     w.close()
     w.deleteLater()

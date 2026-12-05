@@ -91,10 +91,11 @@ class SearchDialog(QDialog):
         top.addRow("Name:", self.name)
         lay.addLayout(top)
 
-        tabs = QTabWidget()
+        tabs = self.tabs = QTabWidget()
         lay.addWidget(tabs)
         tabs.addTab(self._general_tab(), "Allgemein")
         tabs.addTab(self._advanced_tab(), "Erweitert")
+        self.special_index = tabs.addTab(self._special_tab(), "Spezial")
 
         buttons = QHBoxLayout()
         self.b_start = QPushButton("Suchen")
@@ -156,11 +157,7 @@ class SearchDialog(QDialog):
                               "* ? [ ] ohne diese Zeichen gelten als Muster wie in der Shell (*.pdf).")
         self.regex.clicked.connect(lambda: setattr(self, "_regex_manual", True))
         self._regex_manual = False
-        self.broken = QCheckBox(f"Nur {LINKS} suchen, die ins Leere zeigen")
-        self.broken.setToolTip(f"Findet {LINKS}, deren Ziel es nicht (mehr) gibt. Name, Dateityp und Datum "
-                               "gelten weiter;\nInhalt, Größe und Doubletten passen dazu nicht und sind "
-                               "solange abgeschaltet.")
-        for c in (self.subdirs, self.follow, self.broken, self.mounts, self.case, self.part, self.regex):
+        for c in (self.subdirs, self.follow, self.mounts, self.case, self.part, self.regex):
             lay.addWidget(c)
         row = QHBoxLayout()
         self.exclude = QLineEdit(placeholderText="z.B. /timeshift; .git; node_modules; ~/tmp")
@@ -169,8 +166,11 @@ class SearchDialog(QDialog):
                                 "Ohne /: jeder Ordner mit diesem Namen, auch mit * und ? (z.B. *.bak).\n"
                                 "Die Liste wird gespeichert.")
         self.exclude.setText(self.win.settings.value("search_exclude", "") or "")
+        pick = QToolButton(text="…", toolTip="Ordner auswählen und an die Liste anhängen")
+        pick.clicked.connect(self._pick_exclude)
         row.addWidget(QLabel("Ordner ausnehmen:"))
         row.addWidget(self.exclude, 1)
+        row.addWidget(pick)
         lay.addLayout(row)
         row = QHBoxLayout()
         self.types = QComboBox()
@@ -201,12 +201,24 @@ class SearchDialog(QDialog):
         bl.addLayout(row)
         lay.addSpacing(10)
         lay.addWidget(box)
+        self.special_note_general = self._special_note()
+        lay.addWidget(self.special_note_general)
         lay.addStretch(1)
         return w
+
+    @staticmethod
+    def _special_note():
+        """Hinweis auf den anderen Tabs, warum Felder dort grau sind (sichtbar, solange Spezial gilt)."""
+        note = QLabel("● Inhalt, Größe und Doubletten: abgeschaltet wegen Spezial-Suche")
+        note.setStyleSheet("color: #b35c00")
+        note.setVisible(False)
+        return note
 
     def _advanced_tab(self):
         w = QWidget()
         lay = QFormLayout(w)
+        self.special_note_advanced = self._special_note()
+        lay.addRow(self.special_note_advanced)
 
         def onoff(widgets, label=None, stretch=True):
             cb = QCheckBox(label or "")
@@ -286,10 +298,67 @@ class SearchDialog(QDialog):
         hint = QLabel(f"{FILE_LINKS} auf dieselbe Datei zählen nicht als Doubletten.")
         hint.setStyleSheet("color: gray")
         lay.addRow(hint)
+        reset = QPushButton("Alle Filter zurücksetzen")
+        reset.setToolTip("Alter, Größe, Datum und Doubletten ausschalten und auf die Vorgaben setzen")
+        reset.clicked.connect(self.reset_filters)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(reset)
+        lay.addRow(row)
+        return w
+
+    def reset_filters(self):
+        """Knopf auf „Erweitert“: alle Filter dort aus, Werte wie beim Öffnen des Fensters."""
+        for cb in (self.age_min_on, self.age_max_on, self.min_on, self.max_on, self.c_after_on, self.c_before_on,
+                   self.m_after_on, self.m_before_on, self.d_name, self.d_size, self.d_hash):
+            cb.setChecked(False)
+        for spin, unit, n in ((self.age_min_n, self.age_min_unit, 7), (self.age_max_n, self.age_max_unit, 30)):
+            spin.setValue(n)
+            unit.setCurrentText("Tage")
+        for spin, unit in ((self.min_n, self.min_unit), (self.max_n, self.max_unit)):
+            spin.setValue(1)
+            unit.setCurrentText("MB")
+        start = QDateTime.currentDateTime().addDays(-30)
+        for d in (self.c_after, self.c_before, self.m_after, self.m_before):
+            d.setDateTime(start)
+
+    def _special_tab(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        self.broken = QCheckBox(f"Nur {LINKS} suchen, die ins Leere zeigen")
+        lay.addWidget(self.broken)
+        hint = QLabel(f"Findet {LINKS}, deren Ziel es nicht (mehr) gibt. Name, Dateityp und Datum gelten "
+                      "weiter; Inhalt, Größe und Doubletten passen dazu nicht und sind solange abgeschaltet.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: gray")
+        lay.addWidget(hint)
+        lay.addStretch(1)
         # „nur Symlinks ins Leere“: Inhalt, Größe und Doubletten passen nicht dazu
         for x in (self.content_box, self.dupes_box, self.min_on, self.max_on):
             self.broken.toggled.connect(lambda on, x=x: x.setEnabled(not on))
+        self.broken.toggled.connect(self._special_marker)
         return w
+
+    def _special_marker(self, on):
+        """Spezial-Suche an: Tab „Spezial ●“ und Hinweise auf den anderen Tabs."""
+        self.tabs.setTabText(self.special_index, "Spezial ●" if on else "Spezial")
+        for note in (self.special_note_general, self.special_note_advanced):
+            note.setVisible(on)
+
+    def _pick_exclude(self):
+        """Ordner per Dateiauswahl an „Ordner ausnehmen“ anhängen; die Liste bleibt von Hand änderbar."""
+        start = os.path.expanduser(self.root.text().strip() or "~")
+        d = QFileDialog.getExistingDirectory(self, "Ordner ausnehmen", start)
+        if not d:
+            return
+        d = native(d)
+        home = native(os.path.expanduser("~"))
+        if not IS_WIN and (d == home or d.startswith(home + os.sep)):
+            d = "~" + d[len(home):]  # kürzer und gilt auch für andere Benutzer
+        entries = list(S.split_list(self.exclude.text()))
+        if d not in entries:
+            entries.append(d)
+        self.exclude.setText("; ".join(entries))
 
     # --- Bedienung -------------------------------------------------------------------------------------------
     def open_at(self, path):
