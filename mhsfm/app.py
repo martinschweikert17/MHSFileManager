@@ -913,15 +913,17 @@ class MainWindow(QMainWindow):
         if not run_command(cmd, path, self.output.start):
             QMessageBox.warning(self, APP_NAME, f"Programm konnte nicht gestartet werden:\n{cmd}")
 
-    def view_file(self, path):
+    def view_file(self, path, files=None, marked=None):
+        """Interner Viewer. files/marked: wohin im Viewer geblättert wird (z.B. die Treffer einer Suche);
+        ohne Angabe die Dateien der Ansicht, aus der die Datei stammt, in deren Reihenfolge."""
         if archive.is_archive(path):
             self.open_archive(path)
         elif os.path.isfile(path):
-            # Blättern im Viewer in der Reihenfolge der Ansicht, aus der die Datei stammt
-            panel = next((p for p in [self.active, *self.panels] if p.path
-                          and same_dir(p.path, os.path.dirname(path))), None)
-            files = panel.displayed_files() if panel else None
-            marked = panel.marked_files() if panel else None
+            if files is None:
+                panel = next((p for p in [self.active, *self.panels] if p.path
+                              and same_dir(p.path, os.path.dirname(path))), None)
+                files = panel.displayed_files() if panel else None
+                marked = panel.marked_files() if panel else None
             Viewer(path, self, self.history, files=files, marked=marked).show()
 
     # -- Archive ------------------------------------------------------------
@@ -1009,8 +1011,11 @@ class MainWindow(QMainWindow):
 
     def edit_selected(self):
         path = self._selected_file()
-        if not path:
-            return
+        if path:
+            self.edit_file(path)
+
+    def edit_file(self, path):
+        """F4: eingestellter Editor, sonst das Standardprogramm."""
         cmd = self.settings.value("editor_cmd", "")
         if cmd:  # eigener Editor zeigt den Inhalt nur an: keine Rückfrage wegen des Typs
             self.open_with(cmd, path, checked=True)
@@ -1215,16 +1220,21 @@ class MainWindow(QMainWindow):
         if newer:
             self.run_op(op, paths, dest, newer=True)
             return
+        self.confirm_op(op, paths, dest)
+
+    def confirm_op(self, op, paths, dest, on_done=None, parent=None):
+        """Rückfrage wie bei F5/F6, dann kopieren bzw. verschieben (auch aus dem Suchfenster)."""
         verb = "kopieren" if op == "copy" else "verschieben"
         what = native(paths[0]) if len(paths) == 1 else f"{len(paths)} Elemente"
-        box = QMessageBox(QMessageBox.Question, APP_NAME, f"{what}\nnach {native(dest)} {verb}?", parent=self)
+        box = QMessageBox(QMessageBox.Question, APP_NAME, f"{what}\nnach {native(dest)} {verb}?",
+                          parent=parent or self)
         yes = box.addButton("Kopieren" if op == "copy" else "Verschieben", QMessageBox.YesRole)
         only_new = box.addButton("Nur neue und geänderte", QMessageBox.YesRole) if op == "copy" else None
         box.addButton("Abbrechen", QMessageBox.RejectRole)
         box.setDefaultButton(yes)
         run_modal(box)
         if box.clickedButton() in (yes, only_new):
-            self.run_op(op, paths, dest, newer=box.clickedButton() is only_new)
+            self.run_op(op, paths, dest, newer=box.clickedButton() is only_new, on_done=on_done)
 
     def compare_pair(self):
         """Zwei markierte Textdateien – beide in der aktiven Liste oder je eine in beiden Listen – sonst None.

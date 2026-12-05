@@ -4,12 +4,14 @@ import re
 import sys
 
 from PySide6.QtCore import QDateTime, QEvent, QLocale, Qt
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDateTimeEdit,
                                QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QRadioButton,
                                QSpinBox, QTabWidget, QToolButton, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget)
 
+from . import diff
 from . import search as S
 from .fileops import human_size
 from .panel import clean, native
@@ -124,8 +126,9 @@ class SearchDialog(QDialog):
         self.results.setColumnHidden(COL_GROUP, True)
         hdr.moveSection(hdr.visualIndex(COL_DIR), 0)  # Ordner vor Name (nur die Anzeige, Spaltennummern bleiben)
         lay.addWidget(self.results, 1)
-        hint = QLabel("Doppelklick/Enter: in der aktiven Ansicht zeigen · Rechtsklick: öffnen, kopieren, "
-                      "verschieben, Papierkorb …")
+        self._make_actions()
+        hint = QLabel("Doppelklick/Enter: in der aktiven Ansicht zeigen · F3 ansehen · F4 bearbeiten · "
+                      "F5/F6 kopieren/verschieben · Rechtsklick: mehr")
         hint.setStyleSheet("color: gray")
         lay.addWidget(hint)
         close = QDialogButtonBox(QDialogButtonBox.Close)
@@ -454,6 +457,72 @@ class SearchDialog(QDialog):
             if not os.path.lexists(it.hit.path):
                 self.results.takeTopLevelItem(self.results.indexOfTopLevelItem(it))
 
+    def _make_actions(self):
+        """Wie in der Dateiansicht, mit denselben Tasten – gelten, solange die Ergebnisliste den Fokus hat."""
+        def act(text, slot, *keys):
+            a = QAction(text, self.results)
+            a.setShortcuts([QKeySequence(k) for k in keys])
+            a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
+            a.triggered.connect(lambda _=False: slot())
+            self.results.addAction(a)
+            return a
+        self.a_view = act("Ansehen (interner Viewer)", self.view_hit, "F3")
+        self.a_edit = act("Bearbeiten", self.edit_hit, "F4")
+        self.a_copy = act("Kopieren in die aktive Ansicht …", lambda: self.copy_move("copy"), "F5")
+        self.a_move = act("Verschieben in die aktive Ansicht …", lambda: self.copy_move("move"), "F6")
+        self.a_trash = act("In den Papierkorb …", lambda: self._trash(self._selected_paths()), "Del", "F8")
+        self.a_props = act("Eigenschaften", self.properties, "Alt+Return")
+        self.a_name = act("Kopiere Name", lambda: self.copy_text("name"), "Ctrl+Shift+N")
+        self.a_full = act("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C")
+        self.a_dir = act("Kopiere Pfad", lambda: self.copy_text("dir"), "Ctrl+Shift+P")
+
+    def _current_file(self):
+        """Datei für F3/F4: die unter dem Cursor, wenn sie ausgewählt ist, sonst die erste ausgewählte Datei."""
+        sel = [it for it in self.results.selectedItems() if not it.hit.is_dir]
+        cur = self.results.currentItem()
+        it = cur if cur in sel else (sel[0] if sel else None)
+        if it is None:
+            self.status.setText("Bitte eine Datei auswählen.")
+        return it.hit.path if it else None
+
+    def view_hit(self):
+        """Interner Viewer; Bild auf/ab blättert durch die Treffer (bei mehreren ausgewählten: durch diese)."""
+        path = self._current_file()
+        if path:
+            files = [it.hit.path for it in self._items() if not it.hit.is_dir]
+            marked = [it.hit.path for it in self.results.selectedItems() if not it.hit.is_dir]
+            self.win.view_file(path, files=files, marked=marked)
+
+    def edit_hit(self):
+        path = self._current_file()
+        if path:
+            self.win.edit_file(path)
+
+    def copy_move(self, op):
+        paths, dest = self._selected_paths(), self.win.active.path
+        if paths and dest:
+            self.win.confirm_op(op, paths, dest, on_done=self._prune if op == "move" else None, parent=self)
+
+    def properties(self):
+        paths = self._selected_paths()
+        if paths:
+            self.win.show_properties(paths)
+
+    def copy_text(self, what):
+        """Wie Strg+Umschalt+N/C/P in der Dateiansicht: Namen, Namen mit Pfad oder Ordner (jeder nur einmal)."""
+        paths = self._selected_paths()
+        if what == "name":
+            lines = [os.path.basename(p) for p in paths]
+        elif what == "dir":
+            lines = list(dict.fromkeys(native(os.path.dirname(p)) for p in paths))
+        else:
+            lines = [native(p) for p in paths]
+        if lines:
+            QApplication.clipboard().setText("\n".join(lines))
+
+    def compare(self, a, b):
+        diff.compare(a, b, self.win.settings, self.win, native(a), native(b))
+
     def _menu(self, pos):
         items = self.results.selectedItems()
         if not items:
@@ -461,6 +530,7 @@ class SearchDialog(QDialog):
         paths = self._selected_paths()
         dest = self.win.active.path
         m = QMenu(self)
+        files = [it.hit.path for it in items if not it.hit.is_dir]
         if len(items) == 1:
             h = items[0].hit
             if h.is_dir:
@@ -468,19 +538,35 @@ class SearchDialog(QDialog):
             else:
                 m.addAction("Öffnen", lambda: self.win.open_file(h.path))
             m.addAction("In der aktiven Ansicht zeigen", lambda: self.show_in_panel(items[0]))
-            m.addSeparator()
-        if dest:
-            m.addAction(f"Kopieren nach {native(dest)}", lambda: self.win.run_op("copy", paths, dest))
-            m.addAction(f"Verschieben nach {native(dest)}",
-                        lambda: self.win.run_op("move", paths, dest, on_done=self._prune))
-        m.addAction("In den Papierkorb …", lambda: self._trash(paths))
+        if files:
+            m.addAction(self.a_view)
+            m.addAction(self.a_edit)
+            if len(items) == 1:
+                self.win._open_with_menu(m, files[0])
+        if len(files) == 2 and len(items) == 2 and all(diff.is_text(p) for p in files):
+            m.addAction("Vergleichen", lambda: self.compare(*files))
         m.addSeparator()
-        m.addAction("Pfade kopieren", lambda: QApplication.clipboard().setText("\n".join(native(p) for p in paths)))
+        if dest:
+            # lange Pfade in der Mitte kürzen, sonst rücken die Tastenkürzel aus dem Bild
+            shown = m.fontMetrics().elidedText(native(dest), Qt.ElideMiddle, 360).replace("&", "&&")
+            self.a_copy.setText(f"Kopieren nach {shown} …")
+            self.a_move.setText(f"Verschieben nach {shown} …")
+            m.addAction(self.a_copy)
+            m.addAction(self.a_move)
+        m.addAction(self.a_trash)
+        m.addSeparator()
+        m.addAction(self.a_name)
+        m.addAction(self.a_full)
+        m.addAction(self.a_dir)
+        m.addSeparator()
         m.addAction("Aus der Liste entfernen", lambda: [self.results.takeTopLevelItem(
             self.results.indexOfTopLevelItem(it)) for it in items])
+        m.addAction(self.a_props)
         m.exec(self.results.viewport().mapToGlobal(pos))
 
     def _trash(self, paths):
+        if not paths:
+            return
         what = native(paths[0]) if len(paths) == 1 else f"{len(paths)} Elemente"
         if QMessageBox.question(self, self.windowTitle(), f"{what} in den Papierkorb verschieben?") \
                 != QMessageBox.Yes:

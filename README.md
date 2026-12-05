@@ -575,9 +575,21 @@ Selbst bauen: siehe [Installation](#installation).
   - **Doubletten finden:** Dateien mit gleichem Namen, gleicher Größe und/oder gleichem Inhalt
     (Prüfsumme, nur für Dateien gleicher Größe berechnet). Die Liste zeigt sie in nummerierten Gruppen.
     Symlinks und harte Links auf dieselbe Datei zählen nicht als Doubletten.
-  - **Treffer verwenden:** Doppelklick oder Enter zeigt die Datei in der aktiven Ansicht. Über das
-    Kontextmenü kannst du öffnen, in das Verzeichnis der aktiven Ansicht kopieren oder verschieben, in
-    den Papierkorb legen, Pfade kopieren oder Einträge aus der Liste nehmen.
+  - **Treffer verwenden:** Doppelklick oder Enter zeigt die Datei in der aktiven Ansicht. Sonst gelten
+    in der Trefferliste dieselben Tasten wie in der Dateiansicht:
+
+    | Taste | Wirkung |
+    |---|---|
+    | F3 | Ansehen im internen Viewer; N / P (oder Alt+→ / Alt+←) blättert dort durch die Treffer (bei mehreren ausgewählten nur durch diese) |
+    | F4 | Bearbeiten |
+    | F5 / F6 | in das Verzeichnis der aktiven Ansicht kopieren / verschieben (mit Rückfrage) |
+    | Entf / F8 | in den Papierkorb |
+    | Strg+Umschalt+N / C / P | Name / Name mit Pfad / Ordner kopieren |
+    | Alt+Enter | Eigenschaften |
+
+    Das Kontextmenü bietet außerdem *Öffnen*, *Öffnen mit*, *Vergleichen* (zwei ausgewählte Textdateien)
+    und *Aus der Liste entfernen*. Beispiel: Nach `*.log` suchen, alle Treffer auswählen, F3 drücken und
+    mit N ein Protokoll nach dem anderen ansehen.
 - **Startverzeichnisse**: Standardmäßig starten beide Ansichten im persönlichen Ordner. Unter
   *Optionen → Einstellungen → Beim Start die zuletzt angezeigten Verzeichnisse öffnen* lässt sich
   einschalten, dass die Verzeichnisse vom letzten Beenden wieder geöffnet werden. Gibt es eines davon

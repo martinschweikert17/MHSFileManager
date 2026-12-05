@@ -1517,6 +1517,33 @@ def _search_ui():
     wait(300)
     assert appmod.same_dir(w.active.path, os.path.join(base, "Unter"))
     assert w.active.current_path() and w.active.current_path().endswith("bild001.jpg"), w.active.current_path()
+    # Tasten wie in der Dateiansicht: F3 Viewer (blättert durch die Treffer), F4, F5/F6, Strg+Umschalt+N
+    from PySide6.QtTest import QTest
+    from mhsfm.viewer import Viewer
+    d.activateWindow()
+    d.results.setFocus()
+    d.results.clearSelection()
+    d.results.setCurrentItem(it)
+    wait(100)
+    QTest.keyClick(d.results, Qt.Key_F3)
+    wait(200)
+    viewers = [x for x in QApplication.topLevelWidgets() if isinstance(x, Viewer) and x.isVisible()]
+    assert len(viewers) == 1 and viewers[0].path == it.hit.path, viewers
+    assert viewers[0].files == [i.hit.path for i in d._items()], "Viewer blättert durch die Trefferliste"
+    viewers[0].close()
+    calls = []
+    w.edit_file = lambda p: calls.append(("edit", p))
+    w.confirm_op = lambda op, paths, dest, on_done=None, parent=None: calls.append((op, paths, dest))
+    d.activateWindow()  # nach dem Viewer wieder das Suchfenster: die Tasten gelten nur dort
+    d.results.setFocus()
+    wait(100)
+    for key in (Qt.Key_F4, Qt.Key_F5, Qt.Key_F6):
+        QTest.keyClick(d.results, key)
+    assert calls == [("edit", it.hit.path), ("copy", [it.hit.path], w.active.path),
+                     ("move", [it.hit.path], w.active.path)], calls
+    QTest.keyClick(d.results, Qt.Key_N, Qt.ControlModifier | Qt.ShiftModifier)
+    assert QApplication.clipboard().text() == "bild001.jpg", QApplication.clipboard().text()
+    del w.edit_file, w.confirm_op
     # Doubletten-Spalte nur bei der Doublettensuche
     d.d_hash.setChecked(True)
     d.name.setText("")
