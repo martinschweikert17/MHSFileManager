@@ -1058,12 +1058,21 @@ def _reload_no_warning():
     w.show()
     try:
         p = w.panels[0]
-        wait(300)
-        p.select_name("b.txt")
-        wait(100)
+
+        def current_is_b():
+            for _ in range(50):  # Windows liest langsamer ein
+                wait(100)
+                if (p.current_path() or "").endswith("b.txt"):
+                    return True
+            return False
+        for _ in range(50):
+            wait(100)
+            p.select_name("b.txt")
+            if (p.current_path() or "").endswith("b.txt"):
+                break
+        assert current_is_b(), f"vorher: {p.current_path()}"
         w.refresh()
-        wait(300)
-        assert p.current_path() and p.current_path().endswith("b.txt"), p.current_path()
+        assert current_is_b(), f"nach Strg+R: {p.current_path()}"
         w.set_auto_refresh(False)
         w.set_auto_refresh(True)
         wait(200)
