@@ -93,12 +93,11 @@ Selbst bauen: siehe [Installation](#installation).
 - **Aushängen** (Linux): Rechtsklick auf einen Eintrag der Laufwerksauswahl → *Aushängen*, oder das
   Untermenü *Aushängen* am Ende der Liste (auch per Tastatur). Dieselben Einträge hat das Kontextmenü der
   Dateiliste und des Verzeichnisbaums, wenn das angeklickte Verzeichnis ein Einhängepunkt ist, z.B.
-  `veracrypt1` in `/media` oder `GoogleDrive` im Home-Verzeichnis. Angeboten werden USB-Sticks und Platten unter
+  ein USB-Stick in `/media/<user>` oder `GoogleDrive` im Home-Verzeichnis. Angeboten werden USB-Sticks und Platten unter
   `/media`, `/run/media` und `/mnt`, FUSE-Laufwerke wie Google Drive (google-drive-ocamlfuse, rclone) oder
   sshfs, NFS/CIFS-Freigaben sowie Netzlaufwerke (dort heißt es *Trennen*). Was das System braucht, ist
   gesperrt, der Grund steht im Rechtsklick-Menü, z.B. *Aushängen – wird vom System benötigt* für `/`,
-  `/boot/efi` oder ein Dateisystem, das das Home-Verzeichnis enthält. VeraCrypt-Volumes trennt VeraCrypt
-  selbst, sonst bliebe der Container geöffnet.
+  `/boot/efi` oder ein Dateisystem, das das Home-Verzeichnis enthält.
   - Ausgehängt wird wie vom Desktop: FUSE mit `fusermount -u`, Datenträger mit `udisksctl unmount`
     (fragt bei Bedarf selbst nach dem Administratorpasswort), fstab-Einträge mit Option `user` mit `umount`.
   - **Aushängen und Gerät ausschalten** (wie „Sicher entfernen“): im Rechtsklick-Menü und im Untermenü
@@ -106,17 +105,18 @@ Selbst bauen: siehe [Installation](#installation).
     `udisksctl power-off` das Gerät aus, danach kann es abgezogen werden. Sind noch andere Partitionen
     desselben Sticks eingehängt, lehnt udisks ab und die Meldung sagt das; ausgehängt bleibt der Stick dann.
   - Programme, die der Dateimanager mit einer Datei startet (Doppelklick, *Öffnen mit*), laufen im
-    Home-Verzeichnis, nicht im Verzeichnis der Datei. Ein Editor, der eine Datei vom USB-Stick oder aus
-    einem VeraCrypt-Volume geöffnet hat, verhindert das Aushängen also nicht, solange die Datei nicht
+    Home-Verzeichnis, nicht im Verzeichnis der Datei. Ein Editor, der eine Datei vom USB-Stick geöffnet
+    hat, verhindert das Aushängen also nicht, solange die Datei nicht
     gerade offen ist. Ausführbare Programme und Skripte starten weiterhin in ihrem eigenen Verzeichnis,
     ein Terminal (F9) im aktuellen; solche Terminals zeigt *Wer belegt es?*.
   - **Wer belegt es? …** (Rechtsklick, bei jedem Einhängepunkt außer `/`): zeigt dieselbe Prozessliste, ohne
-    selbst auszuhängen, mit *Beenden*, *Abschießen* und *Aktualisieren*. Gedacht für Dateisysteme, die ein
-    anderes Programm trennt. Beispiel: VeraCrypt meldet beim Trennen
-    `umount: /media/veracrypt1: das Ziel wird gerade benutzt.` Rechtsklick auf `/media/veracrypt1` →
-    *Wer belegt es?* zeigt z.B. `bash  413698  arbeitet darin  bash (gestartet von GNOME Terminal)`, also
-    ein Terminal-Tab, der noch in dem Verzeichnis steht. Nach *Beenden* lässt sich das Volume in VeraCrypt
-    trennen.
+    selbst auszuhängen, mit *Beenden*, *Abschießen* und *Aktualisieren* – wie `fuser -kvim -TERM <Verzeichnis>`,
+    nur ohne Konsole. Gedacht für Dateisysteme, die ein anderes Programm aushängt und dabei „das Ziel wird
+    gerade benutzt“ meldet. *Wer belegt es?* zeigt dann z.B.
+    `bash  12001  arbeitet darin  bash (gestartet von GNOME Terminal)`, also ein Terminal-Tab, der noch in
+    dem Verzeichnis steht. Nach *Beenden* lässt es sich aushängen. Programme, die eine Datei darin nur auf
+    Änderungen überwachen (inotify, wie viele Editoren), stehen nicht in der Liste: Das verhindert das
+    Aushängen nicht.
   - Ansichten, die im Dateisystem stehen, wechseln vorher ins Home-Verzeichnis. Klappt das Aushängen
     nicht, kehren sie zurück.
   - Ist das Dateisystem belegt, zeigt ein Fenster die Fehlermeldung und die Prozesse, die darin arbeiten,
