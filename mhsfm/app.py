@@ -1546,7 +1546,7 @@ class MainWindow(QMainWindow):
         self.a_clear_marks.setEnabled(True)  # im Menü Bearbeiten immer verfügbar
 
     def _mount_actions(self, m, path):
-        """Ist path ein Einhängepunkt (z.B. /media/veracrypt1): Aushängen, Wer belegt es? usw."""
+        """Ist path ein Einhängepunkt (z.B. /media/<Stick>): Aushängen, Wer belegt es? usw."""
         info = panelmod.mount_info(path)
         if info:
             m.addSeparator()
@@ -1982,10 +1982,10 @@ class MainWindow(QMainWindow):
 
     def show_busy(self, info):
         """Rechtsklick → „Wer belegt es?“: Prozesse im Dateisystem zeigen und auf Wunsch beenden. Gedacht
-        für Dateisysteme, die ein anderes Programm trennt (VeraCrypt: „das Ziel wird gerade benutzt“)."""
+        für Dateisysteme, die ein anderes Programm trennt („das Ziel wird gerade benutzt“)."""
         note = ""
-        if "VeraCrypt" in info.get("refusal", ""):
-            note = "Danach das Volume in VeraCrypt trennen."
+        if info.get("refusal") == mounts.CONTAINER:
+            note = "Danach den Container im Programm trennen, das ihn geöffnet hat."
         elif info.get("refusal"):
             note = f"Aushängen hier nicht möglich: {info['refusal']}."
         unmount_ui.inspect(self, info["title"], info["root"], note)

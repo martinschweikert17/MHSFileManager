@@ -27,6 +27,11 @@ def _under(path, root):
     return path == root or path.startswith(root.rstrip("/") + "/")
 
 
+# Verschlüsselte Container (VeraCrypt) trennt das Programm, das sie geöffnet hat; umount allein ließe
+# den Container offen.
+CONTAINER = "verschlüsselter Container – bitte im Programm trennen, das ihn geöffnet hat"
+
+
 def refusal(root: str, fstype: str, device: str) -> str:
     """Warum dieses Dateisystem nicht ausgehängt werden soll – '' heißt: aushängen erlaubt."""
     if IS_WIN:
@@ -38,7 +43,7 @@ def refusal(root: str, fstype: str, device: str) -> str:
     if _under(home, root):
         return "enthält das Home-Verzeichnis"
     if fstype == "fuse.veracrypt" or device.startswith("/dev/mapper/veracrypt"):
-        return "VeraCrypt-Volume – bitte in VeraCrypt trennen, sonst bleibt der Container geöffnet"
+        return CONTAINER
     if fstype.startswith("fuse.") or fstype in _NET:  # vom Benutzer eingehängt, wo auch immer
         return ""
     if root.startswith(_USER_PLACES) or _under(root, home):

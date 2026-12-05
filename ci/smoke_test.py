@@ -1398,7 +1398,7 @@ def _unmount():
         assert mounts.refusal("/daten", "ext4", "/dev/sda2") == "fest eingebunden, gehört zum System"
         assert mounts.refusal("/media/ich/STICK", "vfat", "/dev/sdb1") == ""
         assert mounts.refusal(home + "/GoogleDrive", "fuse.google-drive-ocamlfuse", "gdfuse") == ""
-        assert "VeraCrypt" in mounts.refusal("/media/veracrypt1", "ext4", "/dev/mapper/veracrypt1")
+        assert mounts.refusal("/media/veracrypt1", "ext4", "/dev/mapper/veracrypt1") == mounts.CONTAINER
         if shutil.which("udisksctl"):
             assert mounts.can_power_off("/media/ich/STICK", "vfat", "/dev/sdb1")
         assert not mounts.can_power_off("/media/veracrypt1", "ext4", "/dev/mapper/veracrypt1")
@@ -1512,7 +1512,7 @@ def _unmount():
         assert str(pid) in seen.get("before", []), seen
         assert seen["buttons"] == ["Beenden", "Aktualisieren"], seen
         assert seen["open"] and "Keine eigenen Prozesse" in seen["after"], seen
-        assert "VeraCrypt" in seen["hint"], seen
+        assert "Container im Programm trennen" in seen["hint"], seen
         assert not calls, calls  # nichts ausgehängt
         # Aushängen und Gerät ausschalten: power-off nur nach erfolgreichem Aushängen
         offs = []
