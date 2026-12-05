@@ -584,6 +584,23 @@ def _layout_pairs():
     wait(300)
     assert w.panel_split.orientation() == Qt.Vertical and w.a_vertical.isChecked()
     assert appmod.same_dir(w.panels[0].path, tmp) and appmod.same_dir(w.panels[1].path, b)
+    # unter .nohistory (hier geerbt vom Ordner darüber): nicht speichern, beim Start ~ zeigen
+    priv = os.path.join(tmp, "privat-start")
+    sub = os.path.join(priv, "unter")
+    os.makedirs(sub)
+    open(os.path.join(priv, ".nohistory"), "w").close()
+    w.panels[1].set_path(sub)
+    w.close()
+    w.deleteLater()
+    wait(100)
+    assert w.settings.value("panel1") == "", "Pfad unter .nohistory nicht in den Einstellungen"
+    w.settings.setValue("panel0", priv)  # z.B. von einer älteren Version gespeichert, .nohistory im Ordner selbst
+    w = appmod.MainWindow()
+    w.show()
+    wait(300)
+    home = os.path.expanduser("~")
+    assert appmod.same_dir(w.panels[0].path, home) and appmod.same_dir(w.panels[1].path, home), \
+        [p.path for p in w.panels]
     w.set_panels_vertical(False)
     w.settings.setValue("restore_dirs", False)
     w.close()

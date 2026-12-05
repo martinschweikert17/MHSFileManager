@@ -2082,6 +2082,8 @@ class MainWindow(QMainWindow):
                 path = start_paths[i]
             elif s.value("restore_dirs", False, type=bool):
                 path = s.value(f"panel{i}", home)
+                if path and excluded_by(path):  # .nohistory (auch darüber): nicht wieder zeigen
+                    path = home
             else:
                 path = home
             if not path or not os.path.isdir(path):
@@ -2110,7 +2112,8 @@ class MainWindow(QMainWindow):
         s.setValue("panel_split", self.panel_split.saveState())
         s.setValue("left_split", self.left_split.saveState())
         for i, p in enumerate(self.panels):
-            s.setValue(f"panel{i}", p.path)
+            # unter .nohistory: Pfad gar nicht erst in die Einstellungen schreiben
+            s.setValue(f"panel{i}", "" if p.path and excluded_by(p.path) else p.path)
             s.setValue(f"header{i}", p.header_state())
         for op in list(self.ops):
             op.stop()
