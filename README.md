@@ -643,6 +643,7 @@ Selbst bauen: siehe [Installation](#installation).
     | F4 | Bearbeiten |
     | F5 / F6 | in das Verzeichnis der aktiven Ansicht kopieren / verschieben (mit Rückfrage) |
     | Entf / F8 | in den Papierkorb |
+    | Alt+Entf | endgültig löschen (mit Rückfrage), z.B. Links ins Leere aus der Spezial-Suche |
     | Strg+Umschalt+N / C / P | Name / Name mit Pfad / Verzeichnis kopieren |
     | Alt+Enter | Eigenschaften |
 

@@ -560,7 +560,8 @@ class SearchDialog(QDialog):
         self.a_edit = act("Bearbeiten", self.edit_hit, "F4")
         self.a_copy = act("Kopieren in die aktive Ansicht …", lambda: self.copy_move("copy"), "F5")
         self.a_move = act("Verschieben in die aktive Ansicht …", lambda: self.copy_move("move"), "F6")
-        self.a_trash = act("In den Papierkorb …", lambda: self._trash(self._selected_paths()), "Del", "F8")
+        self.a_trash = act("In den Papierkorb …", lambda: self._remove(self._selected_paths(), False), "Del", "F8")
+        self.a_delete = act("Endgültig löschen …", lambda: self._remove(self._selected_paths(), True), "Alt+Del")
         self.a_props = act("Eigenschaften", self.properties, "Alt+Return")
         self.a_name = act("Kopiere Name", lambda: self.copy_text("name"), "Ctrl+Shift+N")
         self.a_full = act("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C")
@@ -644,6 +645,7 @@ class SearchDialog(QDialog):
             m.addAction(self.a_copy)
             m.addAction(self.a_move)
         m.addAction(self.a_trash)
+        m.addAction(self.a_delete)
         m.addSeparator()
         m.addAction(self.a_name)
         m.addAction(self.a_full)
@@ -654,11 +656,17 @@ class SearchDialog(QDialog):
         m.addAction(self.a_props)
         m.exec(self.results.viewport().mapToGlobal(pos))
 
-    def _trash(self, paths):
+    def _remove(self, paths, permanent):
+        """Entf/F8: in den Papierkorb, Alt+Entf: endgültig löschen – wie in der Dateiansicht. Gelöschte
+        Treffer verschwinden danach aus der Liste."""
         if not paths:
             return
         what = native(paths[0]) if len(paths) == 1 else f"{len(paths)} Elemente"
-        if QMessageBox.question(self, self.windowTitle(), f"{what} in den Papierkorb verschieben?") \
-                != QMessageBox.Yes:
+        if permanent:
+            q = f"{what} endgültig löschen?\nDies kann nicht rückgängig gemacht werden!"
+        else:
+            q = f"{what} in den Papierkorb verschieben?"
+        if QMessageBox.question(self, self.windowTitle(), q) != QMessageBox.Yes:
             return
-        self.win._start("trash", [(clean(p), None) for p in paths], False, on_done=self._prune)
+        self.win._start("delete" if permanent else "trash", [(clean(p), None) for p in paths], False,
+                        on_done=self._prune)

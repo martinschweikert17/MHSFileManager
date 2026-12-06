@@ -1709,7 +1709,7 @@ def _search_junctions():
     assert [os.path.basename(h.path) for h in hits] == ["tot"] and hits[0].target, hits
 
 
-@check("Suchfenster: Alt+F7, suchen, Treffer zeigen, Doubletten")
+@check("Suchfenster: Alt+F7, suchen, Treffer zeigen, Doubletten, endgültig löschen")
 def _search_ui():
     import mhsfm.app as appmod
     base = os.path.join(tmp, "suche")
@@ -1838,6 +1838,43 @@ def _search_ui():
         os.path.expanduser("~") + os.sep) else appmod.native(picked)
     assert d.exclude.text() == f".git; {shown}", d.exclude.text()
     d.exclude.setText("")
+    # Links ins Leere finden und mit Alt+Entf endgültig löschen: verschwinden von der Platte und aus der Liste
+    dead = os.path.join(tmp, "suche-tot")
+    os.makedirs(dead)
+    try:
+        os.symlink(os.path.join(dead, "fehlt.txt"), os.path.join(dead, "tot.txt"))
+    except (OSError, NotImplementedError) as e:  # Windows ohne Entwicklermodus/Adminrechte
+        print("      Löschen übersprungen, kein symbolischer Link möglich:", e)
+    else:
+        d.root.setText(dead)
+        d.name.setText("")
+        d.broken.setChecked(True)
+        d.start()
+        for _ in range(100):
+            if d.worker is None:
+                break
+            wait(50)
+        assert [os.path.basename(i.hit.path) for i in d._items()] == ["tot.txt"]
+        asked = []
+        orig_q = SU.QMessageBox.question
+        SU.QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or SU.QMessageBox.Yes)
+        try:
+            d.activateWindow()
+            d.results.setFocus()
+            d.results.setCurrentItem(d._items()[0])
+            d._items()[0].setSelected(True)
+            wait(100)
+            QTest.keyClick(d.results, Qt.Key_Delete, Qt.AltModifier)
+            for _ in range(100):
+                if not os.path.lexists(os.path.join(dead, "tot.txt")) and not d._items():
+                    break
+                wait(50)
+        finally:
+            SU.QMessageBox.question = orig_q
+        assert asked and "endgültig löschen" in asked[0], asked
+        assert not os.path.lexists(os.path.join(dead, "tot.txt")), "Link gelöscht"
+        assert not d._items(), "aus der Trefferliste entfernt"
+        d.broken.setChecked(False)
     d.close()
     w.close()
     w.deleteLater()
