@@ -1196,15 +1196,19 @@ def _dot_hidden():
         wait(100)
 
 
-@check("Symbolischer Link ins Leere: rot, ohne Größe, eigener Typ")
+@check("Symbolische Links: Pfeil vor dem Typ; ins Leere: rot, ohne Größe, eigener Typ")
 def _broken_link():
     import mhsfm.app as appmod
     from PySide6.QtCore import Qt
-    from mhsfm.panel import BROKEN_COLOR, BROKEN_TYPE
+    from mhsfm.panel import BROKEN_COLOR, BROKEN_TYPE, LINK_MARK
     d = os.path.join(tmp, "links")
-    os.makedirs(d)
+    os.makedirs(os.path.join(d, "unter"))
+    with open(os.path.join(d, "echt.txt"), "w") as f:
+        f.write("Text\n")
     try:
         os.symlink(os.path.join(d, "weg.txt"), os.path.join(d, "kaputt.txt"))
+        os.symlink(os.path.join(d, "echt.txt"), os.path.join(d, "zeiger.txt"))
+        os.symlink(os.path.join(d, "unter"), os.path.join(d, "unter-link"), target_is_directory=True)
     except (OSError, NotImplementedError) as e:  # Windows ohne Entwicklermodus/Adminrechte
         print("      übersprungen, kein symbolischer Link möglich:", e)
         return
@@ -1218,9 +1222,19 @@ def _broken_link():
           f"Python islink: {os.path.islink(os.path.join(d, 'kaputt.txt'))}")
     assert m.is_broken_link(i)
     assert m.data(i.siblingAtColumn(1)) is None
-    assert m.data(i.siblingAtColumn(2)) == BROKEN_TYPE
+    assert m.data(i.siblingAtColumn(2)) == LINK_MARK + BROKEN_TYPE
     assert m.data(i, Qt.ForegroundRole).name() == BROKEN_COLOR
     assert "weg.txt" in m.data(i, Qt.ToolTipRole)
+    # funktionierende Links: Typ des Ziels mit Pfeil davor, Ziel im Tooltip; das Original ohne Pfeil
+    real = m.data(m.index(os.path.join(d, "echt.txt")).siblingAtColumn(2))
+    link = m.index(os.path.join(d, "zeiger.txt")).siblingAtColumn(2)
+    sub = m.index(os.path.join(d, "unter-link")).siblingAtColumn(2)
+    print(f"      Typen: {real!r}, {m.data(link)!r}, {m.data(sub)!r}")
+    assert real and not real.startswith(LINK_MARK), real
+    assert m.data(link) == LINK_MARK + real, m.data(link)
+    assert m.data(sub) == LINK_MARK + "Verzeichnis", m.data(sub)
+    assert "echt.txt" in m.data(link, Qt.ToolTipRole), m.data(link, Qt.ToolTipRole)
+    assert m.data(m.index(os.path.join(d, "unter")).siblingAtColumn(2)) == "Verzeichnis"
     w.close()
     w.deleteLater()
     wait(100)

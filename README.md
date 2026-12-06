@@ -504,8 +504,11 @@ Selbst bauen: siehe [Installation](#installation).
 
   Sortieren nach *Typ* richtet sich weiter nach Qts eigener Typbezeichnung (aus der Endung). Auf
   Netzlaufwerken liest die Anzeige für jede sichtbare Datei deren Anfang über das Netz.
+- **Symbolische Links** (unter Windows auch Junctions) erkennt man am Pfeil vor dem Typ:
+  `→ PDF-Dokument`, `→ Verzeichnis`. Der Tooltip der Spalte *Typ* nennt das Ziel, etwa *Symbolischer Link
+  auf /home/<user>/Downloads/bericht.pdf*. Das Original selbst steht ohne Pfeil da.
 - **Symbolische Links ins Leere** (das Ziel wurde gelöscht, verschoben oder ist nicht eingehängt) erscheinen
-  rot, ohne Größe, mit dem Typ *Symbolischer Link auf gelöschte Datei* und dem Datum des Links selbst; der
+  rot, ohne Größe, mit dem Typ *→ Symbolischer Link auf gelöschte Datei* und dem Datum des Links selbst; der
   Tooltip nennt das fehlende Ziel. Beispiel: `ln -s ~/Downloads/bericht.pdf ~/Desktop/bericht.pdf`, danach
   `bericht.pdf` in Downloads löschen → der Link auf dem Desktop wird rot.
 - **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen

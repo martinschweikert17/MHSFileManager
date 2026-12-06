@@ -1448,6 +1448,7 @@ TYPE_COL = 2
 WARN_COLOR = "#d08000"
 BROKEN_COLOR = "#e03c3c"  # symbolischer Link, dessen Ziel nicht (mehr) existiert
 BROKEN_TYPE = "Symbolischer Link auf gelöschte Datei"
+LINK_MARK = "→ "  # vor dem Typ: Links sehen sonst aus wie das, worauf sie zeigen
 
 
 class DescFileModel(QFileSystemModel):
@@ -1502,7 +1503,7 @@ class DescFileModel(QFileSystemModel):
             if index.column() == 1:
                 return None
             if index.column() == TYPE_COL:
-                return BROKEN_TYPE
+                return LINK_MARK + BROKEN_TYPE
             if index.column() == 3:  # Qt kennt kein Datum (Ziel fehlt): das des Links selbst
                 try:
                     t = os.lstat(self.filePath(index.siblingAtColumn(0))).st_mtime
@@ -1514,24 +1515,26 @@ class DescFileModel(QFileSystemModel):
                 return self.description(index) or None
             return None
         if index.column() == TYPE_COL and role in (Qt.DisplayRole, Qt.ToolTipRole, Qt.ForegroundRole):
-            if role == Qt.DisplayRole:  # Qt: unter Windows Englisch („File Folder“, „Drive“), sonst „Ordner“
-                info = self.fileInfo(index.siblingAtColumn(0))
-                if IS_WIN and info.isRoot():
-                    return "Laufwerk"
-                if info.isDir():
-                    return "Verzeichnis"
+            info = self.fileInfo(index.siblingAtColumn(0))
+            link = info.isSymLink() or info.isJunction()
+            if role == Qt.DisplayRole:
+                text = self._type_text(index, info)
+                return LINK_MARK + text if link and text else text
             ft = self.file_type(index)
-            if ft is not None:
-                path = self.filePath(index)
-                if role == Qt.DisplayRole:
-                    return ft.label(path)
-                if role == Qt.ToolTipRole:
-                    w = ft.warning(path)
+            if role == Qt.ToolTipRole:
+                tip = ""
+                if ft is not None:
+                    w = ft.warning(self.filePath(index))
                     src = {"content": "aus dem Inhalt", "refined": "aus dem Inhalt, verfeinert durch die Endung",
                            "extension": "nur aus der Endung (Inhalt unbekannt)"}[ft.source]
-                    return f"{ft.comment()} ({ft.mime.name()}) – ermittelt {src}" + (f"\n\n⚠ {w}" if w else "")
-                if ft.mismatch or ft.executes:
-                    return QColor(WARN_COLOR)
+                    tip = f"{ft.comment()} ({ft.mime.name()}) – ermittelt {src}" + (f"\n\n⚠ {w}" if w else "")
+                if link:
+                    target = info.symLinkTarget() or info.junctionTarget()
+                    tip = f"Symbolischer Link auf {native(target) if target else '?'}" + (f"\n{tip}" if tip else "")
+                return tip or None
+            if role == Qt.ForegroundRole and ft is not None and (ft.mismatch or ft.executes):
+                return QColor(WARN_COLOR)
+            if ft is not None:
                 return None
         if role == Qt.ToolTipRole and index.column() == 0:
             d = self.description(index)
@@ -1541,6 +1544,18 @@ class DescFileModel(QFileSystemModel):
             if tip:
                 return f"{self.fileName(index)}\n{tip}"
         return super().data(index, role)
+
+    def _type_text(self, index, info):
+        """Inhalt der Spalte Typ ohne Link-Pfeil. Qt sagt unter Windows Englisch („File Folder“, „Drive“),
+        sonst „Ordner“."""
+        if IS_WIN and info.isRoot():
+            return "Laufwerk"
+        if info.isDir():
+            return "Verzeichnis"
+        ft = self.file_type(index)
+        if ft is not None:
+            return ft.label(self.filePath(index))
+        return super().data(index, Qt.DisplayRole)
 
     def is_broken_link(self, index):
         """Symbolischer Link, dessen Ziel nicht existiert (gelöscht, verschoben, nicht eingehängt)."""
