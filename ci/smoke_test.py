@@ -1566,7 +1566,7 @@ def _open_with_cwd():
     assert seen == [d], seen
 
 
-@check("Suche: Name, Muster, Regex, Typen, Inhalt, Alter, Größe, Datum, Links, Abbruch")
+@check("Suche: Name, Muster, Regex, Typen, nur Verzeichnisse, Inhalt, Alter, Größe, Datum, Links, Abbruch")
 def _search_core():
     import time as _t
     from mhsfm import search as S
@@ -1592,6 +1592,9 @@ def _search_core():
     assert names(name="*.jpg", part=False, subdirs=False) == []
     assert names(name=r"^IMG_\d+\.jpg$", regex=True) == ["Unter/tief/IMG_1234.jpg"]
     assert names(name="unter", case=False, part=False) == ["Unter"], "Ordner zählen ohne Dateibedingungen"
+    assert names(dirs_only=True) == ["Unter", "Unter/tief"], "nur Verzeichnisse (wie find -type d)"
+    assert names(dirs_only=True, name="t", case=False) == ["Unter", "Unter/tief"]
+    assert names(dirs_only=True, name="tief", part=False) == ["Unter/tief"]
     assert names(exts=S.TYPE_GROUPS["Dokumente"], case=False) == \
         ["Notiz.txt", "Rechnung_2026.pdf", "Unter/Kopie.txt", "Unter/tief/text.md", "rechnung-alt.PDF"]
     assert names(exts=S.extensions(".md, pdf")) == ["Rechnung_2026.pdf", "Unter/tief/text.md", "rechnung-alt.PDF"]
@@ -1799,6 +1802,27 @@ def _search_ui():
     assert d.tabs.tabText(d.special_index) == "Spezial ●" and not d.special_note_general.isHidden()
     d.broken.setChecked(False)
     assert d.tabs.tabText(d.special_index) == "Spezial" and d.special_note_advanced.isHidden()
+    # Nur Verzeichnisse: Endungen, Inhalt, Größe, Doubletten aus; schließt die Spezial-Suche aus
+    from mhsfm.search_ui import DIRS
+    d.exts.setText("pdf")
+    d.content.setText("Welt")
+    d.max_on.setChecked(True)
+    d.types.setCurrentIndex(d.types.findData(DIRS))
+    sp = d.spec()
+    assert sp.dirs_only and not sp.exts and not sp.content and sp.size_max is None and not sp.dupes, sp
+    assert not d.exts.isEnabled() and not d.content_box.isEnabled() and not d.broken.isEnabled()
+    assert not d.special_note_general.isHidden() and "Verzeichnissen" in d.special_note_general.text()
+    assert d.tabs.tabText(d.special_index) == "Spezial"
+    d.types.setCurrentIndex(0)
+    assert d.exts.isEnabled() and d.broken.isEnabled() and d.special_note_general.isHidden()
+    d.broken.setChecked(True)
+    assert not d.types.model().item(d.dirs_index).isEnabled()
+    assert "Spezial-Suche" in d.special_note_general.text()
+    d.broken.setChecked(False)
+    assert d.types.model().item(d.dirs_index).isEnabled()
+    d.exts.clear()
+    d.content.clear()
+    d.max_on.setChecked(False)
     # Ordner ausnehmen: Auswahl wird angehängt, doppelte nicht
     import mhsfm.search_ui as SU
     picked = os.path.join(base, "Unter")

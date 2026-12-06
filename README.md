@@ -612,6 +612,12 @@ Selbst bauen: siehe [Installation](#installation).
     sie so nicht aus.
   - **Dateitypen:** Gruppen (Bilder, Dokumente, Audio, Video, Archive, Quelltext) und/oder eigene
     Endungen, z.B. `pdf, odt`.
+  - **Verzeichnisse** zählen als Treffer, solange nur Name, Alter oder Datum gelten; mit einem Dateityp,
+    Suchtext, einer Größe oder Doubletten findet die Suche nur Dateien. **Nur Verzeichnisse** (unten in
+    der Auswahl *Dateitypen*) findet dagegen keine Dateien, wie `find -type d`. Name, Alter, Datum und
+    *Verzeichnisse ausnehmen* gelten weiter; Endungen, Inhalt, Größe und Doubletten sind solange grau,
+    ebenso die Spezial-Suche. Beispiel: Name `node_modules`, *Namensteil genügt* aus, *Nur Verzeichnisse*
+    → alle `node_modules` unter `~/src`.
   - **In Dateien suchen:** Wörter, `"Wortgruppen in Anführungszeichen"`; eines der Wörter (oder) oder
     alle (und), auf Wunsch nur ganze Wörter. Gesucht wird im Text der Datei als UTF-8.
   - **Erweitert:** Alter nach dem Änderungsdatum (*älter als* und/oder *nicht älter als*, Sekunden bis

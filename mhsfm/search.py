@@ -8,7 +8,7 @@ oder als regulärer Ausdruck. Dazu Dateitypen, Inhalt (Wörter, und/oder, ganze 
 Erzeugungs- und Änderungsdatum und Doubletten (gleicher Name, gleiche Größe, gleiche Prüfsumme).
 
 Alle Bedingungen müssen zutreffen. Ordner zählen nur als Treffer, solange keine Bedingung gilt,
-die nur Dateien haben (Typ, Inhalt, Größe, Doubletten).
+die nur Dateien haben (Typ, Inhalt, Größe, Doubletten). Mit dirs_only gibt es nur Ordner (wie find -type d).
 """
 import ctypes
 import fnmatch
@@ -75,6 +75,7 @@ class Spec:
     age_max: float = None  # nicht älter als (Sekunden); beide zusammen: Bereich
     exclude: tuple = ()  # auszunehmende Ordner: Namen/Muster (.git, node_*) oder Pfade (/timeshift, ~/tmp)
     broken_links: bool = False  # nur Symlinks, die ins Leere zeigen
+    dirs_only: bool = False  # nur Verzeichnisse (Dateitypen, Inhalt, Größe, Doubletten gelten dann nicht)
     size_min: int = None  # größer als (Bytes)
     size_max: int = None  # kleiner als (Bytes)
     created_after: float = None  # Zeitstempel
@@ -85,7 +86,7 @@ class Spec:
     now: float = field(default_factory=time.time)
 
     def files_only(self) -> bool:
-        if self.broken_links:
+        if self.broken_links or self.dirs_only:
             return False
         return bool(self.exts or self.content.strip() or self.size_min is not None or self.size_max is not None
                     or self.dupes)
@@ -398,6 +399,8 @@ class Searcher:
                     if files_only or s.broken_links:
                         continue
                 elif s.broken_links and not broken:
+                    continue
+                elif s.dirs_only:
                     continue
                 else:
                     self.stats["files"] += 1

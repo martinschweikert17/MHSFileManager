@@ -38,6 +38,8 @@ else:
     MOUNTS_TIP = ("Aus: wie „find -xdev“ – nur das Dateisystem des Startverzeichnisses.\n"
                   "Netzlaufwerke können eine Suche sehr langsam machen.")
 
+DIRS = "\x00dirs"  # Eintrag „Nur Verzeichnisse“ in der Auswahl Dateitypen
+
 
 class _Item(QTreeWidgetItem):
     """Sortiert Größe und Datum nach Zahl, nicht nach Text."""
@@ -96,6 +98,7 @@ class SearchDialog(QDialog):
         tabs.addTab(self._general_tab(), "Allgemein")
         tabs.addTab(self._advanced_tab(), "Erweitert")
         self.special_index = tabs.addTab(self._special_tab(), "Spezial")
+        self._update_filters()
 
         buttons = QHBoxLayout()
         self.b_start = QPushButton("Suchen")
@@ -177,7 +180,12 @@ class SearchDialog(QDialog):
         self.types.addItem("Alle Dateitypen", "")
         for g in S.TYPE_GROUPS:
             self.types.addItem(g, g)
-        self.types.setToolTip("\n".join(f"{g}: {' '.join(sorted(e))}" for g, e in S.TYPE_GROUPS.items()))
+        self.types.insertSeparator(self.types.count())
+        self.dirs_index = self.types.count()
+        self.types.addItem("Nur Verzeichnisse", DIRS)
+        self.types.setToolTip("\n".join(f"{g}: {' '.join(sorted(e))}" for g, e in S.TYPE_GROUPS.items())
+                              + "\nNur Verzeichnisse: keine Dateien (wie find -type d); Name und Datum gelten "
+                                "weiter, Endungen, Inhalt, Größe und Doubletten nicht")
         self.exts = QLineEdit(placeholderText="weitere Endungen, z.B. pdf, odt")
         row.addWidget(QLabel("Dateitypen:"))
         row.addWidget(self.types)
@@ -208,8 +216,8 @@ class SearchDialog(QDialog):
 
     @staticmethod
     def _special_note():
-        """Hinweis auf den anderen Tabs, warum Felder dort grau sind (sichtbar, solange Spezial gilt)."""
-        note = QLabel("● Inhalt, Größe und Doubletten: abgeschaltet wegen Spezial-Suche")
+        """Hinweis, warum Felder grau sind (sichtbar bei Spezial-Suche oder „Nur Verzeichnisse“)."""
+        note = QLabel()
         note.setStyleSheet("color: #b35c00")
         note.setVisible(False)
         return note
@@ -333,17 +341,26 @@ class SearchDialog(QDialog):
         hint.setStyleSheet("color: gray")
         lay.addWidget(hint)
         lay.addStretch(1)
-        # „nur Symlinks ins Leere“: Inhalt, Größe und Doubletten passen nicht dazu
-        for x in (self.content_box, self.dupes_box, self.min_on, self.max_on):
-            self.broken.toggled.connect(lambda on, x=x: x.setEnabled(not on))
-        self.broken.toggled.connect(self._special_marker)
+        self.broken.toggled.connect(self._update_filters)
+        self.types.currentIndexChanged.connect(self._update_filters)
         return w
 
-    def _special_marker(self, on):
-        """Spezial-Suche an: Tab „Spezial ●“ und Hinweise auf den anderen Tabs."""
-        self.tabs.setTabText(self.special_index, "Spezial ●" if on else "Spezial")
+    def _update_filters(self):
+        """„Nur Symlinks ins Leere“ und „Nur Verzeichnisse“: Inhalt, Größe und Doubletten passen zu beiden
+        nicht, Endungen nicht zu Verzeichnissen. Beide schließen sich aus. Ist eines an, zeigen der Tab
+        „Spezial ●“ bzw. die Hinweise auf den anderen Tabs, warum Felder grau sind."""
+        broken = self.broken.isChecked()
+        dirs = self.types.currentData() == DIRS
+        for x in (self.content_box, self.dupes_box, self.min_on, self.max_on):
+            x.setEnabled(not (broken or dirs))
+        self.exts.setEnabled(not dirs)
+        self.broken.setEnabled(not dirs)
+        self.types.model().item(self.dirs_index).setEnabled(not broken)
+        self.tabs.setTabText(self.special_index, "Spezial ●" if broken else "Spezial")
+        why = "Spezial-Suche" if broken else "Suche nach Verzeichnissen"
         for note in (self.special_note_general, self.special_note_advanced):
-            note.setVisible(on)
+            note.setText(f"● Inhalt, Größe und Doubletten: abgeschaltet wegen {why}")
+            note.setVisible(broken or dirs)
 
     def _pick_exclude(self):
         """Ordner per Dateiauswahl an „Ordner ausnehmen“ anhängen; die Liste bleibt von Hand änderbar."""
@@ -380,9 +397,12 @@ class SearchDialog(QDialog):
             self.regex.setChecked(S.looks_like_regex(text))
 
     def spec(self) -> S.Spec:
-        exts = S.extensions(self.exts.text())
-        if self.types.currentData():
+        broken = self.broken.isChecked()
+        dirs = self.types.currentData() == DIRS and not broken
+        exts = frozenset() if dirs else S.extensions(self.exts.text())
+        if self.types.currentData() in S.TYPE_GROUPS:
             exts |= S.TYPE_GROUPS[self.types.currentData()]
+        off = broken or dirs  # Inhalt, Größe, Doubletten gelten nicht
 
         def ts(on, edit):
             return edit.dateTime().toSecsSinceEpoch() if on.isChecked() else None
@@ -396,15 +416,15 @@ class SearchDialog(QDialog):
             root=os.path.expanduser(self.root.text().strip()), name=self.name.text(), case=self.case.isChecked(),
             part=self.part.isChecked(), regex=self.regex.isChecked(), subdirs=self.subdirs.isChecked(),
             follow_links=self.follow.isChecked(), cross_mounts=self.mounts.isChecked(), exts=exts,
-            content="" if self.broken.isChecked() else self.content.text(), content_all=self.all_words.isChecked(), whole_words=self.whole.isChecked(),
+            content="" if off else self.content.text(), content_all=self.all_words.isChecked(), whole_words=self.whole.isChecked(),
             age_min=age(self.age_min_on, self.age_min_n, self.age_min_unit),
             age_max=age(self.age_max_on, self.age_max_n, self.age_max_unit),
-            exclude=S.split_list(self.exclude.text()), broken_links=self.broken.isChecked(),
-            size_min=None if self.broken.isChecked() else size(self.min_on, self.min_n, self.min_unit),
-            size_max=None if self.broken.isChecked() else size(self.max_on, self.max_n, self.max_unit),
+            exclude=S.split_list(self.exclude.text()), broken_links=broken, dirs_only=dirs,
+            size_min=None if off else size(self.min_on, self.min_n, self.min_unit),
+            size_max=None if off else size(self.max_on, self.max_n, self.max_unit),
             created_after=ts(self.c_after_on, self.c_after), created_before=ts(self.c_before_on, self.c_before),
             modified_after=ts(self.m_after_on, self.m_after), modified_before=ts(self.m_before_on, self.m_before),
-            dupes=frozenset() if self.broken.isChecked() else frozenset(k for k, cb in (("name", self.d_name), ("size", self.d_size), ("hash", self.d_hash))
+            dupes=frozenset() if off else frozenset(k for k, cb in (("name", self.d_name), ("size", self.d_size), ("hash", self.d_hash))
                             if cb.isChecked()))
 
     def start(self):
