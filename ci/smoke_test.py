@@ -494,6 +494,28 @@ def _rename_hidden():
         p.set_path(d)
         wait(800)
         assert ".nohistory" not in names(), names()
+    # F2 je nach Auswahl: mehrere markiert → „Markierte umbenennen“, einer markiert → dieser (auch wenn der
+    # Cursor im Markierungsmodus woanders steht)
+    from PySide6.QtCore import QItemSelectionModel
+    from mhsfm.multirename import MultiRenameDialog
+    sm = p.view.selectionModel()
+    i_c, i_n = p.model.index(os.path.join(d, "C.dsl")), p.model.index(os.path.join(d, "neu.dsl"))
+    seen = []
+    orig = appmod.run_modal
+    appmod.run_modal = lambda dlg, *a: seen.append(dlg) and 0
+    try:
+        sm.select(i_c, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+        sm.select(i_n, QItemSelectionModel.Select | QItemSelectionModel.Rows)
+        w.a_rename.trigger()
+        assert len(seen) == 1 and isinstance(seen[0], MultiRenameDialog), seen
+        assert sorted(os.path.basename(x) for x in seen[0].paths) == ["C.dsl", "neu.dsl"]
+        sm.select(i_n, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+        sm.setCurrentIndex(i_c, QItemSelectionModel.NoUpdate)
+        w.a_rename.trigger()
+        assert isinstance(seen[1], QInputDialog) and seen[1].textValue() == "neu.dsl", seen[1:]
+    finally:
+        appmod.run_modal = orig
+    assert not [a for a in w.findChildren(type(w.a_rename)) if a.text().startswith("Markierte umbenennen")]
     w.set_auto_refresh(True)
     w.close()
     w.deleteLater()

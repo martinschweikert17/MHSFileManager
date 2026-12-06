@@ -495,9 +495,9 @@ class MainWindow(QMainWindow):
         self.a_compare = A("Markierte vergleichen", self.compare_marked, None, local=True)
         self.a_move_to = A("Verschieben ins andere Fenster", lambda: self.op_to_other("move"), "F6", local=True)
         self.a_mkdir = A("Neues Verzeichnis …", self.mkdir, "F7", S.SP_FileDialogNewFolder, local=True)
-        self.a_rename = A("Umbenennen …", self.rename, "F2", local=True)
+        # ein Eintrag: Name eingeben; mehrere markiert: Dialog „Markierte umbenennen“ (Shift+F2 wie früher)
+        self.a_rename = A("Umbenennen …", self.rename, ["F2", "Shift+F2"], local=True)
         self.a_duplicate = A("Duplizieren", self.duplicate, "Ctrl+Shift+D", local=True)
-        self.a_multi_rename = A("Markierte umbenennen …", self.multi_rename, "Shift+F2", local=True)
         self.a_trash = A("In den Papierkorb", lambda: self.delete(False), ["Del", "F8"], S.SP_TrashIcon,
                          local=True)
         self.a_view = A("Ansehen (interner Viewer)", self.view_selected, "F3", local=True)
@@ -531,7 +531,7 @@ class MainWindow(QMainWindow):
 
         mb = self.menuBar()
         m = mb.addMenu("&Datei")
-        for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename, self.a_multi_rename,
+        for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename,
                   self.a_duplicate, self.a_desc, self.a_copy_to, self.a_copy_newer, self.a_move_to, self.a_compare,
                   None, self.a_pack, self.a_unpack, None,
                   self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, self.a_claude, None, self.a_quit):
@@ -1367,7 +1367,17 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, APP_NAME, f"Verzeichnis konnte nicht angelegt werden:\n{e}")
 
     def rename(self):
-        path = self.active.current_path() if not self.tree.hasFocus() else (self.tree.selected_paths() or [None])[0]
+        """F2: Sind in der Dateiansicht mehrere Einträge markiert, der Dialog „Markierte umbenennen“; sonst
+        den einen markierten Eintrag (im Markierungsmodus kann der Cursor woanders stehen) bzw. den unter
+        dem Cursor umbenennen."""
+        if self.tree.hasFocus():
+            path = (self.tree.selected_paths() or [None])[0]
+        else:
+            marked = self.active.selected_paths()
+            if len(marked) > 1:
+                self.multi_rename()
+                return
+            path = marked[0] if marked else self.active.current_path()
         if not path:
             return
         old = os.path.basename(path)
@@ -1461,7 +1471,7 @@ class MainWindow(QMainWindow):
         rows = sorted(panel.view.selectionModel().selectedRows(0), key=lambda i: i.row())
         paths = [panel.model.filePath(i) for i in rows]
         if len(paths) < 2:
-            self.statusBar().showMessage("Bitte mindestens zwei Einträge markieren (sonst F2).", 4000)
+            self.statusBar().showMessage("Bitte mindestens zwei Einträge markieren.", 4000)
             return
         dlg = MultiRenameDialog(paths, self.settings, self)
         if not run_modal(dlg):
@@ -1515,9 +1525,7 @@ class MainWindow(QMainWindow):
                 m.addAction(self.a_compare)
             for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_copy_to,
                       self.a_copy_newer, self.a_move_to,
-                      self.a_pack, None, self.a_rename, self.a_multi_rename, self.a_trash, self.a_delete):
-                if a is self.a_multi_rename and len(panel.view.selectionModel().selectedRows(0)) < 2:
-                    continue  # nur bei mehreren markierten Einträgen
+                      self.a_pack, None, self.a_rename, self.a_trash, self.a_delete):
                 m.addSeparator() if a is None else m.addAction(a)
         else:
             if not panel.mark_mode:  # im Markierungsmodus bleiben die Markierungen stehen
@@ -2290,8 +2298,7 @@ Strg+Shift+O\tAusgabebereich ein/aus
 F5 / F6\tins andere Fenster kopieren (auch „nur neue und geänderte“) / verschieben
 Drag & Drop\tkopieren (mit Shift: verschieben)
 Strg+C / Strg+X / Strg+V\tZwischenablage
-F2\tumbenennen
-Shift+F2\tmarkierte Einträge umbenennen
+F2\tumbenennen (sind mehrere markiert: alle gemeinsam)
 Alt+Enter\tEigenschaften (unter Linux mit Zugriffsrechten)
 Alt+P / Alt+E\tArchiv erstellen / entpacken (auch Alt+F5 / Alt+F9; Enter öffnet ein Archiv)
 F7\tneues Verzeichnis

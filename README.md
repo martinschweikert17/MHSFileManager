@@ -182,7 +182,11 @@ Selbst bauen: siehe [Installation](#installation).
     cat descript.ion                                           # Ausweichdatei (falls vorhanden)
     ```
 
-- **Markierte umbenennen** (Shift+F2, Kontextmenü bei mindestens zwei markierten Einträgen, *Datei*):
+- **Umbenennen** (F2, Kontextmenü, *Datei*): Ist ein Eintrag markiert (oder keiner), fragt ein kleines
+  Fenster nach dem neuen Namen; der Name ohne Endung ist schon ausgewählt. Sind mehrere markiert, öffnet
+  derselbe Befehl den Dialog **Markierte umbenennen** – einen eigenen Menüpunkt dafür gibt es nicht mehr.
+  Im Markierungsmodus zählt die Markierung, nicht die Zeile, auf der der Cursor gerade steht.
+- **Markierte umbenennen** (F2 bei mindestens zwei markierten Einträgen):
   - Liste mit altem und neuem Namen; ein grünes Häkchen heißt „wird umbenannt“, ein rotes Symbol zeigt
     einen Konflikt (Name doppelt, Datei existiert schon, unzulässige Zeichen) – dann ist *Umbenennen*
     gesperrt, der Grund steht im Tooltip und unter der Vorschau.
@@ -1011,8 +1015,7 @@ lässt er sich mit Strg+Shift+C.
 | Strg+H | versteckte Dateien ein/aus |
 | F5 / F6 | ins andere Fenster kopieren / verschieben |
 | Strg+C / Strg+X / Strg+V | Zwischenablage |
-| F2 | umbenennen |
-| Shift+F2 | markierte umbenennen |
+| F2 (auch Shift+F2) | umbenennen; sind mehrere markiert, alle gemeinsam (*Markierte umbenennen*) |
 | Alt+Enter | Eigenschaften |
 | Alt+P (Alt+F5) | Archiv aus der Auswahl erstellen |
 | Alt+E (Alt+F9) | Archiv entpacken |
