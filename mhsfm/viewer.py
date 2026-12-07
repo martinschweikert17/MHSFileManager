@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QFontDatabase, QImageReader, QKeySequence, QPixmap, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
                                QScrollArea, QStackedWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
+from .i18n import _
 
 TEXT_LIMIT = 32 * 1024 * 1024   # Text: höchstens so viel lesen
 HEX_LIMIT = 2 * 1024 * 1024     # Hex: höchstens so viel anzeigen
@@ -130,19 +131,19 @@ class Viewer(QMainWindow):
         self.stack.addWidget(self.image)
 
         # Suchleiste
-        self.find_edit = QLineEdit(placeholderText="Suchen …")
+        self.find_edit = QLineEdit(placeholderText=_("Suchen …"))
         self.find_edit.returnPressed.connect(lambda: self.find(False))
-        self.find_case = QCheckBox("Groß/klein")
+        self.find_case = QCheckBox(_("Groß/klein"))
         self.find_info = QLabel()
         close_btn = QToolButton(text="✕")
         close_btn.clicked.connect(self._hide_find)
         fb = QHBoxLayout()
         fb.setContentsMargins(2, 2, 2, 2)
-        fb.addWidget(QLabel("Suchen:"))
+        fb.addWidget(QLabel(_("Suchen:")))
         fb.addWidget(self.find_edit, 1)
         for text, back in (("▲", True), ("▼", False)):
             b = QToolButton(text=text)
-            b.clicked.connect(lambda _=False, back=back: self.find(back))
+            b.clicked.connect(lambda _c=False, back=back: self.find(back))
             fb.addWidget(b)
         fb.addWidget(self.find_case)
         fb.addWidget(self.find_info)
@@ -174,14 +175,14 @@ class Viewer(QMainWindow):
 
     def _build_menu(self):
         mb = self.menuBar()
-        m = mb.addMenu("&Datei")
-        self.a_next = self._act(m, "Nächste Datei", lambda: self.step(1), ["Right", "Down", "Space", "N", "Alt+Right"])
-        self.a_prev = self._act(m, "Vorige Datei", lambda: self.step(-1), ["Left", "Up", "Backspace", "P", "Alt+Left"])
-        tb = QToolBar("Blättern")
+        m = mb.addMenu(_("&Datei"))
+        self.a_next = self._act(m, _("Nächste Datei"), lambda: self.step(1), ["Right", "Down", "Space", "N", "Alt+Right"])
+        self.a_prev = self._act(m, _("Vorige Datei"), lambda: self.step(-1), ["Left", "Up", "Backspace", "P", "Alt+Left"])
+        tb = QToolBar(_("Blättern"))
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonTextOnly)
-        self.a_prev.setIconText("◀ Vorige")
-        self.a_next.setIconText("Nächste ▶")
+        self.a_prev.setIconText(_("◀ Vorige"))
+        self.a_next.setIconText(_("Nächste ▶"))
         tb.addAction(self.a_prev)
         tb.addAction(self.a_next)
         self.pos_label = QLabel()
@@ -189,20 +190,20 @@ class Viewer(QMainWindow):
         tb.addWidget(self.pos_label)
         self.addToolBar(tb)
         m.addSeparator()
-        self._act(m, "Schließen", self._escape, ["Esc", "Q"])
-        m = mb.addMenu("&Ansicht")
-        self.a_text = self._act(m, "Text", lambda: self.set_mode("text"), ["1"], True)
-        self.a_hex = self._act(m, "Hex", lambda: self.set_mode("hex"), ["2"], True)
-        self.a_img = self._act(m, "Bild", lambda: self.set_mode("image"), ["3"], True)
+        self._act(m, _("Schließen"), self._escape, ["Esc", "Q"])
+        m = mb.addMenu(_("&Ansicht"))
+        self.a_text = self._act(m, _("Text"), lambda: self.set_mode("text"), ["1"], True)
+        self.a_hex = self._act(m, _("Hex"), lambda: self.set_mode("hex"), ["2"], True)
+        self.a_img = self._act(m, _("Bild"), lambda: self.set_mode("image"), ["3"], True)
         m.addSeparator()
-        self.a_wrap = self._act(m, "Zeilenumbruch", self.toggle_wrap, ["W"], True)
-        self._act(m, "Größer", lambda: self.zoom(1), ["+", "Ctrl++", "Ctrl+="])
-        self._act(m, "Kleiner", lambda: self.zoom(-1), ["-", "Ctrl+-"])
-        self._act(m, "Originalgröße / Einpassen", lambda: self.zoom(0), ["0", "Ctrl+0"])
-        m = mb.addMenu("&Suchen")
-        self._act(m, "Suchen …", self._show_find, ["Ctrl+F", "/"])
-        self._act(m, "Weitersuchen", lambda: self.find(False), ["F3"])
-        self._act(m, "Rückwärts suchen", lambda: self.find(True), ["Shift+F3"])
+        self.a_wrap = self._act(m, _("Zeilenumbruch"), self.toggle_wrap, ["W"], True)
+        self._act(m, _("Größer"), lambda: self.zoom(1), ["+", "Ctrl++", "Ctrl+="])
+        self._act(m, _("Kleiner"), lambda: self.zoom(-1), ["-", "Ctrl+-"])
+        self._act(m, _("Originalgröße / Einpassen"), lambda: self.zoom(0), ["0", "Ctrl+0"])
+        m = mb.addMenu(_("&Suchen"))
+        self._act(m, _("Suchen …"), self._show_find, ["Ctrl+F", "/"])
+        self._act(m, _("Weitersuchen"), lambda: self.find(False), ["F3"])
+        self._act(m, _("Rückwärts suchen"), lambda: self.find(True), ["Shift+F3"])
 
     def _escape(self):
         if self.find_bar.isVisible():
@@ -219,7 +220,7 @@ class Viewer(QMainWindow):
                 self.data = f.read(TEXT_LIMIT)
         except OSError as e:
             self.data = b""
-            self.text.setPlainText(f"Datei kann nicht gelesen werden:\n{e}")
+            self.text.setPlainText(_("Datei kann nicht gelesen werden:\n{e}").format(e=e))
             self.set_mode("text", render=False)
             self.info.setText(path)
             return
@@ -253,18 +254,18 @@ class Viewer(QMainWindow):
         if mode == "image":
             self.image.set_pixmap(self.pix)
             self.stack.setCurrentWidget(self.image)
-            extra = f"{self.pix.width()} × {self.pix.height()} Pixel"
+            extra = _("{w} × {h} Pixel").format(w=self.pix.width(), h=self.pix.height())
         elif render:
             self.stack.setCurrentWidget(self.text)
             if mode == "hex":
                 self.text.setPlainText(hexdump(self.data[:HEX_LIMIT]))
-                extra = "Hex" + (f" – nur die ersten {human(HEX_LIMIT)}" if len(self.data) > HEX_LIMIT
+                extra = _("Hex") + (_(" – nur die ersten {size}").format(size=human(HEX_LIMIT)) if len(self.data) > HEX_LIMIT
                                  or self.truncated else "")
             else:
                 txt, enc = decode(self.data, self.truncated)
                 self.text.setPlainText(txt)
-                extra = enc + (f" – nur die ersten {human(len(self.data))}" if self.truncated else "")
-        self.setWindowTitle(f"{os.path.basename(self.path)} – Viewer")
+                extra = enc + (_(" – nur die ersten {size}").format(size=human(len(self.data))) if self.truncated else "")
+        self.setWindowTitle(_("{name} – Viewer").format(name=os.path.basename(self.path)))
         self.info.setText(f"{human(self.size)}   |   {extra}   |   {self.path}")
 
     def _order(self):
@@ -298,12 +299,13 @@ class Viewer(QMainWindow):
 
     def _update_position(self):
         pool = self.marked if self.marked is not None else self._order()
-        what = "markierte Dateien" if self.marked is not None else "Dateien"
+        marked = self.marked is not None
         if self.path in pool:
-            self.pos_label.setText(f"{pool.index(self.path) + 1} / {len(pool)} {what}")
+            self.pos_label.setText((_("{i} / {n} markierte Dateien") if marked else _("{i} / {n} Dateien")).format(
+                i=pool.index(self.path) + 1, n=len(pool)))
         else:
-            self.pos_label.setText(f"{len(pool)} {what}" + (" (diese ist nicht markiert)"
-                                                            if self.marked is not None else ""))
+            self.pos_label.setText(_("{n} markierte Dateien (diese ist nicht markiert)").format(n=len(pool)) if marked
+                                   else _("{n} Dateien").format(n=len(pool)))
         self.a_prev.setEnabled(bool(self._targets(-1)))
         self.a_next.setEnabled(bool(self._targets(1)))
 
@@ -353,4 +355,4 @@ class Viewer(QMainWindow):
         cur = self.text.textCursor()
         cur.movePosition(QTextCursor.End if backward else QTextCursor.Start)
         self.text.setTextCursor(cur)
-        self.find_info.setText("nicht gefunden" if not self.text.find(term, flags) else "(umgebrochen)")
+        self.find_info.setText(_("nicht gefunden") if not self.text.find(term, flags) else _("(umgebrochen)"))

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QMessageBox, QP
 
 from .cmdline import split_command
 from .viewer import decode, looks_binary
+from .i18n import _
 
 IS_WIN = sys.platform.startswith("win")
 DEFAULT_CMD = "" if IS_WIN else "diff -u"
@@ -120,34 +121,33 @@ class _Run(QObject):
         if out:
             DiffWindow(decode(out)[0], self.title, self.parent_widget).show()
         elif code > 1 and err:  # diff: 0 gleich, 1 verschieden, 2 Fehler
-            QMessageBox.warning(self.parent_widget, "Vergleichen", err)
+            QMessageBox.warning(self.parent_widget, _("Vergleichen"), err)
         self.deleteLater()
 
     def _error(self, error):
         if error == QProcess.FailedToStart:
-            QMessageBox.warning(self.parent_widget, "Vergleichen",
-                                f"Das Vergleichsprogramm „{self.proc.program()}“ ließ sich nicht starten.\n"
-                                "Einstellen unter Optionen → Einstellungen → Programme.")
+            QMessageBox.warning(self.parent_widget, _("Vergleichen"),
+                                _("Das Vergleichsprogramm „{program}“ ließ sich nicht starten.\nEinstellen unter Optionen → Einstellungen → Programme.").format(program=self.proc.program()))
             self.deleteLater()
 
 
 def compare(a, b, settings, parent, label_a=None, label_b=None):
     """Unterschiede zwischen a (links, „-“) und b (rechts, „+“) zeigen. label_*: Namen für Titel und Kopfzeilen."""
     label_a, label_b = label_a or a, label_b or b
-    title = f"Vergleich: {label_a}  ↔  {label_b}"
+    title = _("Vergleich: {a}  ↔  {b}").format(a=label_a, b=label_b)
     try:
         if filecmp.cmp(a, b, shallow=False):
-            QMessageBox.information(parent, "Vergleichen", f"Die Dateien sind gleich:\n{label_a}\n{label_b}")
+            QMessageBox.information(parent, _("Vergleichen"), _("Die Dateien sind gleich:\n{label_a}\n{label_b}").format(label_a=label_a, label_b=label_b))
             return
     except OSError as e:
-        QMessageBox.warning(parent, "Vergleichen", f"{e.filename}: {e.strerror or e}")
+        QMessageBox.warning(parent, _("Vergleichen"), f"{e.filename}: {e.strerror or e}")
         return
     cmd = diff_command(settings)
     if not cmd:
         try:
             text = builtin_diff(a, b, label_a, label_b)
         except OSError as e:
-            QMessageBox.warning(parent, "Vergleichen", f"{e.filename}: {e.strerror or e}")
+            QMessageBox.warning(parent, _("Vergleichen"), f"{e.filename}: {e.strerror or e}")
             return
         DiffWindow(text, title, parent).show()
         return

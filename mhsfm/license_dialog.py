@@ -3,12 +3,13 @@ from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QPlainTextEdit, QTabWidget, QVBoxLayout
 
 from . import APP_NAME, licenses
+from .i18n import _
 
 
 class LicensesDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Lizenzen")
+        self.setWindowTitle(_("Lizenzen"))
         self.resize(760, 600)
         self.tabs = QTabWidget()
         font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
@@ -16,10 +17,10 @@ class LicensesDialog(QDialog):
             (APP_NAME + " (MIT)", licenses.own_license()),
             ("Qt / PySide6 (LGPL-3.0)", licenses.qt_notice() + "\n\n" + licenses.lgpl()),
             ("GPL-3.0", licenses.gpl()),
-            ("Weitere Bibliotheken", licenses.third_party()),
+            (_("Weitere Bibliotheken"), licenses.third_party()),
         ]
         for title, text in pages:
-            edit = QPlainTextEdit(text or "(Lizenztext nicht gefunden)")
+            edit = QPlainTextEdit(text or _("(Lizenztext nicht gefunden)"))
             edit.setReadOnly(True)
             edit.setFont(font)
             edit.setLineWrapMode(QPlainTextEdit.NoWrap)

@@ -11,7 +11,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths-ignore: ["README.md", ".idea/**"]
+    paths-ignore: ["README.md", "README.de.md", ".idea/**"]
   pull_request:
   workflow_dispatch:
 
@@ -94,6 +94,9 @@ jobs:
           Get-ChildItem "${env:ProgramFiles}\SSHFS-Win\bin" -ErrorAction SilentlyContinue | Select-Object -First 3
           "MHSFM_SFTP_USER=mhssftp" >> $env:GITHUB_ENV
           "MHSFM_SFTP_PW=$pw" >> $env:GITHUB_ENV
+
+      - name: Übersetzungen prüfen (vollständig, Platzhalter)
+        run: python ci/i18n_check.py
 
       - name: Funktionstest (Fenster, Ausgabe, Archive, Schlüsselbund, Netzwerk-API)
         run: python ci/smoke_test.py

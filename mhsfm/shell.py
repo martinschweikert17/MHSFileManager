@@ -13,6 +13,7 @@ from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, Signal
 from PySide6.QtGui import QFontDatabase, QTextCursor
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QToolButton,
                                QVBoxLayout, QWidget)
+from .i18n import _
 
 IS_WIN = sys.platform.startswith("win")
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r(?!\n)")
@@ -60,7 +61,7 @@ class ShellWidget(QWidget):
         self.prompt.setMaximumWidth(380)
         self.input = HistoryLineEdit()
         self.input.setFont(font)
-        self.input.setPlaceholderText("Befehl eingeben … (cd wechselt auch die Dateiansicht)")
+        self.input.setPlaceholderText(_("Befehl eingeben … (cd wechselt auch die Dateiansicht)"))
         self.input.returnPressed.connect(self._on_enter)
 
         def btn(text, tip, slot):
@@ -68,14 +69,14 @@ class ShellWidget(QWidget):
             b.clicked.connect(slot)
             return b
 
-        self.stop_btn = btn("Stopp", "Laufenden Befehl abbrechen (Strg+C)", self.stop)
+        self.stop_btn = btn(_("Stopp"), _("Laufenden Befehl abbrechen (Strg+C)"), self.stop)
         self.stop_btn.setEnabled(False)
         row = QHBoxLayout()
         row.addWidget(self.prompt)
         row.addWidget(self.input, 1)
         row.addWidget(self.stop_btn)
-        row.addWidget(btn("Leeren", "Ausgabe leeren", self.output.clear))
-        row.addWidget(btn("Terminal", "Externes Terminal im aktuellen Verzeichnis öffnen",
+        row.addWidget(btn(_("Leeren"), _("Ausgabe leeren"), self.output.clear))
+        row.addWidget(btn(_("Terminal"), _("Externes Terminal im aktuellen Verzeichnis öffnen"),
                           self.externalRequested.emit))
         lay = QVBoxLayout(self)
         lay.setContentsMargins(2, 2, 2, 2)
@@ -151,7 +152,7 @@ class ShellWidget(QWidget):
             self.set_cwd(target)
             self.cdRequested.emit(target)
         else:
-            self._append(f"cd: {arg}: Verzeichnis nicht gefunden\n")
+            self._append(_("cd: {arg}: Verzeichnis nicht gefunden\n").format(arg=arg))
 
     def _enc(self):
         try:
@@ -194,7 +195,7 @@ class ShellWidget(QWidget):
 
     def _error(self, err):
         if err == QProcess.FailedToStart:
-            self._append("Fehler: Shell konnte nicht gestartet werden.\n")
+            self._append(_("Fehler: Shell konnte nicht gestartet werden.\n"))
             self._cleanup()
 
     def _cleanup(self):

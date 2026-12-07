@@ -10,36 +10,37 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from .remote import (SCHEMES, build_url, connection_title, forget_password, keyring_available, list_shares,
                      load_password, saved_password, secret_id, store_password, uses_password)
+from .i18n import _
 
 _HINTS = {
-    "smb": "Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
-           "Freigabe z.B. „home“ oder „photo“, Benutzer = DSM-Benutzer.",
-    "sftp": "Server mit SSH-Zugang (z.B. Webserver). Pfad = Startverzeichnis, z.B. „var/www“; leer = /. "
-            "Bei Synology SFTP erst unter Systemsteuerung → Dateidienste → FTP einschalten.",
-    "ftp": "Unverschlüsselt – Passwort und Daten gehen im Klartext übers Netz. Wenn möglich FTPS oder SFTP nehmen.",
-    "ftps": "FTP mit TLS-Verschlüsselung (explizit, Port 21).",
-    "davs": "WebDAV über HTTPS, z.B. Nextcloud: Pfad „remote.php/dav/files/BENUTZER“.",
-    "dav": "Unverschlüsselt – nur im eigenen Netz verwenden.",
-    "ssh": "Öffnet ein Terminal mit einer Shell auf dem Server (Befehl „ssh“). Pfad = Startverzeichnis, "
+    "smb": _("Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
+           "Freigabe z.B. „home“ oder „photo“, Benutzer = DSM-Benutzer."),
+    "sftp": _("Server mit SSH-Zugang (z.B. Webserver). Pfad = Startverzeichnis, z.B. „var/www“; leer = /. "
+            "Bei Synology SFTP erst unter Systemsteuerung → Dateidienste → FTP einschalten."),
+    "ftp": _("Unverschlüsselt – Passwort und Daten gehen im Klartext übers Netz. Wenn möglich FTPS oder SFTP nehmen."),
+    "ftps": _("FTP mit TLS-Verschlüsselung (explizit, Port 21)."),
+    "davs": _("WebDAV über HTTPS, z.B. Nextcloud: Pfad „remote.php/dav/files/BENUTZER“."),
+    "dav": _("Unverschlüsselt – nur im eigenen Netz verwenden."),
+    "ssh": _("Öffnet ein Terminal mit einer Shell auf dem Server (Befehl „ssh“). Pfad = Startverzeichnis, "
            "z.B. „/var/www“ oder „~/htdocs“; leer = Home-Verzeichnis. Das Passwort bzw. die Passphrase fragt ssh "
-           "im Terminal ab; Hosts aus ~/.ssh/config gehen auch (Server = Name hinter „Host“, Rest leer).",
-    "nfs": "NFS-Export, Pfad = exportiertes Verzeichnis (z.B. volume1/daten). Kein Passwort, Zugriff per IP-Freigabe.",
+           "im Terminal ab; Hosts aus ~/.ssh/config gehen auch (Server = Name hinter „Host“, Rest leer)."),
+    "nfs": _("NFS-Export, Pfad = exportiertes Verzeichnis (z.B. volume1/daten). Kein Passwort, Zugriff per IP-Freigabe."),
 }
 
 
 IS_WIN = sys.platform.startswith("win")
 if IS_WIN:
     _HINTS.update({
-        "smb": "Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
+        "smb": _("Synology: SMB ist standardmäßig eingeschaltet. Server = Name oder IP-Adresse der DiskStation, "
                "Freigabe z.B. „home“, Benutzer = DSM-Benutzer. Ohne Benutzer meldet sich Windows mit dem eigenen "
-               "Konto an. Der Port lässt sich unter Windows nicht ändern.",
-        "davs": "Nutzt den Windows-Dienst „WebClient“ (muss laufen). Nextcloud: Pfad „remote.php/dav/files/BENUTZER“. "
-                "Windows begrenzt WebDAV-Dateien ab Werk auf 50 MB.",
-        "dav": "Unverschlüsselt – Windows erlaubt dabei ab Werk keine Anmeldung mit Passwort; besser HTTPS. "
-               "Nutzt den Dienst „WebClient“.",
-        "sftp": "Braucht das kostenlose SSHFS-Win mit WinFsp (winget install SSHFS-Win.SSHFS-Win). Server mit "
+               "Konto an. Der Port lässt sich unter Windows nicht ändern."),
+        "davs": _("Nutzt den Windows-Dienst „WebClient“ (muss laufen). Nextcloud: Pfad „remote.php/dav/files/BENUTZER“. "
+                "Windows begrenzt WebDAV-Dateien ab Werk auf 50 MB."),
+        "dav": _("Unverschlüsselt – Windows erlaubt dabei ab Werk keine Anmeldung mit Passwort; besser HTTPS. "
+               "Nutzt den Dienst „WebClient“."),
+        "sftp": _("Braucht das kostenlose SSHFS-Win mit WinFsp (winget install SSHFS-Win.SSHFS-Win). Server mit "
                 "SSH-Zugang, z.B. Webserver; Benutzer ist nötig. Pfad = Startverzeichnis ab /, z.B. „var/www“; "
-                "leer = /. Erreichbar dann als \\\\sshfs.r\\benutzer@server\\pfad.",
+                "leer = /. Erreichbar dann als \\\\sshfs.r\\benutzer@server\\pfad."),
     })
 
 
@@ -57,23 +58,23 @@ def fetch_shares(parent, conn):
         if shares:
             return shares, password
         if not auth:
-            QMessageBox.warning(parent, conn.get("name") or "Freigaben",
-                                f"Die Freigaben von {host} konnten nicht abgerufen werden.\n\n{err}")
+            QMessageBox.warning(parent, conn.get("name") or _("Freigaben"),
+                                _("Die Freigaben von {host} konnten nicht abgerufen werden.\n\n{err}").format(host=host, err=err))
             return [], None
         if stored is not None:  # erst das gespeicherte Passwort versuchen
             password, stored = stored, None
             continue
         who = f"{user}@{host}" if user else host
-        text = (f"Anmeldung fehlgeschlagen. Passwort für {who} erneut eingeben:" if password is not None
-                else f"{host} zeigt die Freigaben nur nach Anmeldung.\nPasswort für {who}:")
-        pw, ok = QInputDialog.getText(parent, conn.get("name") or "Freigaben", text, QLineEdit.Password)
+        text = (_("Anmeldung fehlgeschlagen. Passwort für {who} erneut eingeben:").format(who=who) if password is not None
+                else _("{host} zeigt die Freigaben nur nach Anmeldung.\nPasswort für {who}:").format(host=host, who=who))
+        pw, ok = QInputDialog.getText(parent, conn.get("name") or _("Freigaben"), text, QLineEdit.Password)
         if not ok:
             return [], None
         password = pw
 
 
 def new_connection():
-    return {"name": "Neue Verbindung", "scheme": "smb", "host": "", "port": 0, "path": "", "user": "",
+    return {"name": _("Neue Verbindung"), "scheme": "smb", "host": "", "port": 0, "path": "", "user": "",
             "domain": "", "anonymous": False, "save_password": False}
 
 
@@ -100,7 +101,7 @@ class ConnectionsDialog(QDialog):
 
     def __init__(self, connections, parent=None, select=None):
         super().__init__(parent)
-        self.setWindowTitle("Netzwerkverbindungen")
+        self.setWindowTitle(_("Netzwerkverbindungen"))
         self.conns = copy.deepcopy(connections)
         self.original = copy.deepcopy(connections)
         self.result_connect = None
@@ -108,9 +109,9 @@ class ConnectionsDialog(QDialog):
 
         self.list = QListWidget()
         self.list.currentRowChanged.connect(self._load)
-        b_new = QPushButton("Neu")
+        b_new = QPushButton(_("Neu"))
         b_new.clicked.connect(self._new)
-        b_del = QPushButton("Löschen")
+        b_del = QPushButton(_("Löschen"))
         b_del.clicked.connect(self._delete)
         left = QVBoxLayout()
         left.addWidget(self.list, 1)
@@ -126,48 +127,48 @@ class ConnectionsDialog(QDialog):
         for s, title, _port in SCHEMES:
             self.scheme.addItem(title, s)
         self.host = QLineEdit()
-        self.host.setPlaceholderText("z.B. diskstation, 192.168.1.20 oder www.example.com")
+        self.host.setPlaceholderText(_("z.B. diskstation, 192.168.1.20 oder www.example.com"))
         self.port = QSpinBox(minimum=0, maximum=65535)
-        self.port.setSpecialValueText("Standard")
-        self.path_label = QLabel("Freigabe/Pfad:")
+        self.port.setSpecialValueText(_("Standard"))
+        self.path_label = QLabel(_("Freigabe/Pfad:"))
         self.path = QLineEdit()
         self.user = QLineEdit()
         self.domain = QLineEdit()
-        self.domain.setPlaceholderText("meist leer")
-        self.domain_label = QLabel("Domäne:")
-        self.anonymous = QCheckBox("Anonym anmelden (ohne Benutzer und Passwort)")
+        self.domain.setPlaceholderText(_("meist leer"))
+        self.domain_label = QLabel(_("Domäne:"))
+        self.anonymous = QCheckBox(_("Anonym anmelden (ohne Benutzer und Passwort)"))
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.Password)
         self.password.textEdited.connect(self._password_edited)
-        self.save_pw = QCheckBox("Passwort im Schlüsselbund speichern")
-        self.save_pw.setToolTip("Verschlüsselt im Schlüsselbund des Systems (GNOME-Schlüsselbund, KWallet bzw. "
+        self.save_pw = QCheckBox(_("Passwort im Schlüsselbund speichern"))
+        self.save_pw.setToolTip(_("Verschlüsselt im Schlüsselbund des Systems (GNOME-Schlüsselbund, KWallet bzw. "
                                 "Windows-Anmeldeinformationen), nicht in der Konfigurationsdatei.\n"
-                                "Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort.")
+                                "Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort."))
         self._keyring = keyring_available()
         if not self._keyring:
             self.save_pw.setEnabled(False)
-            self.save_pw.setToolTip("Kein Schlüsselbund verfügbar – das Passwort wird beim Verbinden abgefragt.")
+            self.save_pw.setToolTip(_("Kein Schlüsselbund verfügbar – das Passwort wird beim Verbinden abgefragt."))
         self.typed = {}  # secret_id → neu eingegebenes Passwort
         self.url = QLabel()
         self.url.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        form.addRow("Name:", self.name)
-        form.addRow("Art:", self.scheme)
-        form.addRow("Server:", self.host)
-        form.addRow("Port:", self.port)
-        self.b_shares = QPushButton("Freigaben abrufen …")
+        form.addRow(_("Name:"), self.name)
+        form.addRow(_("Art:"), self.scheme)
+        form.addRow(_("Server:"), self.host)
+        form.addRow(_("Port:"), self.port)
+        self.b_shares = QPushButton(_("Freigaben abrufen …"))
         self.b_shares.clicked.connect(self._fetch_shares)
         path_row = QHBoxLayout()
         path_row.addWidget(self.path, 1)
         path_row.addWidget(self.b_shares)
         form.addRow(self.path_label, path_row)
-        form.addRow("Benutzer:", self.user)
+        form.addRow(_("Benutzer:"), self.user)
         form.addRow(self.domain_label, self.domain)
         form.addRow("", self.anonymous)
-        form.addRow("Passwort:", self.password)
+        form.addRow(_("Passwort:"), self.password)
         form.addRow("", self.save_pw)
-        form.addRow("Adresse:", self.url)
+        form.addRow(_("Adresse:"), self.url)
         form.addRow(self.hint)
         for w in (self.name, self.host, self.path, self.user, self.domain):
             w.textChanged.connect(self._store)
@@ -180,9 +181,9 @@ class ConnectionsDialog(QDialog):
         top.addLayout(left, 1)
         top.addWidget(self.form_w, 2)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        self.b_connect = bb.addButton("Verbinden", QDialogButtonBox.AcceptRole)
+        self.b_connect = bb.addButton(_("Verbinden"), QDialogButtonBox.AcceptRole)
         self.b_connect.clicked.connect(self._connect)
-        bb.button(QDialogButtonBox.Ok).setText("Speichern")
+        bb.button(QDialogButtonBox.Ok).setText(_("Speichern"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         lay = QVBoxLayout(self)
@@ -226,7 +227,7 @@ class ConnectionsDialog(QDialog):
         if c is None or self._loading:
             return
         old_sid = secret_id(c)
-        c.update(name=self.name.text().strip() or "Verbindung", scheme=self.scheme.currentData(),
+        c.update(name=self.name.text().strip() or _("Verbindung"), scheme=self.scheme.currentData(),
                  host=self.host.text().strip(), port=self.port.value(), path=self.path.text().strip(),
                  user=self.user.text().strip(), domain=self.domain.text().strip(),
                  anonymous=self.anonymous.isChecked(), save_password=self.save_pw.isChecked())
@@ -238,9 +239,9 @@ class ConnectionsDialog(QDialog):
     def _refresh_labels(self):
         c = self._current()
         scheme = c.get("scheme", "smb")
-        self.path_label.setText("Freigabe/Pfad:" if scheme == "smb" else "Pfad:")
-        self.path.setPlaceholderText({"smb": "z.B. home oder home/Fotos",
-                                      "ssh": "leer = Home-Verzeichnis"}.get(scheme, "leer = Wurzel /"))
+        self.path_label.setText(_("Freigabe/Pfad:") if scheme == "smb" else _("Pfad:"))
+        self.path.setPlaceholderText({"smb": _("z.B. home oder home/Fotos"),
+                                      "ssh": _("leer = Home-Verzeichnis")}.get(scheme, _("leer = Wurzel /")))
         smb = scheme == "smb"
         self.b_shares.setVisible(smb)
         self.b_shares.setEnabled(bool(c.get("host")))
@@ -253,17 +254,17 @@ class ConnectionsDialog(QDialog):
         self.password.setEnabled(needs_pw)
         self.save_pw.setEnabled(needs_pw and self._keyring)
         if scheme == "ssh":
-            self.password.setPlaceholderText("fragt ssh im Terminal ab")
+            self.password.setPlaceholderText(_("fragt ssh im Terminal ab"))
         elif not c.get("save_password"):
-            self.password.setPlaceholderText("wird beim Verbinden abgefragt")
+            self.password.setPlaceholderText(_("wird beim Verbinden abgefragt"))
         elif self.typed.get(secret_id(c)) or load_password(secret_id(c)) is not None:
-            self.password.setPlaceholderText("gespeichert – zum Ändern neu eingeben")
+            self.password.setPlaceholderText(_("gespeichert – zum Ändern neu eingeben"))
         else:
-            self.password.setPlaceholderText("noch nicht gespeichert")
+            self.password.setPlaceholderText(_("noch nicht gespeichert"))
         self.url.setText(build_url(c) if c.get("host") else "–")
         self.hint.setText(_HINTS.get(scheme, ""))
         self.b_connect.setEnabled(bool(c.get("host")))
-        self.b_connect.setText("Terminal öffnen" if scheme == "ssh" else "Verbinden")
+        self.b_connect.setText(_("Terminal öffnen") if scheme == "ssh" else _("Verbinden"))
 
     def _password_edited(self, text):
         c = self._current()
@@ -276,7 +277,7 @@ class ConnectionsDialog(QDialog):
     def accept(self):
         err = sync_passwords(self.original, self.conns, self.typed) if self._keyring else ""
         if err:
-            QMessageBox.warning(self, self.windowTitle(), f"Passwort konnte nicht gespeichert werden:\n\n{err}")
+            QMessageBox.warning(self, self.windowTitle(), _("Passwort konnte nicht gespeichert werden:\n\n{err}").format(err=err))
         super().accept()
 
     def _fetch_shares(self):
@@ -287,7 +288,7 @@ class ConnectionsDialog(QDialog):
         if not shares:
             return
         cur = c.get("path", "").split("/")[0]
-        share, ok = QInputDialog.getItem(self, self.windowTitle(), f"Freigabe auf {c['host']}:", shares,
+        share, ok = QInputDialog.getItem(self, self.windowTitle(), _("Freigabe auf {host}:").format(host=c['host']), shares,
                                          shares.index(cur) if cur in shares else 0, False)
         if ok:
             self.path.setText(share)

@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+from .i18n import _
 
 IS_WIN = sys.platform.startswith("win")
 
@@ -29,26 +30,26 @@ def _under(path, root):
 
 # Verschlüsselte Container (VeraCrypt) trennt das Programm, das sie geöffnet hat; umount allein ließe
 # den Container offen.
-CONTAINER = "verschlüsselter Container – bitte im Programm trennen, das ihn geöffnet hat"
+CONTAINER = _("verschlüsselter Container – bitte im Programm trennen, das ihn geöffnet hat")
 
 
 def refusal(root: str, fstype: str, device: str) -> str:
     """Warum dieses Dateisystem nicht ausgehängt werden soll – '' heißt: aushängen erlaubt."""
     if IS_WIN:
-        return "unter Windows nur für Netzlaufwerke möglich"
+        return _("unter Windows nur für Netzlaufwerke möglich")
     root = root.rstrip("/") or "/"
     home = os.path.realpath(os.path.expanduser("~"))
     if root in _SYSTEM:
-        return "wird vom System benötigt"
+        return _("wird vom System benötigt")
     if _under(home, root):
-        return "enthält das Home-Verzeichnis"
+        return _("enthält das Home-Verzeichnis")
     if fstype == "fuse.veracrypt" or device.startswith("/dev/mapper/veracrypt"):
         return CONTAINER
     if fstype.startswith("fuse.") or fstype in _NET:  # vom Benutzer eingehängt, wo auch immer
         return ""
     if root.startswith(_USER_PLACES) or _under(root, home):
         return ""
-    return "fest eingebunden, gehört zum System"
+    return _("fest eingebunden, gehört zum System")
 
 
 def _run(cmd):
@@ -57,12 +58,12 @@ def _run(cmd):
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=30,
                            stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        return f"{cmd[0]}: keine Antwort nach 30 Sekunden"
+        return _("{x}: keine Antwort nach 30 Sekunden").format(x=cmd[0])
     except OSError as e:
         return f"{cmd[0]}: {e.strerror or e}"
     if r.returncode == 0:
         return ""
-    return (r.stderr or r.stdout).strip() or f"{cmd[0]} beendet mit Code {r.returncode}"
+    return (r.stderr or r.stdout).strip() or _("{x} beendet mit Code {returncode}").format(x=cmd[0], returncode=r.returncode)
 
 
 def unmount(root: str, fstype: str, device: str) -> str:
@@ -92,7 +93,7 @@ def unmount(root: str, fstype: str, device: str) -> str:
             return ""
         errors.append(err)
     elif not errors:
-        errors.append("kein Programm zum Aushängen gefunden (fusermount, udisksctl, umount)")
+        errors.append(_("kein Programm zum Aushängen gefunden (fusermount, udisksctl, umount)"))
     return "\n".join(dict.fromkeys(errors))  # doppelte Meldungen nur einmal
 
 
@@ -132,14 +133,14 @@ def terminate(pids, hard=False, wait=3.0):
         except ProcessLookupError:
             pass
         except PermissionError:
-            failed.append((pid, "keine Berechtigung (Prozess eines anderen Benutzers)"))
+            failed.append((pid, _("keine Berechtigung (Prozess eines anderen Benutzers)")))
         except OSError as e:
             failed.append((pid, e.strerror or str(e)))
     end = time.monotonic() + wait
     while pending and time.monotonic() < end:
         time.sleep(0.1)
         pending = [p for p in pending if _alive(p)]
-    failed += [(p, "läuft noch") for p in pending]
+    failed += [(p, _("läuft noch")) for p in pending]
     return failed
 
 

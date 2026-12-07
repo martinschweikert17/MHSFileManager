@@ -16,8 +16,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from . import APP_NAME
 from . import archive as A
-from .panel import counted, human_size, native
+from .panel import human_size, native
 from .qtutil import run_modal
+from .i18n import _, n_dirs, n_files
 
 _running = set()  # laufende Vorgänge (hält die Python-Objekte am Leben)
 
@@ -35,7 +36,7 @@ class ArchiveTask(QObject):
         self._last = 0.0
         self._err = None
         self.job = A.Job(report=self._report)
-        self.dlg = QProgressDialog(f"{title} …", "Abbrechen", 0, 100, parent)
+        self.dlg = QProgressDialog(f"{title} …", _("Abbrechen"), 0, 100, parent)
         self.dlg.setWindowTitle(APP_NAME)
         self.dlg.setWindowModality(Qt.WindowModal)
         self.dlg.setMinimumDuration(400)
@@ -124,7 +125,7 @@ def run(parent, title, op, on_success, password=None, on_finish=None):
     wiederholt dann. on_success(password) nach Erfolg; Fehler werden gemeldet. on_finish() immer am Ende."""
     def finished(err):
         if isinstance(err, A.NeedPassword):
-            text = "Falsches Passwort. Bitte erneut eingeben:" if err.wrong else "Das Archiv ist verschlüsselt. Passwort:"
+            text = _("Falsches Passwort. Bitte erneut eingeben:") if err.wrong else _("Das Archiv ist verschlüsselt. Passwort:")
             pw, ok = QInputDialog.getText(parent, title, text, QLineEdit.Password)
             if ok:
                 run(parent, title, op, on_success, pw, on_finish)
@@ -132,7 +133,7 @@ def run(parent, title, op, on_success, password=None, on_finish=None):
         elif isinstance(err, A.Cancelled):
             pass
         elif err is not None:
-            QMessageBox.warning(parent, APP_NAME, f"{title} fehlgeschlagen:\n\n{err}")
+            QMessageBox.warning(parent, APP_NAME, _("{title} fehlgeschlagen:\n\n{err}").format(title=title, err=err))
         else:
             on_success(password)
         if on_finish:
@@ -157,7 +158,7 @@ def list_with_password(parent, path, password=None):
         finally:
             if QGuiApplication.overrideCursor():
                 QGuiApplication.restoreOverrideCursor()
-        text = "Falsches Passwort. Bitte erneut eingeben:" if err.wrong else "Das Archiv ist verschlüsselt. Passwort:"
+        text = _("Falsches Passwort. Bitte erneut eingeben:") if err.wrong else _("Das Archiv ist verschlüsselt. Passwort:")
         password, ok = QInputDialog.getText(parent, os.path.basename(path), text, QLineEdit.Password)
         if not ok:
             return None
@@ -167,12 +168,12 @@ def list_with_password(parent, path, password=None):
 def _dir_row(edit, parent):
     """Eingabefeld für ein Verzeichnis mit Knopf „…“ zum Auswählen."""
     def choose():
-        d = QFileDialog.getExistingDirectory(parent, "Verzeichnis wählen", os.path.expanduser(edit.text()))
+        d = QFileDialog.getExistingDirectory(parent, _("Verzeichnis wählen"), os.path.expanduser(edit.text()))
         if d:
             edit.setText(native(d))
     row = QHBoxLayout()
     b = QPushButton("…")
-    b.setToolTip("Verzeichnis wählen")
+    b.setToolTip(_("Verzeichnis wählen"))
     b.clicked.connect(choose)
     row.addWidget(edit, 1)
     row.addWidget(b)
@@ -195,22 +196,22 @@ class ExtractDialog(QDialog):
     def __init__(self, archives, dest, parent=None):
         super().__init__(parent)
         many = len(archives) > 1
-        name = f"{len(archives)} Archive" if many else os.path.basename(archives[0])
-        self.setWindowTitle(f"Entpacken – {name}")
+        name = _("{n} Archive").format(n=len(archives)) if many else os.path.basename(archives[0])
+        self.setWindowTitle(_("Entpacken – {name}").format(name=name))
         self.archives = archives
         form = QFormLayout(self)
         self.dest = QLineEdit(native(dest))
-        form.addRow("Ziel:", _dir_row(self.dest, self))
-        sub = "ein Verzeichnis je Archiv" if many else f"das neue Verzeichnis „{A.stem(archives[0])}“"
-        self.subfolder = QCheckBox(f"In {sub} entpacken")
+        form.addRow(_("Ziel:"), _dir_row(self.dest, self))
+        self.subfolder = QCheckBox(_("In ein Verzeichnis je Archiv entpacken") if many else
+                                   _("In das neue Verzeichnis „{stem}“ entpacken").format(stem=A.stem(archives[0])))
         self.subfolder.setChecked(many or needs_subfolder(archives[0]))
-        self.subfolder.setToolTip("Vorgeschlagen, wenn das Archiv nicht schon genau ein Verzeichnis enthält –\n"
-                                  "so landen nicht viele einzelne Dateien im Ziel.")
+        self.subfolder.setToolTip(_("Vorgeschlagen, wenn das Archiv nicht schon genau ein Verzeichnis enthält –\n"
+                                  "so landen nicht viele einzelne Dateien im Ziel."))
         form.addRow("", self.subfolder)
-        self.overwrite = QCheckBox("Vorhandene Dateien überschreiben (sonst überspringen)")
+        self.overwrite = QCheckBox(_("Vorhandene Dateien überschreiben (sonst überspringen)"))
         form.addRow("", self.overwrite)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Entpacken")
+        bb.button(QDialogButtonBox.Ok).setText(_("Entpacken"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         form.addRow(bb)
@@ -228,41 +229,41 @@ class CreateDialog(QDialog):
 
     def __init__(self, sources, dest, parent=None, fmt="zip", level="normal"):
         super().__init__(parent)
-        self.setWindowTitle("Archiv erstellen")
+        self.setWindowTitle(_("Archiv erstellen"))
         form = QFormLayout(self)
         if len(sources) == 1:
             n = os.path.basename(sources[0].rstrip("/\\"))
             default = n if os.path.isdir(sources[0]) else os.path.splitext(n)[0]
             what = n
         else:
-            default = os.path.basename(os.path.dirname(sources[0].rstrip("/\\"))) or "archiv"
-            what = f"{len(sources)} Elemente"
-        form.addRow("Inhalt:", QLabel(what))
+            default = os.path.basename(os.path.dirname(sources[0].rstrip("/\\"))) or _("archiv")
+            what = _("{n} Elemente").format(n=len(sources))
+        form.addRow(_("Inhalt:"), QLabel(what))
         self.name = QLineEdit(default)
-        form.addRow("Name:", self.name)
+        form.addRow(_("Name:"), self.name)
         self.fmt = QComboBox()
         for key, title, ext in A.create_formats():
             self.fmt.addItem(f"{title}  ({ext})", key)
-        form.addRow("Format:", self.fmt)
+        form.addRow(_("Format:"), self.fmt)
         self.level = QComboBox()
-        form.addRow("Kompression:", self.level)
+        form.addRow(_("Kompression:"), self.level)
         self.pw = QLineEdit()
         self.pw.setEchoMode(QLineEdit.Password)
-        self.pw.setPlaceholderText("leer: ohne Verschlüsselung")
+        self.pw.setPlaceholderText(_("leer: ohne Verschlüsselung"))
         self.pw2 = QLineEdit()
         self.pw2.setEchoMode(QLineEdit.Password)
-        self.pw2.setPlaceholderText("Passwort wiederholen")
+        self.pw2.setPlaceholderText(_("Passwort wiederholen"))
         self.pw_note = QLabel()
         self.pw_note.setWordWrap(True)
         self.pw_note.setEnabled(False)  # nur als Hinweis (grau)
-        form.addRow("Passwort:", self.pw)
+        form.addRow(_("Passwort:"), self.pw)
         form.addRow("", self.pw2)
         form.addRow("", self.pw_note)
         self.dest = QLineEdit(native(dest))
-        form.addRow("Ziel:", _dir_row(self.dest, self))
+        form.addRow(_("Ziel:"), _dir_row(self.dest, self))
         self.result_label = QLabel()
         self.result_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        form.addRow("Ergebnis:", self.result_label)
+        form.addRow(_("Ergebnis:"), self.result_label)
         for w in (self.name, self.dest):
             w.textChanged.connect(self._update)
         self.fmt.currentIndexChanged.connect(self._fmt_changed)
@@ -270,7 +271,7 @@ class CreateDialog(QDialog):
         self.fmt.setCurrentIndex(i if i >= 0 else 0)
         self._fmt_changed(want_level=level)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Erstellen")
+        bb.button(QDialogButtonBox.Ok).setText(_("Erstellen"))
         bb.accepted.connect(self._accept)
         bb.rejected.connect(self.reject)
         form.addRow(bb)
@@ -295,7 +296,7 @@ class CreateDialog(QDialog):
             self.level.addItem(title, key)
         self.level.setEnabled(self.level.count() > 0)
         if not self.level.count():
-            self.level.addItem("– (TAR packt nur zusammen)")
+            self.level.addItem(_("– (TAR packt nur zusammen)"))
         else:
             i = self.level.findData(want)
             self.level.setCurrentIndex(i if i >= 0 else self.level.findData("normal"))
@@ -303,13 +304,13 @@ class CreateDialog(QDialog):
         for w in (self.pw, self.pw2):
             w.setEnabled(enc)
         if enc:
-            self.pw_note.setText("AES-256; bei 7z werden auch die Dateinamen verschlüsselt." if fmt == "7z" else
-                                 "AES-256 (ältere Entpacker wie der Windows-Explorer können das nicht öffnen); "
-                                 "die Dateinamen bleiben lesbar.")
+            self.pw_note.setText(_("AES-256; bei 7z werden auch die Dateinamen verschlüsselt.") if fmt == "7z" else
+                                 _("AES-256 (ältere Entpacker wie der Windows-Explorer können das nicht öffnen); "
+                                 "die Dateinamen bleiben lesbar."))
         elif fmt in ("zip", "7z"):
-            self.pw_note.setText("Verschlüsseln braucht das Programm 7z (Paket p7zip-full bzw. 7-Zip).")
+            self.pw_note.setText(_("Verschlüsseln braucht das Programm 7z (Paket p7zip-full bzw. 7-Zip)."))
         else:
-            self.pw_note.setText("Verschlüsseln geht nur mit ZIP oder 7z.")
+            self.pw_note.setText(_("Verschlüsseln geht nur mit ZIP oder 7z."))
         self._update()
 
     def target(self):
@@ -327,16 +328,16 @@ class CreateDialog(QDialog):
         if not self.name.text().strip():
             return
         if self.pw.isEnabled() and self.pw.text() != self.pw2.text():
-            QMessageBox.warning(self, self.windowTitle(), "Die beiden Passwörter stimmen nicht überein.")
+            QMessageBox.warning(self, self.windowTitle(), _("Die beiden Passwörter stimmen nicht überein."))
             self.pw2.setFocus()
             self.pw2.selectAll()
             return
         t = self.target()
         if not os.path.isdir(os.path.dirname(t)):
-            QMessageBox.warning(self, self.windowTitle(), f"Verzeichnis nicht gefunden:\n{native(os.path.dirname(t))}")
+            QMessageBox.warning(self, self.windowTitle(), _("Verzeichnis nicht gefunden:\n{native}").format(native=native(os.path.dirname(t))))
             return
         if os.path.exists(t) and QMessageBox.question(
-                self, self.windowTitle(), f"„{os.path.basename(t)}“ gibt es schon. Ersetzen?") != QMessageBox.Yes:
+                self, self.windowTitle(), _("„{basename}“ gibt es schon. Ersetzen?").format(basename=os.path.basename(t))) != QMessageBox.Yes:
             return
         self.accept()
 
@@ -399,7 +400,7 @@ class ArchiveWindow(QMainWindow):
         self.resize(820, 560)
 
         self.tree = _Tree()
-        self.tree.setHeaderLabels(["Name", "Größe", "Gepackt", "Geändert"])
+        self.tree.setHeaderLabels([_("Name"), _("Größe"), _("Gepackt"), _("Geändert")])
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.tree.setSortingEnabled(True)
         self.tree.sortByColumn(0, Qt.AscendingOrder)
@@ -414,7 +415,7 @@ class ArchiveWindow(QMainWindow):
         self.setCentralWidget(self.tree)
 
         st = self.style()
-        tb = QToolBar("Archiv")
+        tb = QToolBar(_("Archiv"))
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.addToolBar(tb)
@@ -427,17 +428,17 @@ class ArchiveWindow(QMainWindow):
                 a.setToolTip(f"{text} ({keys[0].toString(QKeySequence.NativeText)})")
             if modifies and not self.writable:
                 a.setEnabled(False)
-                a.setToolTip("Dieses Archivformat lässt sich nur lesen.")
+                a.setToolTip(_("Dieses Archivformat lässt sich nur lesen."))
             return a
-        self.a_extract = act("Entpacken …", self.extract_selected, ["Alt+E", "Alt+F9"], QStyle.SP_DialogSaveButton)
-        self.a_open = act("Öffnen", self.open_selected, None, QStyle.SP_FileIcon)
+        self.a_extract = act(_("Entpacken …"), self.extract_selected, ["Alt+E", "Alt+F9"], QStyle.SP_DialogSaveButton)
+        self.a_open = act(_("Öffnen"), self.open_selected, None, QStyle.SP_FileIcon)
         tb.addSeparator()
-        self.a_add = act("Hinzufügen …", self.add_dialog, "Insert", QStyle.SP_FileDialogNewFolder, modifies=True)
-        self.a_rename = act("Umbenennen …", self.rename_selected, "F2", modifies=True)
-        self.a_delete = act("Löschen", self.delete_selected, "Del", QStyle.SP_TrashIcon, modifies=True)
+        self.a_add = act(_("Hinzufügen …"), self.add_dialog, "Insert", QStyle.SP_FileDialogNewFolder, modifies=True)
+        self.a_rename = act(_("Umbenennen …"), self.rename_selected, "F2", modifies=True)
+        self.a_delete = act(_("Löschen"), self.delete_selected, "Del", QStyle.SP_TrashIcon, modifies=True)
         tb.addSeparator()
-        act("Aktualisieren", self.reload, "Ctrl+R", QStyle.SP_BrowserReload)
-        close = QAction("Schließen", self)  # nicht in der Leiste: ausgeblendete Knöpfe reagieren nicht auf Tasten
+        act(_("Aktualisieren"), self.reload, "Ctrl+R", QStyle.SP_BrowserReload)
+        close = QAction(_("Schließen"), self)  # nicht in der Leiste: ausgeblendete Knöpfe reagieren nicht auf Tasten
         close.setShortcut(QKeySequence("Esc"))
         close.triggered.connect(self.close)
         self.addAction(close)
@@ -491,7 +492,7 @@ class ArchiveWindow(QMainWindow):
                     it.setData(2, Qt.UserRole, e.packed)
                     it.setTextAlignment(2, Qt.AlignRight | Qt.AlignVCenter)
             if e.mtime:
-                it.setText(3, QDateTime.fromSecsSinceEpoch(int(e.mtime)).toString("dd.MM.yyyy HH:mm"))
+                it.setText(3, QDateTime.fromSecsSinceEpoch(int(e.mtime)).toString(_("dd.MM.yyyy HH:mm")))
                 it.setData(3, Qt.UserRole, e.mtime)
             items[e.name] = it
         self.tree.setSortingEnabled(True)
@@ -501,10 +502,10 @@ class ArchiveWindow(QMainWindow):
         size = sum(e.size for e in files)
         packed = os.path.getsize(self.path)
         ratio = f", {packed * 100 // size} %" if size else ""
-        ro = "" if self.writable else "  —  nur lesbar"
-        self.status.setText(f"{counted(len(files), 'Datei', 'Dateien')}, "
-                            f"{counted(len(self.entries) - len(files), 'Verzeichnis', 'Verzeichnisse')} — {human_size(size)} "
-                            f"(Archiv {human_size(packed)}{ratio}){ro}")
+        ro = "" if self.writable else _("  —  nur lesbar")
+        self.status.setText(_("{files}, {dirs} — {size} (Archiv {packed}{ratio})").format(
+            files=n_files(len(files)), dirs=n_dirs(len(self.entries) - len(files)), size=human_size(size),
+            packed=human_size(packed), ratio=ratio) + ro)
 
     # -- Auswahl -------------------------------------------------------------------------------------
     def _selected(self):
@@ -534,7 +535,7 @@ class ArchiveWindow(QMainWindow):
         dlg = ExtractDialog([self.path], dest, self)
         dlg.subfolder.setChecked(names is None and dlg.subfolder.isChecked())
         if names:
-            dlg.setWindowTitle(f"{len(names)} ausgewählte Einträge entpacken")
+            dlg.setWindowTitle(_("{n} ausgewählte Einträge entpacken").format(n=len(names)))
         if not run_modal(dlg):
             return
         target, overwrite = dlg.target_for(self.path), dlg.overwrite.isChecked()
@@ -542,8 +543,8 @@ class ArchiveWindow(QMainWindow):
         def done(pw):
             self.password = pw
             self.win.refresh_dirs([target, os.path.dirname(target)])
-            self.statusBar().showMessage(f"Entpackt nach {native(target)}", 5000)
-        run(self, "Entpacken", lambda job, pw: A.extract(self.path, target, names, overwrite, job, pw), done,
+            self.statusBar().showMessage(_("Entpackt nach {native}").format(native=native(target)), 5000)
+        run(self, _("Entpacken"), lambda job, pw: A.extract(self.path, target, names, overwrite, job, pw), done,
             self.password)
 
     def _activated(self, it, _col):
@@ -563,33 +564,32 @@ class ArchiveWindow(QMainWindow):
         def done(pw):
             self.password = pw
             self.win.open_file(target)
-        run(self, "Öffnen", lambda job, pw: A.extract(self.path, self._tmp, [name], True, job, pw), done,
+        run(self, _("Öffnen"), lambda job, pw: A.extract(self.path, self._tmp, [name], True, job, pw), done,
             self.password)
 
     def add_dialog(self):
-        files, _f = QFileDialog.getOpenFileNames(self, "Dateien hinzufügen", self.win.active.path or "")
+        files, _f = QFileDialog.getOpenFileNames(self, _("Dateien hinzufügen"), self.win.active.path or "")
         if files:
             self.add_files(files, self._current_dir())
 
     def add_files(self, paths, arc_dir=""):
         if not self.writable:
             return
-        where = f"„{arc_dir}“" if arc_dir else "die oberste Ebene"
+        where = f"„{arc_dir}“" if arc_dir else _("die oberste Ebene")
         names = ", ".join(os.path.basename(p) for p in paths[:3]) + (" …" if len(paths) > 3 else "")
-        if QMessageBox.question(self, APP_NAME, f"{names} in {where} von {os.path.basename(self.path)} "
-                                f"aufnehmen?\nGleichnamige Einträge werden ersetzt.") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, _("{names} in {where} von {basename} aufnehmen?\nGleichnamige Einträge werden ersetzt.").format(names=names, where=where, basename=os.path.basename(self.path))) != QMessageBox.Yes:
             return
-        run(self, "Hinzufügen", lambda job, pw: A.add(self.path, paths, arc_dir, job, pw), self._changed,
+        run(self, _("Hinzufügen"), lambda job, pw: A.add(self.path, paths, arc_dir, job, pw), self._changed,
             self.password)
 
     def delete_selected(self):
         names = self._selected()
         if not names or not self.writable:
             return
-        what = names[0] if len(names) == 1 else f"{len(names)} Einträge"
-        if QMessageBox.question(self, APP_NAME, f"{what} aus dem Archiv löschen?") != QMessageBox.Yes:
+        what = names[0] if len(names) == 1 else _("{n} Einträge").format(n=len(names))
+        if QMessageBox.question(self, APP_NAME, _("{what} aus dem Archiv löschen?").format(what=what)) != QMessageBox.Yes:
             return
-        run(self, "Löschen", lambda job, pw: A.delete(self.path, names, job, pw), self._changed, self.password)
+        run(self, _("Löschen"), lambda job, pw: A.delete(self.path, names, job, pw), self._changed, self.password)
 
     def rename_selected(self):
         it = self.tree.currentItem()
@@ -597,15 +597,15 @@ class ArchiveWindow(QMainWindow):
             return
         old = it.data(0, Qt.UserRole)
         parent, _s, base = old.rpartition("/")
-        new, ok = QInputDialog.getText(self, "Umbenennen", "Neuer Name:", text=base)
+        new, ok = QInputDialog.getText(self, _("Umbenennen"), _("Neuer Name:"), text=base)
         new = new.strip().strip("/")
         if not ok or not new or new == base or "/" in new:
             return
         full = f"{parent}/{new}" if parent else new
         if any(e.name == full for e in self.entries):
-            QMessageBox.warning(self, APP_NAME, f"„{new}“ gibt es dort schon.")
+            QMessageBox.warning(self, APP_NAME, _("„{new}“ gibt es dort schon.").format(new=new))
             return
-        run(self, "Umbenennen", lambda job, pw: A.rename(self.path, old, full, job, pw), self._changed,
+        run(self, _("Umbenennen"), lambda job, pw: A.rename(self.path, old, full, job, pw), self._changed,
             self.password)
 
     def _menu(self, pos):

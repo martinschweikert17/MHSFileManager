@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, QProcess, Signal
 from PySide6.QtCore import QFile
 
 from . import descriptions
+from .i18n import _, dec
 
 CHUNK = 1024 * 1024
 NEWER = "newer"  # Überschreib-Modus: vorhandene Dateien nur ersetzen, wenn die Quelle neu oder geändert ist
@@ -20,7 +21,7 @@ MTIME_SLACK = 2  # Sekunden; FAT/exFAT speichern die Zeit nur auf 2 s genau
 def human_size(n) -> str:
     for unit in ("Bytes", "KB", "MB", "GB", "TB"):
         if n < 1024 or unit == "TB":
-            return f"{n} Bytes" if unit == "Bytes" else f"{n:.1f} {unit}".replace(".", ",")
+            return f"{n} Bytes" if unit == "Bytes" else dec(f"{n:.1f} {unit}")
         n /= 1024
 
 
@@ -133,7 +134,7 @@ def is_inside(child: str, parent: str) -> bool:
         return False
 
 
-def unique_name(dest_dir: str, name: str, label: str = "Kopie", is_dir=None) -> str:
+def unique_name(dest_dir: str, name: str, label: str = _("Kopie"), is_dir=None) -> str:
     """Liefert einen freien Namen im Zielverzeichnis: 'datei (Kopie).txt', 'datei (Kopie 2).txt' ..."""
     base, ext = os.path.splitext(name)
     if is_dir if is_dir is not None else os.path.isdir(os.path.join(dest_dir, name)):
@@ -222,7 +223,7 @@ class FileOpWorker(QObject):
             self._log_buf = []
 
     def _skip_reason(self):
-        return "übersprungen (nicht neuer)" if self.overwrite == NEWER else "übersprungen (vorhanden)"
+        return _("übersprungen (nicht neuer)") if self.overwrite == NEWER else _("übersprungen (vorhanden)")
 
     # -- Fortschritt --------------------------------------------------------
     def _check(self):
@@ -249,14 +250,14 @@ class FileOpWorker(QObject):
         now = time.monotonic() if now is None else now
         if self.op not in ("copy", "move") or not self.meter.moved:
             return ""
-        parts = [f"{human_size(self._done)} von {human_size(self._total)}"]
+        parts = [_("{done} von {total}").format(done=human_size(self._done), total=human_size(self._total))]
         rate = self.meter.rate(now)
         if rate is not None:
             eta = self.meter.eta(self._total - self._done, now)
             if eta == float("inf"):
-                parts.append("Übertragung steht")
+                parts.append(_("Übertragung steht"))
             else:
-                parts += [f"{human_size(rate)}/s", f"noch {fmt_duration(eta)}"]
+                parts += [f"{human_size(rate)}/s", _("noch {time}").format(time=fmt_duration(eta))]
         return " · ".join(parts)
 
     # -- Hauptschleife ------------------------------------------------------
@@ -294,13 +295,14 @@ class FileOpWorker(QObject):
                 except OSError as e:
                     self.errors.append(f"{src}: {e.strerror or e}")
         except Cancelled:
-            self.errors.append("Abgebrochen.")
+            self.errors.append(_("Abgebrochen."))
         if self.log_verb:
             for err in self.errors:
-                self._log_buf.append(f"Fehler: {err}")
+                self._log_buf.append(_("Fehler: {err}").format(err=err))
             c = self.counts
-            self._log_buf.append(f"Fertig: {c['done']} {self.log_verb}, {c['skipped']} übersprungen"
-                                 + (f", {len(self.errors)} Fehler" if self.errors else ""))
+            self._log_buf.append(_("Fertig: {done} {log_verb}, {skipped} übersprungen").format(
+                done=c['done'], log_verb=self.log_verb, skipped=c['skipped'])
+                + (_(", {n} Fehler").format(n=len(self.errors)) if self.errors else ""))
             self._flush_log(force=True)
         self.finished.emit("\n".join(self.errors))
 
@@ -317,7 +319,7 @@ class FileOpWorker(QObject):
                 os.symlink(os.readlink(src), dst)
             except (OSError, NotImplementedError):
                 shutil.copy2(src, dst)
-            self._note(self.log_verb or "kopiert", dst)
+            self._note(self.log_verb or _("kopiert"), dst)
             self._advance(0, src)
         elif os.path.isdir(src):
             if os.path.lexists(dst) and not os.path.isdir(dst):
@@ -348,7 +350,7 @@ class FileOpWorker(QObject):
                 if os.path.isdir(dst) and not os.path.islink(dst):
                     shutil.rmtree(dst)
             self._copy_file(src, dst)
-            self._note(self.log_verb or "kopiert", dst)
+            self._note(self.log_verb or _("kopiert"), dst)
 
     def _copy_file(self, src, dst):
         self.meter.start(time.monotonic())
@@ -409,7 +411,7 @@ class FileOpWorker(QObject):
         size = _tree_size(src)
         try:
             os.rename(src, dst)
-            self._note(self.log_verb or "verschoben", dst)
+            self._note(self.log_verb or _("verschoben"), dst)
             self._advance(size, src)
         except OSError:
             # z.B. anderes Dateisystem: kopieren und Quelle löschen
@@ -421,7 +423,7 @@ class FileOpWorker(QObject):
         if isinstance(ok, tuple):
             ok = ok[0]
         if not ok:
-            raise OSError("Konnte nicht in den Papierkorb verschoben werden")
+            raise OSError(_("Konnte nicht in den Papierkorb verschoben werden"))
         self._advance(1, src)
 
     @staticmethod

@@ -23,7 +23,7 @@ AppVerName=MHSFileManager {#AppVersion}
 AppPublisher=Martin Schweikert
 AppPublisherURL=https://github.com/martinschweikert17/MHSFileManager
 AppSupportURL=https://github.com/martinschweikert17/MHSFileManager/issues
-AppCopyright=(c) 2026 Martin Schweikert, MIT-Lizenz
+AppCopyright=(c) 2026 Martin Schweikert, MIT License
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription=MHSFileManager Installation
 DefaultDirName={autopf}\MHSFileManager
@@ -45,7 +45,13 @@ ShowLanguageDialog=no
 CloseApplications=yes
 
 [Languages]
+; Sprache des Installers nach der Windows-Oberfläche; Englisch für alle anderen Sprachen
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+
+[CustomMessages]
+english.AppComment=Two-pane file manager
+german.AppComment=Zweispaltiger Dateimanager
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -58,7 +64,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
-Name: "{autoprograms}\MHSFileManager"; Filename: "{app}\MHSFileManager.exe"; Comment: "Zweispaltiger Dateimanager"
+Name: "{autoprograms}\MHSFileManager"; Filename: "{app}\MHSFileManager.exe"; Comment: "{cm:AppComment}"
 Name: "{autodesktop}\MHSFileManager"; Filename: "{app}\MHSFileManager.exe"; Tasks: desktopicon
 
 [Run]

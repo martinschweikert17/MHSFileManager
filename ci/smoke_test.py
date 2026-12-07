@@ -10,6 +10,8 @@ import tempfile
 import traceback
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Die Prüfungen vergleichen deutsche Texte – unabhängig von der Systemsprache (der CI-Rechner ist englisch)
+os.environ["MHSFM_LANG"] = "de"
 sys.stdout.reconfigure(encoding="utf-8")  # Umlaute im CI-Log (Windows-Konsole: Systemcodepage)
 sys.stderr.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

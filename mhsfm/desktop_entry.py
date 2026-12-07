@@ -17,6 +17,7 @@ import sys
 
 from . import APP_NAME
 from .icon import SIZES, render, write_ico
+from .i18n import _
 
 IS_WIN = sys.platform == "win32"
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,7 +85,7 @@ def _install_linux():
         d = os.path.join(_data_home(), "icons", "hicolor", f"{s}x{s}", "apps")
         os.makedirs(d, exist_ok=True)
         if not render(s).save(os.path.join(d, APP_NAME + ".png"), "PNG"):
-            raise OSError(f"Symbol konnte nicht gespeichert werden: {d}")
+            raise OSError(_("Symbol konnte nicht gespeichert werden: {d}").format(d=d))
     exe, args = command()
     # Exec: Pfade mit Leerzeichen quoten; %F = übergebene Ordner (z.B. Ordner auf das Symbol gezogen)
     exec_line = " ".join(_desktop_quote(a) for a in [exe, *args]) + " %F"
@@ -92,14 +93,17 @@ def _install_linux():
         "[Desktop Entry]",
         "Type=Application",
         f"Name={APP_NAME}",
-        "GenericName=Dateimanager",
-        "Comment=Zweispaltiger Dateimanager",
+        "GenericName=File manager",
+        "GenericName[de]=Dateimanager",
+        "Comment=Two-pane file manager",
+        "Comment[de]=Zweispaltiger Dateimanager",
         f"Exec={exec_line}",
         f"Icon={APP_NAME}",
         "Terminal=false",
         "Categories=Utility;FileTools;FileManager;",
         "MimeType=inode/directory;",
-        "Keywords=Dateien;Verzeichnis;Ordner;Dateimanager;files;folder;directory;",
+        "Keywords=files;folder;directory;file manager;",
+        "Keywords[de]=Dateien;Verzeichnis;Ordner;Dateimanager;files;folder;directory;",
         f"StartupWMClass={APP_NAME}",
         "StartupNotify=true",
         "",
@@ -156,12 +160,12 @@ def _install_windows():
     script = (f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut({ps(lnk)}); "
               f"$s.TargetPath = {ps(exe)}; $s.Arguments = {ps(arguments)}; "
               f"$s.WorkingDirectory = {ps(os.path.expanduser('~'))}; $s.IconLocation = {ps(ico)}; "
-              f"$s.Description = {ps('Zweispaltiger Dateimanager')}; $s.Save()")
+              f"$s.Description = {ps(_('Zweispaltiger Dateimanager'))}; $s.Save()")
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
                        capture_output=True, text=True, timeout=60,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0 or not os.path.exists(lnk):
-        raise OSError((r.stderr or r.stdout).strip() or "Verknüpfung konnte nicht angelegt werden")
+        raise OSError((r.stderr or r.stdout).strip() or _("Verknüpfung konnte nicht angelegt werden"))
     return lnk
 
 
@@ -182,7 +186,7 @@ def _desktop_id():
 def _xdg_mime(*args):
     r = subprocess.run(["xdg-mime", *args], capture_output=True, text=True, timeout=20)
     if r.returncode != 0:
-        raise OSError((r.stderr or r.stdout).strip() or f"xdg-mime {' '.join(args)} fehlgeschlagen")
+        raise OSError((r.stderr or r.stdout).strip() or _("xdg-mime {args} fehlgeschlagen").format(args=' '.join(args)))
     return r.stdout.strip()
 
 
@@ -214,7 +218,7 @@ def set_default():
     """Diesen Dateimanager zum Standard für Ordner machen (legt den Eintrag bei Bedarf an).
     Rückgabe: der bisherige Standard (wird für unset_default gemerkt)."""
     if IS_WIN:
-        raise OSError("Unter Windows lässt sich der Explorer nicht als Standard für Verzeichnisse ersetzen.")
+        raise OSError(_("Unter Windows lässt sich der Explorer nicht als Standard für Verzeichnisse ersetzen."))
     if not installed():
         install()
     prev = default_file_manager()
@@ -224,7 +228,7 @@ def set_default():
             f.write(prev + "\n")
     _xdg_mime("default", _desktop_id(), _MIME)
     if default_file_manager() != _desktop_id():
-        raise OSError("xdg-mime hat den Standard nicht übernommen.")
+        raise OSError(_("xdg-mime hat den Standard nicht übernommen."))
     return prev
 
 

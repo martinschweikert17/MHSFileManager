@@ -12,19 +12,20 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileIconPr
                                QWidget)
 
 from . import APP_NAME, descriptions, filetype
-from .panel import counted, human_size, native
+from .panel import human_size, native
+from .i18n import _, n_dirs, n_files, num
 
 IS_WIN = sys.platform.startswith("win")
 
 # Zeilen und Spalten der Rechte-Tabelle: (Bezeichnung, (Lesen, Schreiben, Ausführen))
-_CLASSES = (("Eigentümer", (stat.S_IRUSR, stat.S_IWUSR, stat.S_IXUSR)),
-            ("Gruppe", (stat.S_IRGRP, stat.S_IWGRP, stat.S_IXGRP)),
-            ("Andere", (stat.S_IROTH, stat.S_IWOTH, stat.S_IXOTH)))
-_SPECIAL = (("Set-UID", stat.S_ISUID, "Programm läuft mit den Rechten des Eigentümers"),
-            ("Set-GID", stat.S_ISGID, "Programm läuft mit den Rechten der Gruppe; in Verzeichnissen erben neue "
-                                      "Einträge die Gruppe des Verzeichnisses"),
-            ("Sticky", stat.S_ISVTX, "In Verzeichnissen dürfen nur Eigentümer ihre Einträge löschen oder umbenennen "
-                                     "(wie bei /tmp)"))
+_CLASSES = ((_("Eigentümer"), (stat.S_IRUSR, stat.S_IWUSR, stat.S_IXUSR)),
+            (_("Gruppe"), (stat.S_IRGRP, stat.S_IWGRP, stat.S_IXGRP)),
+            (_("Andere"), (stat.S_IROTH, stat.S_IWOTH, stat.S_IXOTH)))
+_SPECIAL = (("Set-UID", stat.S_ISUID, _("Programm läuft mit den Rechten des Eigentümers")),
+            ("Set-GID", stat.S_ISGID, _("Programm läuft mit den Rechten der Gruppe; in Verzeichnissen erben neue "
+                                      "Einträge die Gruppe des Verzeichnisses")),
+            ("Sticky", stat.S_ISVTX, _("In Verzeichnissen dürfen nur Eigentümer ihre Einträge löschen oder umbenennen "
+                                     "(wie bei /tmp)")))
 
 
 def _user(uid):
@@ -57,7 +58,7 @@ def _sel(text):
 
 
 def _fmt_time(t):
-    return QDateTime.fromSecsSinceEpoch(int(t)).toString("dd.MM.yyyy HH:mm:ss")
+    return QDateTime.fromSecsSinceEpoch(int(t)).toString(_("dd.MM.yyyy HH:mm:ss"))
 
 
 def _stat(path):
@@ -131,14 +132,14 @@ class PropertiesDialog(QDialog):
         self._counter = None
         self._sync = False
         single = len(self.paths) == 1
-        what = _display_name(self.paths[0]) if single else f"{len(self.paths)} Elemente"
-        self.setWindowTitle(f"Eigenschaften – {what}")
+        what = _display_name(self.paths[0]) if single else _("{n} Elemente").format(n=len(self.paths))
+        self.setWindowTitle(_("Eigenschaften – {what}").format(what=what))
 
         tabs = QTabWidget()
-        tabs.addTab(self._general_tab(), "Allgemein")
+        tabs.addTab(self._general_tab(), _("Allgemein"))
         self.perm_checks = {}
         if not IS_WIN:
-            tabs.addTab(self._permissions_tab(), "Berechtigungen")
+            tabs.addTab(self._permissions_tab(), _("Berechtigungen"))
 
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Apply | QDialogButtonBox.Cancel)
         bb.accepted.connect(lambda: self._apply() and self.accept())
@@ -161,14 +162,14 @@ class PropertiesDialog(QDialog):
         icon.setPixmap(QFileIconProvider().icon(QFileInfo(first)).pixmap(32, 32))
         head = QHBoxLayout()
         head.addWidget(icon)
-        title = sel(_display_name(first) if len(paths) == 1 else f"{len(paths)} Elemente")
+        title = sel(_display_name(first) if len(paths) == 1 else _("{n} Elemente").format(n=len(paths)))
         f = QFont(title.font())
         f.setBold(True)
         title.setFont(f)
         head.addWidget(title, 1)
         form.addRow(head)
 
-        n_dirs = sum(1 for p in paths if os.path.isdir(p))
+        dir_count = sum(1 for p in paths if os.path.isdir(p))
         if len(paths) == 1:
             p = first
             if os.path.islink(p):
@@ -176,35 +177,34 @@ class PropertiesDialog(QDialog):
                     target = os.readlink(p)
                 except OSError:
                     target = "?"
-                kind = "Symbolischer Link" + ("" if os.path.exists(p) else " (Ziel fehlt)")
-                form.addRow("Typ:", sel(kind))
-                form.addRow("Ziel:", sel(target))
-            elif n_dirs:
-                form.addRow("Typ:", sel("Verzeichnis"))
+                kind = _("Symbolischer Link") + ("" if os.path.exists(p) else _(" (Ziel fehlt)"))
+                form.addRow(_("Typ:"), sel(kind))
+                form.addRow(_("Ziel:"), sel(target))
+            elif dir_count:
+                form.addRow(_("Typ:"), sel(_("Verzeichnis")))
             else:
                 ft = filetype.detect(p)
-                how = {"content": "aus dem Inhalt", "refined": "Inhalt + Endung",
-                       "extension": "nur Endung, Inhalt unbekannt"}[ft.source]
-                form.addRow("Typ:", sel(f"{ft.comment()} ({ft.mime.name()}; {how})"))
+                how = {"content": _("aus dem Inhalt"), "refined": _("Inhalt + Endung"),
+                       "extension": _("nur Endung, Inhalt unbekannt")}[ft.source]
+                form.addRow(_("Typ:"), sel(f"{ft.comment()} ({ft.mime.name()}; {how})"))
                 if ft.warning(p):
                     warn = sel("⚠ " + ft.warning(p))
                     warn.setWordWrap(True)
                     warn.setStyleSheet("color: #d08000;")
-                    form.addRow("Achtung:", warn)
+                    form.addRow(_("Achtung:"), warn)
         else:
-            form.addRow("Typ:", sel(f"{counted(n_dirs, 'Verzeichnis', 'Verzeichnisse')}, "
-                                        f"{counted(len(paths) - n_dirs, 'Datei', 'Dateien')}"))
+            form.addRow(_("Typ:"), sel(f"{n_dirs(dir_count)}, {n_files(len(paths) - dir_count)}"))
         parents = {os.path.dirname(p.rstrip("/\\")) for p in paths}
-        form.addRow("Ort:", sel(native(parents.pop()) if len(parents) == 1 else "verschiedene Orte"))
+        form.addRow(_("Ort:"), sel(native(parents.pop()) if len(parents) == 1 else _("verschiedene Orte")))
         if len(paths) == 1 and descriptions.get(first):
-            where = {"xattr": "Dateiattribut", "descript": "descript.ion"}.get(descriptions.where(first), "")
-            form.addRow("Beschreibung:", sel(f"{descriptions.get(first)}  ({where}; ändern mit Strg+Z)"))
+            where = {"xattr": _("Dateiattribut"), "descript": "descript.ion"}.get(descriptions.where(first), "")
+            form.addRow(_("Beschreibung:"), sel(_("{text}  ({where}; ändern mit Strg+Z)").format(text=descriptions.get(first), where=where)))
 
-        self.size_label = sel("wird berechnet …")
-        form.addRow("Größe:", self.size_label)
-        if n_dirs:
-            self.content_label = sel("wird berechnet …")
-            form.addRow("Inhalt:", self.content_label)
+        self.size_label = sel(_("wird berechnet …"))
+        form.addRow(_("Größe:"), self.size_label)
+        if dir_count:
+            self.content_label = sel(_("wird berechnet …"))
+            form.addRow(_("Inhalt:"), self.content_label)
         else:
             self.content_label = None
         self._counter = _SizeCounter(paths)
@@ -215,30 +215,30 @@ class PropertiesDialog(QDialog):
             st = _stat(first) or os.lstat(first)
             birth = QFileInfo(first).birthTime()
             if birth.isValid():
-                form.addRow("Erstellt:", sel(birth.toString("dd.MM.yyyy HH:mm:ss")))
-            form.addRow("Geändert:", sel(_fmt_time(st.st_mtime)))
-            form.addRow("Letzter Zugriff:", sel(_fmt_time(st.st_atime)))
+                form.addRow(_("Erstellt:"), sel(birth.toString(_("dd.MM.yyyy HH:mm:ss"))))
+            form.addRow(_("Geändert:"), sel(_fmt_time(st.st_mtime)))
+            form.addRow(_("Letzter Zugriff:"), sel(_fmt_time(st.st_atime)))
             if not IS_WIN:
-                form.addRow("Eigentümer:", sel(f"{_user(st.st_uid)} / Gruppe {_group(st.st_gid)}"))
+                form.addRow(_("Eigentümer:"), sel(_("{user} / Gruppe {group}").format(user=_user(st.st_uid), group=_group(st.st_gid))))
 
         if IS_WIN:  # unter Windows kennt os.chmod nur das Attribut „Schreibgeschützt“
-            self.readonly = QCheckBox("Schreibgeschützt")
+            self.readonly = QCheckBox(_("Schreibgeschützt"))
             states = {not (s.st_mode & stat.S_IWRITE) for s in map(_stat, paths) if s}
             if len(states) > 1:
                 self.readonly.setTristate(True)
                 self.readonly.setCheckState(Qt.PartiallyChecked)
             else:
                 self.readonly.setChecked(states == {True})
-            form.addRow("Attribute:", self.readonly)
+            form.addRow(_("Attribute:"), self.readonly)
         return w
 
     def _on_size(self, total, files, dirs, done):
         total = int(total)
         more = "" if done else " …"
-        self.size_label.setText(f"{human_size(total)} ({total:,} Bytes){more}".replace(",", "."))
+        self.size_label.setText(f"{human_size(total)} ({num(total)} Bytes){more}")
         if self.content_label is not None:
-            self.content_label.setText(f"{counted(files, 'Datei', 'Dateien')}, "
-                                       f"{counted(dirs, 'Verzeichnis', 'Verzeichnisse')}{more}")
+            self.content_label.setText(f"{n_files(files)}, "
+                                       f"{n_dirs(dirs)}{more}")
 
     # -- Berechtigungen -----------------------------------------------------
     def _permissions_tab(self):
@@ -247,9 +247,9 @@ class PropertiesDialog(QDialog):
         self.targets = [p for p in self.paths if _stat(p)]
         has_dir = any(os.path.isdir(p) for p in self.targets)
 
-        box = QGroupBox("Zugriffsrechte")
+        box = QGroupBox(_("Zugriffsrechte"))
         grid = QGridLayout(box)
-        for col, text in enumerate(("Lesen", "Schreiben", "Ausführen" if not has_dir else "Ausführen/Betreten")):
+        for col, text in enumerate((_("Lesen"), _("Schreiben"), _("Ausführen") if not has_dir else _("Ausführen/Betreten"))):
             grid.addWidget(QLabel(f"<b>{text}</b>"), 0, col + 1, Qt.AlignCenter)
         for row, (label, bits) in enumerate(_CLASSES, 1):
             grid.addWidget(QLabel(label), row, 0)
@@ -259,7 +259,7 @@ class PropertiesDialog(QDialog):
                 self.perm_checks[bit] = cb
         lay.addWidget(box)
 
-        sbox = QGroupBox("Sonderrechte")
+        sbox = QGroupBox(_("Sonderrechte"))
         sl = QHBoxLayout(sbox)
         for label, bit, tip in _SPECIAL:
             cb = QCheckBox(label)
@@ -274,29 +274,29 @@ class PropertiesDialog(QDialog):
         self.octal = QLineEdit()
         self.octal.setValidator(QRegularExpressionValidator(QRegularExpression("[0-7]{3,4}")))
         self.octal.setMaximumWidth(70)
-        self.octal.setToolTip("Rechte als Zahl wie bei chmod, z.B. 644 oder 0755")
+        self.octal.setToolTip(_("Rechte als Zahl wie bei chmod, z.B. 644 oder 0755"))
         self.octal.textEdited.connect(self._octal_edited)
         self.symbolic = QLabel()
         self.symbolic.setStyleSheet("font-family: monospace;")
         row.addWidget(self.octal)
         row.addWidget(self.symbolic, 1)
-        form.addRow("Oktal (chmod):", row)
+        form.addRow(_("Oktal (chmod):"), row)
         lay.addLayout(form)
 
-        self.recursive = QCheckBox("Auch auf den gesamten Inhalt der Verzeichnisse anwenden (wie chmod -R)")
-        self.recursive.setToolTip("Gilt für alle enthaltenen Dateien und Unterverzeichnisse. Nur die geänderten "
-                                  "Rechte werden übertragen; symbolische Links werden übersprungen.")
+        self.recursive = QCheckBox(_("Auch auf den gesamten Inhalt der Verzeichnisse anwenden (wie chmod -R)"))
+        self.recursive.setToolTip(_("Gilt für alle enthaltenen Dateien und Unterverzeichnisse. Nur die geänderten "
+                                  "Rechte werden übertragen; symbolische Links werden übersprungen."))
         self.recursive.setVisible(has_dir)
         lay.addWidget(self.recursive)
 
         hints = []
         euid = os.geteuid() if hasattr(os, "geteuid") else -1
         if euid != 0 and any(_stat(p).st_uid != euid for p in self.targets):
-            hints.append("Rechte ändern darf nur der Eigentümer (oder root).")
+            hints.append(_("Rechte ändern darf nur der Eigentümer (oder root)."))
         if any(os.path.islink(p) for p in self.targets):
-            hints.append("Bei symbolischen Links gelten die Rechte des Ziels.")
+            hints.append(_("Bei symbolischen Links gelten die Rechte des Ziels."))
         if len(self.targets) < len(self.paths):
-            hints.append("Defekte Links werden übergangen.")
+            hints.append(_("Defekte Links werden übergangen."))
         hint = QLabel(" ".join(hints))
         hint.setWordWrap(True)
         hint.setVisible(bool(hints))
@@ -320,7 +320,7 @@ class PropertiesDialog(QDialog):
             cb.setTristate(mixed)
             cb.setCheckState(Qt.PartiallyChecked if mixed else (Qt.Checked if n else Qt.Unchecked))
             if mixed:
-                cb.setToolTip("Uneinheitlich – „teilweise“ lässt dieses Recht unverändert")
+                cb.setToolTip(_("Uneinheitlich – „teilweise“ lässt dieses Recht unverändert"))
         self._sync = False
         self._checks_changed()
 
@@ -345,7 +345,7 @@ class PropertiesDialog(QDialog):
         self._sync = True
         if mixed:
             self.octal.clear()
-            self.octal.setPlaceholderText("gemischt")
+            self.octal.setPlaceholderText(_("gemischt"))
         elif self.octal.text() == "" or int(self.octal.text(), 8) != on:
             self.octal.setText(f"{on:04o}" if on & 0o7000 else f"{on:03o}")
         self._sync = False
@@ -410,8 +410,8 @@ class PropertiesDialog(QDialog):
             self.changed.emit(sorted(touched))
         self._load_modes()
         if errors:
-            more = f"\n… und {len(errors) - 10} weitere" if len(errors) > 10 else ""
-            QMessageBox.warning(self, APP_NAME, "Rechte konnten nicht geändert werden:\n\n"
+            more = _("\n… und {n} weitere").format(n=len(errors) - 10) if len(errors) > 10 else ""
+            QMessageBox.warning(self, APP_NAME, _("Rechte konnten nicht geändert werden:\n\n")
                                 + "\n".join(errors[:10]) + more)
             return False
         return True
@@ -432,7 +432,7 @@ class PropertiesDialog(QDialog):
                 except OSError as e:
                     errors.append(f"{native(p)}: {e.strerror}")
         if errors:
-            QMessageBox.warning(self, APP_NAME, "Attribut konnte nicht geändert werden:\n\n" + "\n".join(errors[:10]))
+            QMessageBox.warning(self, APP_NAME, _("Attribut konnte nicht geändert werden:\n\n") + "\n".join(errors[:10]))
             return False
         self.changed.emit(sorted({os.path.dirname(p.rstrip("/\\")) for p in self.paths}))
         return True

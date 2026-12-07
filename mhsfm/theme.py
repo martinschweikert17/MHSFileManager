@@ -1,11 +1,12 @@
 """Erscheinungsbild: System, Hell (FlatLaf Light) und Dunkel (FlatLaf Dark)."""
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
+from .i18n import _
 
 THEMES = {
-    "system": "System",
-    "light": "Hell (FlatLaf Light)",
-    "dark": "Dunkel (FlatLaf Dark)",
+    "system": _("System"),
+    "light": _("Hell (FlatLaf Light)"),
+    "dark": _("Dunkel (FlatLaf Dark)"),
 }
 
 _default_style = None
@@ -13,10 +14,11 @@ _default_style = None
 # Farben angelehnt an FlatLaf (FlatLightLaf / FlatDarkLaf)
 _COLORS = {
     "dark": {
-        "window": "#3c3f41", "text": "#bbbbbb", "base": "#3c3f41", "alt": "#414446",
+        # Schrift heller und Listen dunkler als im Original (#bbbbbb auf #3c3f41): mehr Kontrast
+        "window": "#3c3f41", "text": "#e6e6e6", "base": "#2b2b2b", "alt": "#323436",
         "field": "#45494a", "button": "#4c5052", "border": "#5e6060",
-        "highlight": "#4b6eaf", "highlight_text": "#ffffff", "link": "#589df6",
-        "disabled": "#777777", "tooltip": "#46484a", "splitter": "#323232",
+        "highlight": "#4b6eaf", "highlight_text": "#ffffff", "link": "#6aaaf8",
+        "disabled": "#8a8a8a", "tooltip": "#46484a", "splitter": "#323232",
     },
     "light": {
         "window": "#f2f2f2", "text": "#000000", "base": "#ffffff", "alt": "#f7f7f7",

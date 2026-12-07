@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFileIconProvider, QFrame, QG
 
 from .fileops import human_size
 from .qtutil import run_modal
+from .i18n import _, ngettext
 
 PREVIEW = 160  # Kantenlänge der Vorschau in Pixel
 
@@ -46,7 +47,7 @@ def preview(path):
                 reader.setScaledSize(size.scaled(PREVIEW, PREVIEW, Qt.KeepAspectRatio))
             img = reader.read()
             if not img.isNull():
-                dims = f"{size.width()} × {size.height()} Pixel" if size.isValid() else ""
+                dims = _("{w} × {h} Pixel").format(w=size.width(), h=size.height()) if size.isValid() else ""
                 return QPixmap.fromImage(img), dims
     icon = QFileIconProvider().icon(QFileInfo(path))
     return icon.pixmap(QSize(64, 64)), ""
@@ -77,19 +78,19 @@ def _side(title, where, path, other):
     if info.isDir() and not info.isSymLink():
         try:
             n = len(os.listdir(path))
-            lines.append(f"Verzeichnis mit {n} {'Eintrag' if n == 1 else 'Einträgen'}")
+            lines.append(ngettext("Verzeichnis mit {n} Eintrag", "Verzeichnis mit {n} Einträgen", n).format(n=n))
         except OSError:
-            lines.append("Verzeichnis")
+            lines.append(_("Verzeichnis"))
     else:
         size = info.size()
         cmp = ""
         if other_info.exists() and not other_info.isDir():
             if size > other_info.size():
-                cmp = " (größer)"
+                cmp = _(" (größer)")
             elif size < other_info.size():
-                cmp = " (kleiner)"
+                cmp = _(" (kleiner)")
             else:
-                cmp = " (gleich groß)"
+                cmp = _(" (gleich groß)")
         lines.append(f"{human_size(size)}{cmp}")
     if dims:
         lines.append(dims)
@@ -97,8 +98,8 @@ def _side(title, where, path, other):
     cmp = ""
     if other_info.exists():
         delta = other_info.lastModified().secsTo(mtime)
-        cmp = " (neuer)" if delta > 1 else " (älter)" if delta < -1 else " (gleich alt)"
-    lines.append("geändert " + loc.toString(mtime, QLocale.ShortFormat) + cmp)
+        cmp = _(" (neuer)") if delta > 1 else _(" (älter)") if delta < -1 else _(" (gleich alt)")
+    lines.append(_("geändert {date}").format(date=loc.toString(mtime, QLocale.ShortFormat)) + cmp)
     text = QLabel("<br>".join(lines))
     text.setTextInteractionFlags(Qt.TextSelectableByMouse)
     lay.addWidget(text)
@@ -114,39 +115,47 @@ class ConflictDialog(QDialog):
         self.choice, self.apply_all = CANCEL, False
         name = os.path.basename(dst)
         dirs = os.path.isdir(src) and os.path.isdir(dst) and not os.path.islink(src) and not os.path.islink(dst)
-        self.setWindowTitle("Verzeichnis existiert bereits" if dirs else "Datei existiert bereits")
-        verb = "verschoben" if op == "move" else "kopiert"
-
+        self.setWindowTitle(_("Verzeichnis existiert bereits") if dirs else _("Datei existiert bereits"))
+        
         lay = QVBoxLayout(self)
-        msg = QLabel(f"⚠ Im Ziel <b>{_native(os.path.dirname(dst))}</b> gibt es "
-                     f"{'das Verzeichnis ' if dirs else ''}<b>„{name}“</b> bereits.<br>Was soll mit dem "
-                     f"{'Verzeichnis' if dirs else 'Element'} geschehen, das {verb} wird?")
+        texts = {
+            (True, "move"): _("⚠ Im Ziel <b>{dir}</b> gibt es das Verzeichnis <b>„{name}“</b> bereits.<br>"
+                              "Was soll mit dem Verzeichnis geschehen, das verschoben wird?"),
+            (True, "copy"): _("⚠ Im Ziel <b>{dir}</b> gibt es das Verzeichnis <b>„{name}“</b> bereits.<br>"
+                              "Was soll mit dem Verzeichnis geschehen, das kopiert wird?"),
+            (False, "move"): _("⚠ Im Ziel <b>{dir}</b> gibt es <b>„{name}“</b> bereits.<br>"
+                               "Was soll mit dem Element geschehen, das verschoben wird?"),
+            (False, "copy"): _("⚠ Im Ziel <b>{dir}</b> gibt es <b>„{name}“</b> bereits.<br>"
+                               "Was soll mit dem Element geschehen, das kopiert wird?")}
+        msg = QLabel(texts[dirs, "move" if op == "move" else "copy"].format(
+            dir=_native(os.path.dirname(dst)), name=name))
         msg.setWordWrap(True)
         self.setMinimumWidth(640)
         lay.addWidget(msg)
         row = QHBoxLayout()
-        row.addWidget(_side("Vorhanden", "im Ziel", dst, src), 1)
-        row.addWidget(_side(f"Neu ({verb})", f"aus {_native(os.path.dirname(src))}", src, dst), 1)
+        row.addWidget(_side(_("Vorhanden"), _("im Ziel"), dst, src), 1)
+        row.addWidget(_side(_("Neu (verschoben)") if op == "move" else _("Neu (kopiert)"),
+                            _("aus {dir}").format(dir=_native(os.path.dirname(src))), src, dst), 1)
         lay.addLayout(row)
 
         new_name = free_name(os.path.dirname(dst), name, os.path.isdir(src))
         if dirs:
-            options = [(MERGE_REPLACE, "Zusammenführen, gleichnamige Dateien ersetzen"),
-                       (MERGE_KEEP, "Zusammenführen, vorhandene Dateien behalten"),
-                       (RENAME, f"Beide behalten (neu als „{new_name}“)"),
-                       (SKIP, "Überspringen"), (CANCEL, "Abbrechen")]
+            options = [(MERGE_REPLACE, _("Zusammenführen, gleichnamige Dateien ersetzen")),
+                       (MERGE_KEEP, _("Zusammenführen, vorhandene Dateien behalten")),
+                       (RENAME, _("Beide behalten (neu als „{new_name}“)").format(new_name=new_name)),
+                       (SKIP, _("Überspringen")), (CANCEL, _("Abbrechen"))]
         else:
-            options = [(REPLACE, "Ersetzen"), (RENAME, f"Beide behalten (neu als „{new_name}“)"),
-                       (SKIP, "Überspringen"), (CANCEL, "Abbrechen")]
-        self.all_box = QCheckBox(f"Für alle weiteren {remaining} {'Verzeichnisse' if dirs else 'Dateien'} "
-                                 "mit vorhandenem Ziel übernehmen")
+            options = [(REPLACE, _("Ersetzen")), (RENAME, _("Beide behalten (neu als „{new_name}“)").format(new_name=new_name)),
+                       (SKIP, _("Überspringen")), (CANCEL, _("Abbrechen"))]
+        self.all_box = QCheckBox((_("Für alle weiteren {n} Verzeichnisse mit vorhandenem Ziel übernehmen") if dirs else
+                                 _("Für alle weiteren {n} Dateien mit vorhandenem Ziel übernehmen")).format(n=remaining))
         self.all_box.setVisible(remaining > 0)
         lay.addWidget(self.all_box)
         grid = QGridLayout()
         self.buttons = {}
         for i, (key, text) in enumerate(options):
             b = QPushButton(text)
-            b.clicked.connect(lambda _=False, k=key: self._choose(k))
+            b.clicked.connect(lambda _c=False, k=key: self._choose(k))
             b.setAutoDefault(False)
             grid.addWidget(b, i // 2, i % 2)  # zwei Spalten, damit lange Beschriftungen ganz zu lesen sind
             self.buttons[key] = b
@@ -182,19 +191,20 @@ class OlderDialog(QDialog):
         from . import diff
         super().__init__(parent)
         self.pairs = pairs
-        self.setWindowTitle("Ziel ist neuer")
+        self.setWindowTitle(_("Ziel ist neuer"))
         self.setSizeGripEnabled(True)
         lay = QVBoxLayout(self)
         n = len(pairs)
-        msg = QLabel((f"Im Ziel <b>{_native(dest)}</b> ist eine Datei neuer als die Quelle." if n == 1 else
-                      f"Im Ziel <b>{_native(dest)}</b> sind <b>{n} Dateien</b> neuer als die Quelle.")
-                     + "<br>Angehakte werden durch die ältere Quelle ersetzt, die übrigen bleiben, wie sie sind. "
-                     "Alle anderen neuen und geänderten Dateien werden auf jeden Fall kopiert.")
+        msg = QLabel(ngettext("Im Ziel <b>{dir}</b> ist eine Datei neuer als die Quelle.",
+                              "Im Ziel <b>{dir}</b> sind <b>{n} Dateien</b> neuer als die Quelle.", n).format(
+                         dir=_native(dest), n=n)
+                     + _("<br>Angehakte werden durch die ältere Quelle ersetzt, die übrigen bleiben, wie sie sind. "
+                     "Alle anderen neuen und geänderten Dateien werden auf jeden Fall kopiert."))
         msg.setWordWrap(True)
         lay.addWidget(msg)
         self.tree = QTreeWidget()
         self.tree.setRootIsDecorated(False)
-        self.tree.setHeaderLabels(["Datei", "Im Ziel", "Quelle", ""])
+        self.tree.setHeaderLabels([_("Datei"), _("Im Ziel"), _("Quelle"), ""])
         self.tree.setSelectionMode(QTreeWidget.NoSelection)
         loc = QLocale()
 
@@ -214,10 +224,10 @@ class OlderDialog(QDialog):
             self.tree.addTopLevelItem(it)
             self.items.append(it)
             if diff.is_text(src) and diff.is_text(dst):
-                b = QPushButton("Unterschiede …")
+                b = QPushButton(_("Unterschiede …"))
                 b.setAutoDefault(False)
-                b.clicked.connect(lambda _=False, s=src, d=dst, r=rel: diff.compare(
-                    d, s, settings, self, f"Ziel {r}", f"Quelle {_native(s)}"))
+                b.clicked.connect(lambda _c=False, s=src, d=dst, r=rel: diff.compare(
+                    d, s, settings, self, _("Ziel {r}").format(r=r), _("Quelle {native}").format(native=_native(s))))
                 self.tree.setItemWidget(it, 3, b)
         h = self.tree.header()
         h.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -225,17 +235,17 @@ class OlderDialog(QDialog):
             h.setSectionResizeMode(c, QHeaderView.ResizeToContents)
         lay.addWidget(self.tree, 1)
         row = QHBoxLayout()
-        for text, state in (("Alle ersetzen", Qt.Checked), ("Keine ersetzen", Qt.Unchecked)):
+        for text, state in ((_("Alle ersetzen"), Qt.Checked), (_("Keine ersetzen"), Qt.Unchecked)):
             b = QPushButton(text)
             b.setAutoDefault(False)
-            b.clicked.connect(lambda _=False, st=state: [i.setCheckState(0, st) for i in self.items])
+            b.clicked.connect(lambda _c=False, st=state: [i.setCheckState(0, st) for i in self.items])
             row.addWidget(b)
         row.addStretch(1)
         lay.addLayout(row)
         buttons = QDialogButtonBox()
-        ok = buttons.addButton("Kopieren", QDialogButtonBox.AcceptRole)
+        ok = buttons.addButton(_("Kopieren"), QDialogButtonBox.AcceptRole)
         ok.setDefault(True)
-        buttons.addButton("Abbrechen", QDialogButtonBox.RejectRole)
+        buttons.addButton(_("Abbrechen"), QDialogButtonBox.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         lay.addWidget(buttons)

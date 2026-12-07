@@ -24,14 +24,15 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from . import descriptions
 from .panel import name_key
+from .i18n import _, ngettext
 
 IS_WIN = sys.platform == "win32"
 _WIN_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$", re.I)
 THUMB = QSize(240, 180)
 
-ORDERS = [("view", "wie in der Ansicht"), ("name", "Name"), ("mtime", "Änderungsdatum"), ("size", "Größe")]
-CASES = [("keep", "unverändert"), ("lower", "klein"), ("upper", "GROSS"), ("title", "Erster Buchstabe groß")]
+ORDERS = [("view", _("wie in der Ansicht")), ("name", _("Name")), ("mtime", _("Änderungsdatum")), ("size", _("Größe"))]
+CASES = [("keep", _("unverändert")), ("lower", _("klein")), ("upper", _("GROSS")), ("title", _("Erster Buchstabe groß"))]
 
 
 # -- Rechnen ---------------------------------------------------------------------------------------
@@ -107,16 +108,16 @@ def _key(name):
 
 def invalid_reason(name):
     if not name or name in (".", ".."):
-        return "leerer Name"
+        return _("leerer Name")
     if "/" in name or "\0" in name:
-        return "„/“ ist im Namen nicht erlaubt"
+        return _("„/“ ist im Namen nicht erlaubt")
     if IS_WIN:
         if _WIN_BAD.search(name):
-            return 'unter Windows nicht erlaubt: < > : " / \\ | ? *'
+            return _('unter Windows nicht erlaubt: < > : " / \\ | ? *')
         if name.rstrip(". ") != name:
-            return "unter Windows nicht erlaubt: Punkt oder Leerzeichen am Ende"
+            return _("unter Windows nicht erlaubt: Punkt oder Leerzeichen am Ende")
         if _WIN_RESERVED.match(name):
-            return "unter Windows reservierter Name"
+            return _("unter Windows reservierter Name")
     return ""
 
 
@@ -128,10 +129,10 @@ def ext_change(path, name):
     if old.lower() == new.lower():
         return ""
     if not new:
-        return f"Endung „{old}“ fällt weg"
+        return _("Endung „{old}“ fällt weg").format(old=old)
     if not old:
-        return f"bekommt die Endung „{new}“"
-    return f"Endung ändert sich: „{old}“ → „{new}“"
+        return _("bekommt die Endung „{new}“").format(new=new)
+    return _("Endung ändert sich: „{old}“ → „{new}“").format(old=old, new=new)
 
 
 def conflicts(paths, names):
@@ -145,9 +146,9 @@ def conflicts(paths, names):
         why = invalid_reason(n)
         target = os.path.join(os.path.dirname(p), n)
         if not why and len(seen[_key(target)]) > 1:
-            why = "Name kommt mehrfach vor"
+            why = _("Name kommt mehrfach vor")
         if not why and n != os.path.basename(p) and os.path.lexists(target) and _key(target) not in sources:
-            why = "eine Datei mit diesem Namen gibt es schon"
+            why = _("eine Datei mit diesem Namen gibt es schon")
         out.append(why)
     return out
 
@@ -169,14 +170,14 @@ def rename_all(paths, names):
                 try:
                     os.rename(t, s)
                 except OSError as e2:
-                    errors.append(f"{os.path.basename(s)} liegt noch als {os.path.basename(t)} vor: {e2.strerror}")
+                    errors.append(_("{basename} liegt noch als {basename2} vor: {strerror}").format(basename=os.path.basename(s), basename2=os.path.basename(t), strerror=e2.strerror))
             return 0, errors
         staged.append((src, dst, tmp))
     done, moved = 0, []
     for src, dst, tmp in staged:
         try:
             if os.path.lexists(dst):  # inzwischen entstanden – nicht überschreiben
-                raise FileExistsError(17, "Ziel existiert bereits")
+                raise FileExistsError(17, _("Ziel existiert bereits"))
             os.rename(tmp, dst)
             done += 1
             moved.append((src, dst))
@@ -185,7 +186,7 @@ def rename_all(paths, names):
             try:
                 os.rename(tmp, src)
             except OSError as e2:
-                errors.append(f"{os.path.basename(src)} liegt noch als {os.path.basename(tmp)} vor: {e2.strerror}")
+                errors.append(_("{basename} liegt noch als {basename2} vor: {strerror}").format(basename=os.path.basename(src), basename2=os.path.basename(tmp), strerror=e2.strerror))
     descriptions.renamed(moved)  # Beschreibungen in descript.ion mitnehmen (Attribute wandern von selbst)
     return done, errors
 
@@ -221,7 +222,7 @@ def thumbnail(path, size=THUMB):
 class MultiRenameDialog(QDialog):
     def __init__(self, paths, settings=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"Markierte umbenennen ({len(paths)})")
+        self.setWindowTitle(_("Markierte umbenennen ({n})").format(n=len(paths)))
         self.paths_view = list(paths)
         self.paths = list(paths)
         self.names = []
@@ -233,7 +234,7 @@ class MultiRenameDialog(QDialog):
         # Liste
         self.tree = QTreeWidget()
         self.tree.setColumnCount(3)
-        self.tree.setHeaderLabels(["", "Name", "Neuer Name"])
+        self.tree.setHeaderLabels(["", _("Name"), _("Neuer Name")])
         self.tree.setRootIsDecorated(False)
         self.tree.setUniformRowHeights(True)
         self.tree.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -257,9 +258,9 @@ class MultiRenameDialog(QDialog):
         self.order.currentIndexChanged.connect(self._reorder)
         self.summary = QLabel()
         top = QHBoxLayout()
-        top.addWidget(QLabel("<b>Diese Dateien werden umbenannt</b>"))
+        top.addWidget(QLabel(_("<b>Diese Dateien werden umbenannt</b>")))
         top.addStretch(1)
-        top.addWidget(QLabel("Reihenfolge:"))
+        top.addWidget(QLabel(_("Reihenfolge:")))
         top.addWidget(self.order)
 
         # Vorschau rechts
@@ -272,7 +273,7 @@ class MultiRenameDialog(QDialog):
         self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.info.setMaximumWidth(THUMB.width())
         side = QVBoxLayout()
-        side.addWidget(QLabel("<b>Vorschau</b>"))
+        side.addWidget(QLabel(_("<b>Vorschau</b>")))
         side.addWidget(self.thumb)
         side.addWidget(self.info)
         side.addStretch(1)
@@ -283,13 +284,13 @@ class MultiRenameDialog(QDialog):
 
         # Einstellungen
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._number_tab(), "Nummerieren")
-        self.tabs.addTab(self._replace_tab(), "Suchen && Ersetzen")
+        self.tabs.addTab(self._number_tab(), _("Nummerieren"))
+        self.tabs.addTab(self._replace_tab(), _("Suchen && Ersetzen"))
         self.tabs.currentChanged.connect(self._update)
 
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.ok = self.buttons.button(QDialogButtonBox.Ok)
-        self.ok.setText("Umbenennen")
+        self.ok.setText(_("Umbenennen"))
         self.buttons.accepted.connect(self._accept)
         self.buttons.rejected.connect(self.reject)
 
@@ -316,7 +317,7 @@ class MultiRenameDialog(QDialog):
         g = QGridLayout(w)
         g.setVerticalSpacing(3)
         self.prefix = QLineEdit()
-        self.prefix.setPlaceholderText("z.B. Urlaub_")
+        self.prefix.setPlaceholderText(_("z.B. Urlaub_"))
         self.start = QSpinBox()
         self.start.setRange(-999999, 999999)
         self.start.setValue(1)
@@ -324,19 +325,19 @@ class MultiRenameDialog(QDialog):
         self.step.setRange(1, 10000)
         self.digits = QSpinBox()
         self.digits.setRange(0, 12)
-        self.digits.setSpecialValueText("auto")
+        self.digits.setSpecialValueText(_("auto"))
         self.digits.setValue(3)
         self.suffix = QLineEdit()
-        self.suffix.setPlaceholderText("optional")
-        self.keep_ext = QCheckBox("Endung beibehalten")
+        self.suffix.setPlaceholderText(_("optional"))
+        self.keep_ext = QCheckBox(_("Endung beibehalten"))
         self.keep_ext.setChecked(True)
         self.ext = QLineEdit()
         self.ext.setPlaceholderText(".jpg")
         self.ext.setEnabled(False)
         self.keep_ext.toggled.connect(lambda on: self.ext.setEnabled(not on))
-        for col, (label, widget) in enumerate((("Textanfang", self.prefix), ("Start #", self.start),
-                                               ("Schritt", self.step), ("Stellen", self.digits),
-                                               ("Textende", self.suffix))):
+        for col, (label, widget) in enumerate(((_("Textanfang"), self.prefix), ("Start #", self.start),
+                                               (_("Schritt"), self.step), (_("Stellen"), self.digits),
+                                               (_("Textende"), self.suffix))):
             g.addWidget(QLabel(label), 0, col, Qt.AlignHCenter | Qt.AlignBottom)
             g.addWidget(widget, 1, col)
         g.setColumnStretch(0, 3)
@@ -359,12 +360,12 @@ class MultiRenameDialog(QDialog):
         w = QWidget()
         f = QFormLayout(w)
         self.find = QLineEdit()
-        self.find.setPlaceholderText("Text oder regulärer Ausdruck")
+        self.find.setPlaceholderText(_("Text oder regulärer Ausdruck"))
         self.repl = QLineEdit()
-        self.repl.setPlaceholderText("leer = entfernen; bei regulären Ausdrücken \\1 für die erste Gruppe")
-        self.regex = QCheckBox("Regulärer Ausdruck")
-        self.case_sens = QCheckBox("Groß-/Kleinschreibung beachten")
-        self.whole = QCheckBox("Auch die Endung ändern")
+        self.repl.setPlaceholderText(_("leer = entfernen; bei regulären Ausdrücken \\1 für die erste Gruppe"))
+        self.regex = QCheckBox(_("Regulärer Ausdruck"))
+        self.case_sens = QCheckBox(_("Groß-/Kleinschreibung beachten"))
+        self.whole = QCheckBox(_("Auch die Endung ändern"))
         self.case = QComboBox()
         for key, title in CASES:
             self.case.addItem(title, key)
@@ -372,10 +373,10 @@ class MultiRenameDialog(QDialog):
         for c in (self.regex, self.case_sens, self.whole):
             opts.addWidget(c)
         opts.addStretch(1)
-        f.addRow("Suchen:", self.find)
-        f.addRow("Ersetzen durch:", self.repl)
+        f.addRow(_("Suchen:"), self.find)
+        f.addRow(_("Ersetzen durch:"), self.repl)
         f.addRow("", opts)
-        f.addRow("Schreibweise:", self.case)
+        f.addRow(_("Schreibweise:"), self.case)
         for wdg in (self.find, self.repl):
             wdg.textChanged.connect(self._update)
         for c in (self.regex, self.case_sens, self.whole):
@@ -460,7 +461,7 @@ class MultiRenameDialog(QDialog):
             regex_error = ""
         except re.error as e:
             self.names = [os.path.basename(p) for p in self.paths]
-            regex_error = f"Regulärer Ausdruck fehlerhaft: {e}"
+            regex_error = _("Regulärer Ausdruck fehlerhaft: {e}").format(e=e)
         self.reasons = conflicts(self.paths, self.names)
         self.warnings = [ext_change(p, n) for p, n in zip(self.paths, self.names)]
         changed = bad = warned = 0
@@ -479,7 +480,7 @@ class MultiRenameDialog(QDialog):
                 icon, color = self._ok_icon, self.tree.palette().color(QPalette.Text)
             it.setIcon(0, icon)
             it.setForeground(2, color)
-            tip = why or ("bleibt unverändert" if same else warn)
+            tip = why or (_("bleibt unverändert") if same else warn)
             warned += bool(warn) and not why and not same
             for c in range(3):
                 it.setToolTip(c, tip)
@@ -488,12 +489,15 @@ class MultiRenameDialog(QDialog):
         if regex_error:
             text, ok = regex_error, False
         elif bad:
-            text, ok = f"{bad} Konflikt(e) – bitte Namen anpassen (Maus über das rote Symbol zeigt den Grund).", False
+            text, ok = ngettext("{n} Konflikt – bitte Namen anpassen (Maus über das rote Symbol zeigt den Grund).",
+                                  "{n} Konflikte – bitte Namen anpassen (Maus über das rote Symbol zeigt den Grund).",
+                                  bad).format(n=bad), False
         else:
-            text, ok = f"{changed} von {len(self.paths)} werden umbenannt.", changed > 0
+            text, ok = _("{changed} von {n} werden umbenannt.").format(changed=changed, n=len(self.paths)), changed > 0
             if warned:
-                text += (f" <span style='color:{self._warn_color.name()}'>Achtung: bei {warned} ändert sich "
-                         "die Dateiendung (gelbes Symbol).</span>")
+                text += (f" <span style='color:{self._warn_color.name()}'>"
+                         + _("Achtung: bei {n} ändert sich die Dateiendung (gelbes Symbol).").format(n=warned)
+                         + "</span>")
         self.summary.setText(text)
         self.ok.setEnabled(ok)
         self._show_current(self.tree.currentItem())
@@ -527,7 +531,7 @@ class MultiRenameDialog(QDialog):
         except OSError:
             pass
         if self._dims:
-            lines.append(f"{self._dims[0]} × {self._dims[1]} Pixel")
+            lines.append(_("{w} × {h} Pixel").format(w=self._dims[0], h=self._dims[1]))
         if 0 <= i < len(self.reasons) and self.reasons[i]:
             lines.append(f"<span style='color:#d33'>{_esc(self.reasons[i])}</span>")
         elif 0 <= i < len(self.warnings) and self.warnings[i] and self.names[i] != os.path.basename(p):

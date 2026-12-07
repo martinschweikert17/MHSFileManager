@@ -72,7 +72,7 @@ def _version_file(gid):
         return f"StringStruct({key!r}, {value!r})"
     strings = ",\n          ".join([
         entry("CompanyName", AUTHOR),
-        entry("FileDescription", f"{APP_NAME} - zweispaltiger Dateimanager"),
+        entry("FileDescription", f"{APP_NAME} - two-pane file manager"),
         entry("FileVersion", ver),
         entry("InternalName", APP_NAME),
         entry("LegalCopyright", f"(c) 2026 {AUTHOR}, MIT-Lizenz"),

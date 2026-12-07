@@ -19,21 +19,21 @@ import threading
 from ctypes import wintypes
 
 from PySide6.QtCore import QObject, Qt, Signal, Slot
+from .i18n import _
 
 # (Schema, Bezeichnung, Standardport) – was Windows selbst kann, dazu SFTP über SSHFS-Win
 SCHEMES = (
-    ("smb", "SMB / Windows-Freigabe (z.B. Synology)", 445),
-    ("davs", "WebDAV über HTTPS (Dienst „WebClient“)", 443),
-    ("dav", "WebDAV unverschlüsselt (Dienst „WebClient“)", 80),
-    ("sftp", "SFTP (SSH, z.B. Webserver – braucht SSHFS-Win)", 22),
+    ("smb", _("SMB / Windows-Freigabe (z.B. Synology)"), 445),
+    ("davs", _("WebDAV über HTTPS (Dienst „WebClient“)"), 443),
+    ("dav", _("WebDAV unverschlüsselt (Dienst „WebClient“)"), 80),
+    ("sftp", _("SFTP (SSH, z.B. Webserver – braucht SSHFS-Win)"), 22),
 )
 
 SSHFS_URL = "https://github.com/winfsp/sshfs-win/releases"
-SSHFS_MISSING = ("SFTP braucht unter Windows das kostenlose SSHFS-Win (dazu WinFsp). Es bindet SFTP-Server wie ein "
-                 "Netzlaufwerk ein.\n\nDownload: " + SSHFS_URL + " und https://winfsp.dev/rel/\n"
-                 "oder in der Eingabeaufforderung:\n"
-                 "winget install -e --id WinFsp.WinFsp\n"
-                 "winget install -e --id SSHFS-Win.SSHFS-Win")
+SSHFS_MISSING = _("SFTP braucht unter Windows das kostenlose SSHFS-Win (dazu WinFsp). Es bindet SFTP-Server wie ein "
+                  "Netzlaufwerk ein.\n\nDownload: {url} und {url2}\noder in der Eingabeaufforderung:\n{cmds}").format(
+    url=SSHFS_URL, url2="https://winfsp.dev/rel/",
+    cmds="winget install -e --id WinFsp.WinFsp\nwinget install -e --id SSHFS-Win.SSHFS-Win")
 
 RESOURCETYPE_DISK = 1
 CONNECT_TEMPORARY = 4
@@ -103,7 +103,7 @@ def error_text(code):
     try:
         return ctypes.FormatError(code).strip()  # in der Sprache von Windows
     except (AttributeError, OSError):  # nicht unter Windows (Tests)
-        return f"Windows-Fehler {code}"
+        return _("Windows-Fehler {code}").format(code=code)
 
 
 def sshfs_installed():
@@ -136,7 +136,7 @@ def unc_parts(conn):
     if scheme == "smb":
         share, _s, rest = path.partition("\\")
         root = "\\\\" + host + "\\" + share
-        title = f"{share} auf {host} (SMB)"
+        title = _("{share} auf {host} ({label})").format(share=share, host=host, label="SMB")
     elif scheme == "sftp":
         # SSHFS-Win: \\sshfs.r\benutzer@server!port\pfad – „.r“: Pfad ab der Wurzel / (wie unter Linux),
         # ohne „.r“ wäre er relativ zum Home-Verzeichnis
@@ -202,7 +202,7 @@ def list_shares(host, user="", password=None):
     if rc:
         return [], error_text(rc), False
     names = sorted(set(names), key=str.lower)
-    return names, "" if names else "Der Server hat keine Freigaben gemeldet.", False
+    return names, "" if names else _("Der Server hat keine Freigaben gemeldet."), False
 
 
 # -- Verbinden -------------------------------------------------------------------------------------
@@ -230,11 +230,11 @@ class Mounter(QObject):
     def start(self):
         if self.conn.get("scheme") == "sftp":
             if not sshfs_installed():
-                self.output.emit("SSHFS-Win ist nicht installiert")
+                self.output.emit(_("SSHFS-Win ist nicht installiert"))
                 self.finished.emit(False, SSHFS_MISSING)
                 return
             if not self.user:
-                self.finished.emit(False, "Für SFTP bitte einen Benutzer eintragen.")
+                self.finished.emit(False, _("Für SFTP bitte einen Benutzer eintragen."))
                 return
         if self.user:
             self._ask_and_try(retry=False)
@@ -254,7 +254,7 @@ class Mounter(QObject):
     def _try(self, password):
         if password is not None:
             self._pw_tries += 1
-        self.output.emit(f"WNetAddConnection2 {self.root}" + (f" als {self.user}" if self.user else ""))
+        self.output.emit(f"WNetAddConnection2 {self.root}" + (_(" als {user}").format(user=self.user) if self.user else ""))
         root, user = self.root, self.user or None
 
         def work():
@@ -270,7 +270,7 @@ class Mounter(QObject):
 
     @Slot(int)
     def _on_attempt(self, rc):
-        self.output.emit("OK" if rc == 0 else f"{error_text(rc)} (Fehler {rc})")
+        self.output.emit("OK" if rc == 0 else _("{text} (Fehler {rc})").format(text=error_text(rc), rc=rc))
         if self._cancelled:
             self.finished.emit(False, "")
         elif rc == 0:
@@ -279,10 +279,10 @@ class Mounter(QObject):
         elif rc in AUTH_ERRORS:
             self._ask_and_try(retry=self._pw_tries > 0)
         elif rc == ERROR_SESSION_CREDENTIAL_CONFLICT:
-            self.finished.emit(False, "Zu diesem Server besteht schon eine Verbindung mit anderen Anmeldedaten. "
-                                      "Bitte sie erst trennen (im Explorer oder mit „net use“).")
+            self.finished.emit(False, _("Zu diesem Server besteht schon eine Verbindung mit anderen Anmeldedaten. "
+                                      "Bitte sie erst trennen (im Explorer oder mit „net use“)."))
         else:
             hint = ""
             if self.conn.get("scheme") in ("dav", "davs") and rc in (53, 67, 1222):
-                hint = "\n\nFür WebDAV muss der Windows-Dienst „WebClient“ laufen."
-            self.finished.emit(False, f"{error_text(rc)} (Fehler {rc}){hint}")
+                hint = _("\n\nFür WebDAV muss der Windows-Dienst „WebClient“ laufen.")
+            self.finished.emit(False, _("{text} (Fehler {rc})").format(text=error_text(rc), rc=rc) + hint)

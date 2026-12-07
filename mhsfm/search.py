@@ -23,24 +23,25 @@ import time
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QObject, Signal
+from .i18n import _
 
 IS_WIN = sys.platform.startswith("win")
 
 # Dateitypen: Gruppe → Endungen (klein, ohne Punkt)
 TYPE_GROUPS = {
-    "Bilder": "jpg jpeg png gif bmp tif tiff webp svg heic heif raw cr2 nef arw dng ico psd xcf",
-    "Dokumente": "pdf odt ods odp doc docx xls xlsx ppt pptx rtf txt md tex epub csv",
-    "Audio": "mp3 flac ogg oga opus wav m4a aac wma aiff",
-    "Video": "mp4 mkv avi mov webm wmv flv m4v mpg mpeg ts 3gp",
-    "Archive": "zip 7z rar tar gz tgz bz2 tbz2 xz txz zst iso deb rpm",
-    "Quelltext": "py c h cpp hpp cc java js ts kt go rs rb php pl sh bash ps1 bat cmd html htm css "
+    _("Bilder"): "jpg jpeg png gif bmp tif tiff webp svg heic heif raw cr2 nef arw dng ico psd xcf",
+    _("Dokumente"): "pdf odt ods odp doc docx xls xlsx ppt pptx rtf txt md tex epub csv",
+    _("Audio"): "mp3 flac ogg oga opus wav m4a aac wma aiff",
+    _("Video"): "mp4 mkv avi mov webm wmv flv m4v mpg mpeg ts 3gp",
+    _("Archive"): "zip 7z rar tar gz tgz bz2 tbz2 xz txz zst iso deb rpm",
+    _("Quelltext"): "py c h cpp hpp cc java js ts kt go rs rb php pl sh bash ps1 bat cmd html htm css "
                  "xml json yaml yml toml ini sql",
 }
 TYPE_GROUPS = {k: frozenset(v.split()) for k, v in TYPE_GROUPS.items()}
 
 # Zeiteinheiten für „älter als“ (Monat 30, Jahr 365 Tage)
-UNITS = {"Sekunden": 1, "Minuten": 60, "Stunden": 3600, "Tage": 86400, "Wochen": 7 * 86400,
-         "Monate": 30 * 86400, "Jahre": 365 * 86400}
+UNITS = {_("Sekunden"): 1, _("Minuten"): 60, _("Stunden"): 3600, _("Tage"): 86400, _("Wochen"): 7 * 86400,
+         _("Monate"): 30 * 86400, _("Jahre"): 365 * 86400}
 SIZE_UNITS = {"Bytes": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3}
 
 # Zeichen, die in einem Dateinamen-Muster auf einen regulären Ausdruck deuten (* ? [ ] sind Shell-Muster)
@@ -469,7 +470,7 @@ class Searcher:
                         self.cancelled = True
                         break
                     done += 1
-                    self.on_progress(f"Prüfsummen {done} von {todo}: {h.path}")
+                    self.on_progress(_("Prüfsummen {done} von {todo}: {path}").format(done=done, todo=todo, path=h.path))
                     digest = file_hash(h.path, self.is_cancelled)
                     if digest is not None:
                         sums.setdefault(digest, []).append(h)

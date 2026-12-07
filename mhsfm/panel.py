@@ -20,12 +20,13 @@ from . import descriptions, filetype, mounts, remote
 from .scrollbar import DragScrollBar
 from .theme import style_popup
 from .qtutil import run_modal
+from .i18n import _, n_dirs, n_files
 
 IS_WIN = sys.platform.startswith("win")
 
 
 def native(path: str) -> str:
-    return QDir.toNativeSeparators(path) if path else ("Dieser PC" if IS_WIN else "/")
+    return QDir.toNativeSeparators(path) if path else (_("Dieser PC") if IS_WIN else "/")
 
 
 def clean(path: str) -> str:
@@ -833,8 +834,8 @@ class PathCrumbs(QWidget):
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.setCursor(Qt.IBeamCursor)
-        self.setToolTip("Klick auf einen Teil des Pfads: dorthin wechseln\n"
-                        "Klick hinter den Pfad: Pfad bearbeiten (Strg+L)")
+        self.setToolTip(_("Klick auf einen Teil des Pfads: dorthin wechseln\n"
+                        "Klick hinter den Pfad: Pfad bearbeiten (Strg+L)"))
 
     def _font(self):
         f = QFont(self.font())
@@ -888,7 +889,7 @@ class PathCrumbs(QWidget):
                 items.append((os.sep, segs[i - 1][1], True))
             items.append((text, target, False))
         avail = self.width() - 2 * self.PAD
-        widths = [fm.horizontalAdvance(t) for t, _, _ in items]
+        widths = [fm.horizontalAdvance(t) for t, _p, _s in items]
         dropped = None
         # zu lang: vorne kürzen („…“ führt in das letzte ausgeblendete Verzeichnis)
         while len(items) > 1 and sum(widths) + fm.horizontalAdvance("…" + os.sep) > avail and sum(widths) > avail:
@@ -1095,7 +1096,7 @@ class DriveButton(QToolButton):
         self.setFocusPolicy(Qt.NoFocus)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setStyleSheet("QToolButton { text-align: left; } QToolButton::menu-indicator { image: none; }")
-        self.setToolTip("Laufwerke" if IS_WIN else "Dateisysteme")
+        self.setToolTip(_("Laufwerke") if IS_WIN else _("Dateisysteme"))
         self._menu = QMenu(self)
         self._menu.aboutToShow.connect(self._fill)
         self._menu.installEventFilter(self)
@@ -1107,7 +1108,7 @@ class DriveButton(QToolButton):
         if not path:  # Windows-Laufwerksübersicht
             self._root = None
             self.setIcon(QApplication.style().standardIcon(QStyle.SP_ComputerIcon))
-            self.setText("Dieser PC")
+            self.setText(_("Dieser PC"))
             return
         net = remote.entry_for(path)
         if net:  # Netzlaufwerk (gvfs): keine Größenabfrage, die ginge jedes Mal übers Netz
@@ -1123,7 +1124,7 @@ class DriveButton(QToolButton):
         v.refresh()
         self._root = v.rootPath()
         self.setIcon(volume_icon(v))
-        self.setText(f"{volume_title(v)}:  {fmt_size(v.bytesAvailable())} von {fmt_size(v.bytesTotal())} frei")
+        self.setText(_("{title}:  {free} von {total} frei").format(title=volume_title(v), free=fmt_size(v.bytesAvailable()), total=fmt_size(v.bytesTotal())))
 
     @staticmethod
     def _mark_current(action, current):
@@ -1142,10 +1143,10 @@ class DriveButton(QToolButton):
             total = v.bytesTotal()
             text = volume_title(v)
             if total:
-                text += f"\t{fmt_size(v.bytesAvailable())} frei von {fmt_size(total)}"
+                text += _("\t{free} frei von {total}").format(free=fmt_size(v.bytesAvailable()), total=fmt_size(total))
             a = m.addAction(volume_icon(v), text)
             self._mark_current(a, v.rootPath() == self._root)
-            a.triggered.connect(lambda _=False, r=v.rootPath(): self.driveSelected.emit(r))
+            a.triggered.connect(lambda _c=False, r=v.rootPath(): self.driveSelected.emit(r))
             info = volume_info(v)
             a.setData(info)
             if not info["refusal"]:
@@ -1153,24 +1154,24 @@ class DriveButton(QToolButton):
         net = remote.mounted() if remote.available() else []
         if net:
             m.addSeparator()
-            m.addAction("Netzwerk").setEnabled(False)  # Überschrift (addSection zeigt mit Stylesheet keinen Text)
+            m.addAction(_("Netzwerk")).setEnabled(False)  # Überschrift (addSection zeigt mit Stylesheet keinen Text)
             for root, title, url in net:
                 a = m.addAction(net_icon(), title)
                 self._mark_current(a, root == self._root)
-                a.triggered.connect(lambda _=False, r=root: self.driveSelected.emit(r))
+                a.triggered.connect(lambda _c=False, r=root: self.driveSelected.emit(r))
                 info = dict(root=root, title=title, fstype="", device="", url=url, refusal="", power_off=False,
                             can_power_off=False)
                 a.setData(info)
                 removable.append((net_icon(), info))
         if IS_WIN:
             m.addSeparator()
-            m.addAction(QApplication.style().standardIcon(QStyle.SP_ComputerIcon), "Dieser PC",
+            m.addAction(QApplication.style().standardIcon(QStyle.SP_ComputerIcon), _("Dieser PC"),
                         lambda: self.driveSelected.emit(""))
         if not m.actions():
-            m.addAction("(keine gefunden)").setEnabled(False)
+            m.addAction(_("(keine gefunden)")).setEnabled(False)
         if removable:
             m.addSeparator()
-            sub = m.addMenu("Aushängen" if not IS_WIN else "Trennen")
+            sub = m.addMenu(_("Aushängen") if not IS_WIN else _("Trennen"))
             style_popup(sub)
             for icon, info in removable:
                 sub.addAction(icon, info["title"], lambda i=info: self.unmountRequested.emit(i))
@@ -1178,7 +1179,7 @@ class DriveButton(QToolButton):
             if off:
                 sub.addSeparator()
                 for icon, info in off:
-                    sub.addAction(icon, f"{info['title']} – und Gerät ausschalten",
+                    sub.addAction(icon, _("{title} – und Gerät ausschalten").format(title=info['title']),
                                   lambda i=info: self.unmountRequested.emit(dict(i, power_off=True)))
 
     def eventFilter(self, obj, ev):
@@ -1196,7 +1197,7 @@ class DriveButton(QToolButton):
     def _entry_menu(self, info, pos):
         cm = QMenu(self._menu)
         style_popup(cm)
-        cm.addAction("Öffnen", lambda: (self._menu.close(), self.driveSelected.emit(info["root"])))
+        cm.addAction(_("Öffnen"), lambda: (self._menu.close(), self.driveSelected.emit(info["root"])))
 
         def later(signal):  # erst das Laufwerksmenü schließen, dann handeln
             return lambda i: (self._menu.close(), signal.emit(i))
@@ -1225,15 +1226,15 @@ def add_mount_actions(menu, info, on_unmount, on_busy):
     """Aushängen/Trennen (gesperrt mit Grund), „… und Gerät ausschalten“, „Wer belegt es?“ – für das
     Rechtsklick-Menü der Laufwerksauswahl und das Kontextmenü der Dateiliste."""
     if info["url"]:
-        text, why = "Trennen", ""
+        text, why = _("Trennen"), ""
     else:
-        text, why = "Aushängen", info["refusal"]
+        text, why = _("Aushängen"), info["refusal"]
     a = menu.addAction(text if not why else f"{text} – {why}", lambda: on_unmount(info))
     a.setEnabled(not why)
     if info.get("can_power_off"):
-        menu.addAction("Aushängen und Gerät ausschalten", lambda: on_unmount(dict(info, power_off=True)))
+        menu.addAction(_("Aushängen und Gerät ausschalten"), lambda: on_unmount(dict(info, power_off=True)))
     if not IS_WIN and info["root"].rstrip("/"):  # unter / läuft immer alles
-        menu.addAction("Wer belegt es? …", lambda: on_busy(info))
+        menu.addAction(_("Wer belegt es? …"), lambda: on_busy(info))
 
 
 def _box_icon(palette: QPalette, draw, states=((QIcon.Off, False),)) -> QIcon:
@@ -1409,7 +1410,7 @@ DESC_COL = 4  # Spalte „Beschreibung“ hinter Name, Größe, Typ, Datum
 PERM_COL, OWNER_COL, GROUP_COL = 5, 6, 7  # nur in der Darstellung „Lang“ (wie ls -l)
 COLS = 8
 # Darstellungen: Schlüssel → Bezeichnung
-VIEW_MODES = {"full": "Details", "long": "Lang", "brief": "Kurz", "tiles": "Kacheln"}
+VIEW_MODES = {"full": _("Details"), "long": _("Lang"), "brief": _("Kurz"), "tiles": _("Kacheln")}
 
 
 @lru_cache(maxsize=256)
@@ -1447,7 +1448,7 @@ def long_info(path):
 TYPE_COL = 2
 WARN_COLOR = "#d08000"
 BROKEN_COLOR = "#e03c3c"  # symbolischer Link, dessen Ziel nicht (mehr) existiert
-BROKEN_TYPE = "Symbolischer Link auf gelöschte Datei"
+BROKEN_TYPE = _("Symbolischer Link auf gelöschte Datei")
 LINK_MARK = "→ "  # vor dem Typ: Links sehen sonst aus wie das, worauf sie zeigen
 
 
@@ -1462,13 +1463,16 @@ class DescFileModel(QFileSystemModel):
         super().__init__(parent)
         self.show_desc = False
         self._desc = {}
+        # Größe und Datum formatiert QFileSystemModel in der Systemsprache; weicht die gewählte Sprache
+        # davon ab (QLocale.setDefault beim Start), formatieren wir selbst
+        self._own_locale = QLocale().name() != QLocale.system().name()
 
     def columnCount(self, parent=QModelIndex()):
         # wird sehr oft aufgerufen (große Ordner): ohne Umweg über die Basisklasse, die immer 4 liefert
         return 0 if parent.column() > 0 else COLS
 
-    HEADERS = {DESC_COL: "Beschreibung", PERM_COL: "Attribute" if IS_WIN else "Rechte", OWNER_COL: "Eigentümer",
-               GROUP_COL: "Gruppe"}
+    HEADERS = {DESC_COL: _("Beschreibung"), PERM_COL: _("Attribute") if IS_WIN else _("Rechte"), OWNER_COL: _("Eigentümer"),
+               GROUP_COL: _("Gruppe")}
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if section in self.HEADERS and orientation == Qt.Horizontal:
@@ -1488,7 +1492,7 @@ class DescFileModel(QFileSystemModel):
             if role == Qt.FontRole and index.column() == PERM_COL:
                 return QFont("monospace")
             if role == Qt.ToolTipRole and index.column() == PERM_COL and IS_WIN:
-                return "R schreibgeschützt, H versteckt, S System, A Archiv, C komprimiert, E verschlüsselt"
+                return _("R schreibgeschützt, H versteckt, S System, A Archiv, C komprimiert, E verschlüsselt")
             if role == Qt.ForegroundRole and self.is_broken_link(index):
                 return QColor(BROKEN_COLOR)
             return None
@@ -1499,7 +1503,7 @@ class DescFileModel(QFileSystemModel):
                 return QColor(BROKEN_COLOR)
             if role == Qt.ToolTipRole:
                 target = self.fileInfo(index.siblingAtColumn(0)).symLinkTarget()
-                return f"{self.fileName(index)}\n{BROKEN_TYPE}\nZiel: {native(target) if target else '?'}"
+                return f"{self.fileName(index)}\n{BROKEN_TYPE}\n" + _("Ziel: {target}").format(target=native(target) if target else '?')
             if index.column() == 1:
                 return None
             if index.column() == TYPE_COL:
@@ -1510,6 +1514,12 @@ class DescFileModel(QFileSystemModel):
                 except OSError:
                     return None
                 return QLocale().toString(QDateTime.fromSecsSinceEpoch(int(t)), QLocale.ShortFormat)
+        if self._own_locale and role == Qt.DisplayRole and index.column() in (1, 3):
+            info = self.fileInfo(index.siblingAtColumn(0))
+            if index.column() == 3:
+                return QLocale().toString(info.lastModified(), QLocale.ShortFormat)
+            if info.isFile():
+                return QLocale().formattedDataSize(info.size())
         if index.column() == DESC_COL:
             if role in (Qt.DisplayRole, Qt.ToolTipRole) and self.show_desc:
                 return self.description(index) or None
@@ -1525,12 +1535,12 @@ class DescFileModel(QFileSystemModel):
                 tip = ""
                 if ft is not None:
                     w = ft.warning(self.filePath(index))
-                    src = {"content": "aus dem Inhalt", "refined": "aus dem Inhalt, verfeinert durch die Endung",
-                           "extension": "nur aus der Endung (Inhalt unbekannt)"}[ft.source]
-                    tip = f"{ft.comment()} ({ft.mime.name()}) – ermittelt {src}" + (f"\n\n⚠ {w}" if w else "")
+                    src = {"content": _("aus dem Inhalt"), "refined": _("aus dem Inhalt, verfeinert durch die Endung"),
+                           "extension": _("nur aus der Endung (Inhalt unbekannt)")}[ft.source]
+                    tip = _("{comment} ({name}) – ermittelt {src}").format(comment=ft.comment(), name=ft.mime.name(), src=src) + (f"\n\n⚠ {w}" if w else "")
                 if link:
                     target = info.symLinkTarget() or info.junctionTarget()
-                    tip = f"Symbolischer Link auf {native(target) if target else '?'}" + (f"\n{tip}" if tip else "")
+                    tip = _("Symbolischer Link auf {target}").format(target=native(target) if target else '?') + (f"\n{tip}" if tip else "")
                 return tip or None
             if role == Qt.ForegroundRole and ft is not None and (ft.mismatch or ft.executes):
                 return QColor(WARN_COLOR)
@@ -1549,9 +1559,9 @@ class DescFileModel(QFileSystemModel):
         """Inhalt der Spalte Typ ohne Link-Pfeil. Qt sagt unter Windows Englisch („File Folder“, „Drive“),
         sonst „Ordner“."""
         if IS_WIN and info.isRoot():
-            return "Laufwerk"
+            return _("Laufwerk")
         if info.isDir():
-            return "Verzeichnis"
+            return _("Verzeichnis")
         ft = self.file_type(index)
         if ft is not None:
             return ft.label(self.filePath(index))
@@ -1661,7 +1671,7 @@ class FilePanel(QWidget):
 
         # Verlaufs-Knopf rechts neben der Pfadzeile (Menü wird vom Hauptfenster gefüllt)
         self.hist_menu = QMenu(self)
-        self.hist_btn = QToolButton(text="▾", toolTip="Zuletzt besuchte Verzeichnisse")
+        self.hist_btn = QToolButton(text="▾", toolTip=_("Zuletzt besuchte Verzeichnisse"))
         self.hist_btn.setPopupMode(QToolButton.InstantPopup)
         self.hist_btn.setMenu(self.hist_menu)
         self.hist_btn.setAutoRaise(True)
@@ -1679,13 +1689,13 @@ class FilePanel(QWidget):
         self.back_btn.clicked.connect(lambda: (self.back(), self.view.setFocus()))
         self.fwd_btn = BoxButton(fwd_icon, "")
         self.fwd_btn.clicked.connect(lambda: (self.forward(), self.view.setFocus()))
-        self.up_btn = BoxButton(up_icon, "Eine Ebene höher (Alt+↑, Rücktaste)")
+        self.up_btn = BoxButton(up_icon, _("Eine Ebene höher (Alt+↑, Rücktaste)"))
         self.up_btn.clicked.connect(self._up_clicked)
         self.mark_btn = MarkButton(
-            mark_mode_icon, "<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung "
+            mark_mode_icon, _("<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung "
             "auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, die Leertaste den "
             "Eintrag unter dem Cursor.<br>Strg+Klick auf diesen Knopf (bei eingeschaltetem Modus): alle "
-            "Markierungen löschen.", checkable=True)
+            "Markierungen löschen."), checkable=True)
         self.mark_btn.toggled.connect(self.set_mark_mode)
         self.mark_btn.ctrlClicked.connect(self.clear_marks)
         drive_row = QHBoxLayout()
@@ -1981,7 +1991,7 @@ class FilePanel(QWidget):
             self.set_path(os.path.dirname(p), select=os.path.basename(p))
         else:
             from PySide6.QtWidgets import QMessageBox
-            QMessageBox.warning(self, "Pfad nicht gefunden", f"„{text}“ existiert nicht.")
+            QMessageBox.warning(self, _("Pfad nicht gefunden"), _("„{text}“ existiert nicht.").format(text=text))
         self.view.setFocus()
 
     def _on_loaded(self, loaded):
@@ -2073,10 +2083,11 @@ class FilePanel(QWidget):
     def history_tip(self, forward):
         """Tooltip für Zurück/Vor mit dem Zielverzeichnis."""
         stack = self._fwd if forward else self._back
-        word, key = ("Vor", "Alt+→") if forward else ("Zurück", "Alt+←")
+        word, key = (_("Vor"), "Alt+→") if forward else (_("Zurück"), "Alt+←")
         if not stack:
-            return f"{word} ({key}) – kein {'späteres' if forward else 'vorheriges'} Verzeichnis"
-        return f"{word} zu {native(stack[-1])} ({key})"
+            return (_("{word} ({key}) – kein späteres Verzeichnis") if forward else
+                    _("{word} ({key}) – kein vorheriges Verzeichnis")).format(word=word, key=key)
+        return _("{word} zu {path} ({key})").format(word=word, path=native(stack[-1]), key=key)
 
     def _update_history_buttons(self):
         self.back_btn.setEnabled(bool(self._back))
@@ -2176,16 +2187,11 @@ class FilePanel(QWidget):
             self._counts = (dirs, n - dirs)
         dirs, files = self._counts
         sel = self.view.selectionModel().selectedRows(0)
-        text = f"{counted(dirs, 'Verzeichnis', 'Verzeichnisse')}, {counted(files, 'Datei', 'Dateien')}"
+        text = f"{n_dirs(dirs)}, {n_files(files)}"
         if sel:
             size = sum(max(0, self.model.size(i)) for i in sel if not self.model.isDir(i))
-            text += f" — {len(sel)} ausgewählt ({human_size(size)})"
+            text += _(" — {n} ausgewählt ({size})").format(n=len(sel), size=human_size(size))
         return text
-
-
-def counted(n: int, one: str, many: str) -> str:
-    """„1 Verzeichnis“, „2 Verzeichnisse“, „0 Dateien“."""
-    return f"{n} {one if n == 1 else many}"
 
 
 def human_size(n: int) -> str:

@@ -1,266 +1,270 @@
 # MHSFileManager
 
-Ein einfacher, schneller Dateimanager in der Tradition der bekannten Produkte mit "Commander" im Namen. 
-Geschrieben in Python mit Qt (PySide6), läuft unter Linux und Windows (macOS sollte ebenfalls funktionieren).
+**English** · [Deutsch](README.de.md) · German article with screenshot:
+[martin-schweikert.de – MHSFileManager](https://www.martin-schweikert.de/de/MHSFileManager_DE.html)
+
+A simple, fast file manager in the tradition of the well-known products with "Commander" in their name.
+Written in Python with Qt (PySide6), runs on Linux and Windows (macOS should work as well). The user
+interface is available in English and German.
 
 ## Download
 
-Immer die neueste Version, direkt:
+Always the latest version, directly:
 
 - **Windows:** [Installer](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-setup.exe)
-  (`MHSFileManager-setup.exe`, ohne Administratorrechte) oder
-  [ZIP zum Auspacken ohne Installation](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-windows.zip)
-- **Linux (x86_64):** [Programmdatei](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-linux-x86_64)
-  – eine einzelne Datei, läuft ab Ubuntu 22.04 / Debian 12 / Linux Mint 21. Nach dem Herunterladen:
+  (`MHSFileManager-setup.exe`, no administrator rights needed) or
+  [ZIP to unpack without installation](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-windows.zip)
+- **Linux (x86_64):** [Executable](https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/MHSFileManager-linux-x86_64)
+  – a single file, runs on Ubuntu 22.04 / Debian 12 / Linux Mint 21 and later. After downloading:
 
   ```bash
   mkdir -p ~/bin
   mv ~/Downloads/MHSFileManager-linux-x86_64 ~/bin/MHSFileManager
   chmod +x ~/bin/MHSFileManager
-  ~/bin/MHSFileManager --install-desktop   # Eintrag im Anwendungsmenü
+  ~/bin/MHSFileManager --install-desktop   # entry in the application menu
   ```
 
-  Statt `~/bin` geht jedes Verzeichnis, das in `$PATH` steht, z.B. `~/.local/bin` oder (mit `sudo`)
-  `/usr/local/bin`. Dann startet `MHSFileManager` auch ohne Pfad. Steht `~/bin` noch nicht in `$PATH`
-  (prüfen mit `echo $PATH`), ergänze es in `~/.profile` und melde dich neu an:
+  Instead of `~/bin` any folder in `$PATH` works, e.g. `~/.local/bin` or (with `sudo`)
+  `/usr/local/bin`. Then `MHSFileManager` starts without a path as well. If `~/bin` is not in `$PATH` yet
+  (check with `echo $PATH`), add it in `~/.profile` and log in again:
 
   ```bash
   echo 'export PATH="$HOME/bin:$PATH"' >> ~/.profile
   ```
 
-  Ubuntu und Linux Mint nehmen `~/bin` nach dem Anlegen bei der nächsten Anmeldung von selbst in
-  `$PATH` auf (über `~/.profile`). Der Eintrag im Anwendungsmenü funktioniert unabhängig davon.
+  Ubuntu and Linux Mint add `~/bin` to `$PATH` by themselves at the next login once it exists (via
+  `~/.profile`). The entry in the application menu works regardless.
 
-  Fehlt beim Start `libxcb-cursor0` (Meldung „Could not load the Qt platform plugin "xcb"“):
+  If `libxcb-cursor0` is missing at start (message “Could not load the Qt platform plugin "xcb"”):
   `sudo apt install libxcb-cursor0`.
 
-Alle Dateien und frühere Versionen: [Releases](https://github.com/martinschweikert17/MHSFileManager/releases).
-Selbst bauen: siehe [Installation](#installation).
+All files and earlier versions: [Releases](https://github.com/martinschweikert17/MHSFileManager/releases).
+Building it yourself: see [Installation](#installation).
 
-## Funktionen
+## Features
 
-- **Zwei Dateiansichten**, links davon auf Wunsch eine **Baumansicht** (Strg+B oder *Ansicht → Baumansicht*,
-  beim Start immer aus)
-- **Anordnung der Dateilisten**: nebeneinander (Standard) oder untereinander. Umschalten mit Strg+Shift+L
-  oder über *Ansicht → Dateilisten untereinander*.
-  Dauerhaft einstellbar unter *Optionen → Einstellungen → Dateilisten anordnen*. Die Wahl wird gespeichert
-  und gilt beim nächsten Start. Untereinander ist praktisch bei sehr langen Dateinamen oder einem
-  Hochformat-Bildschirm.
-- **Favoriten**:
-  - Strg+D zeigt sie als Auswahlliste an der aktiven Ansicht. Die ersten neun lassen sich dort mit 1…9
-    wählen, Strg+1…9 öffnet sie direkt. Darunter stehen die Verzeichnispaare, wählbar mit a, b, c …
-  - Hinzufügen über das Menü *Favoriten*, die Auswahlliste oder das Kontextmenü eines Verzeichnisses
-  - *Favoriten → Favoriten bearbeiten …*: Reihenfolge ändern (per Drag oder Strg+↑/↓), umbenennen, Pfad
-    ändern, entfernen
-  - Als Leiste über dem Verzeichnisbaum einblendbar über *Ansicht → Favoritenleiste* oder Strg+F (Standard: aus).
-    Auch dort per Drag sortierbar, Kontextmenü zum Umbenennen und Entfernen.
-- **Verzeichnispaare** (gespeicherte Paare für beide Ansichten auf einmal):
-  - *Favoriten → Verzeichnispaare → Aktuelles Verzeichnispaar speichern …* merkt sich die beiden gerade
-    angezeigten Verzeichnisse unter einem Namen.
-  - Strg+Shift+F zeigt die gespeicherten Paare als Auswahlliste, 1…9 wählen direkt. Ein Paar setzt die
-    erste Ansicht (links bzw. oben) und die zweite (rechts bzw. unten) gleichzeitig. Auch Strg+D bietet
-    sie an, unter den Favoriten (dort mit a, b, c …).
-  - *Verzeichnispaare bearbeiten …*: Reihenfolge, Name, erstes oder zweites Verzeichnis ändern, entfernen
-  - Beispiel: Paar „Fotos sichern“ mit `~/Bilder/Import` links und `/media/<Laufwerk>/Fotos` rechts.
-    Einmal Strg+Shift+F, 1, schon kann mit F5 kopiert werden.
-- **Externes Terminal** (F9) im aktuellen Verzeichnis.
-- **Claude Code** (Shift+F9, Shift+Klick auf den Knopf *F9 Terminal*, *Datei* oder Kontextmenü): öffnet
-  ein Terminal im aktuellen Verzeichnis und startet darin gleich `claude`. Endet `claude`, bleibt das
-  Fenster mit einer normalen Shell im selben Verzeichnis offen. Der Befehl ist einstellbar unter
-  *Optionen → Einstellungen → Programme → Befehl im Terminal (Shift+F9)*, z.B. `claude --continue`
-  (letzte Unterhaltung fortsetzen) oder `htop`. Ist `claude` nicht installiert, meldet das Terminal
-  „command not found“ und bleibt offen.
-- **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
-  Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
-- **Versteckte Dateien** mit Strg+H oder dem Auge in der Werkzeugleiste schnell ein- und ausblenden. Ist
-  der Knopf eingedrückt (offenes Auge), werden sie angezeigt; durchgestrichen sind sie ausgeblendet. Menü
-  und Tooltip sagen, was ein Klick bewirkt: *Versteckte anzeigen* bzw. *Versteckte ausblenden*. Unter Linux sind das Dateien mit Punkt am
-  Anfang (`.bashrc`), unter Windows Dateien mit dem Attribut „versteckt“. Für Punkt-Dateien unter Windows gibt
-  es eine eigene Einstellung (*Optionen → Einstellungen → Allgemein → Dateien mit Punkt am Anfang (.foo) als
-  versteckt behandeln*):
-  - aus (Standard): `.foo` wird immer gezeigt, auch wenn Windows sie als versteckt markiert. Das tun z.B.
-    Samba-Server (`hide dot files`, dort voreingestellt) und Git bei `.git`.
-  - an: wie unter Linux, `.foo` erscheint nur mit Strg+H.
+- **User interface language**: English or German, set under *Options → Settings → Language*:
+  *System language* (default; German if the system is set to German, otherwise English), *Deutsch* or
+  *English*. The new language takes effect on the next start. Dates, numbers and file types follow it,
+  e.g. `12/7/26 9:40 AM` and `1.05 KiB` or `07.12.26 09:40` and `1,05 KiB`. For a single start, use the
+  environment variable `MHSFM_LANG` (`de` or `en`), on Linux e.g. `MHSFM_LANG=de MHSFileManager`, on
+  Windows in the command prompt first `set MHSFM_LANG=de`, then `MHSFileManager.exe`.
+- **Two file panes**, optionally with a **tree view** to their left (Ctrl+B or *View → Tree view*,
+  always off at start)
+- **Arrangement of the file lists**: side by side (default) or stacked. Switch with Ctrl+Shift+L or via
+  *View → File lists stacked*. Permanently set under *Options → Settings → Arrange file lists*. The choice
+  is saved and applies at the next start. Stacked is handy for very long file names or a portrait screen.
+- **Favorites**:
+  - Ctrl+D shows them as a pick list at the active pane. The first nine can be chosen there with 1…9,
+    Ctrl+1…9 opens them directly. Below them are the folder pairs, chosen with a, b, c …
+  - Add them via the *Favorites* menu, the pick list or the context menu of a folder
+  - *Favorites → Edit favorites …*: change the order (by dragging or Ctrl+↑/↓), rename, change the path,
+    remove
+  - Can be shown as a bar above the folder tree via *View → Favorites bar* or Ctrl+F (default: off). It
+    can be sorted by dragging there too; context menu for renaming and removing.
+- **Folder pairs** (saved pairs for both panes at once):
+  - *Favorites → Folder pairs → Save current folder pair …* remembers the two folders currently shown
+    under a name.
+  - Ctrl+Shift+F shows the saved pairs as a pick list, 1…9 choose directly. A pair sets the first pane
+    (left or top) and the second (right or bottom) at the same time. Ctrl+D offers them as well, below
+    the favorites (there with a, b, c …).
+  - *Edit folder pairs …*: change order, name, first or second folder, remove
+  - Example: pair “Back up photos” with `~/Pictures/Import` on the left and `/media/<drive>/Photos` on
+    the right. Ctrl+Shift+F, 1, and F5 copies right away.
+- **External terminal** (F9) in the current folder.
+- **Claude Code** (Shift+F9, Shift+click on the *F9 Terminal* button, *File* or context menu): opens a
+  terminal in the current folder and starts `claude` in it right away. When `claude` ends, the window
+  stays open with a normal shell in the same folder. The command can be set under
+  *Options → Settings → Programs → Command in terminal (Shift+F9)*, e.g. `claude --continue` (continue
+  the last conversation) or `htop`. If `claude` is not installed, the terminal reports
+  “command not found” and stays open.
+- **Shell pane** (F12) in the current folder, `cd` also changes the active file pane.
+  **Off** by default, turn it on under *Options → Settings*.
+- **Hidden files**: show and hide them quickly with Ctrl+H or the eye in the toolbar. When the button is
+  pressed (open eye) they are shown; crossed out, they are hidden. Menu and tooltip say what a click
+  does: *Show hidden* or *Hide hidden*. On Linux these are files starting with a dot (`.bashrc`), on
+  Windows files with the “hidden” attribute. For dot files on Windows there is a separate setting
+  (*Options → Settings → General → Treat files starting with a dot (.foo) as hidden*):
+  - off (default): `.foo` is always shown, even if Windows marks it as hidden. Samba servers do that, for
+    example (`hide dot files`, enabled by default there), and Git for `.git`.
+  - on: as on Linux, `.foo` only appears with Ctrl+H.
 
-  Andere Dateien richten sich unter Windows weiter nach dem Attribut. Wechselt man in ein verstecktes
-  Verzeichnis (z.B. über die Pfadzeile), wird es angezeigt, auch wenn versteckte Dateien ausgeblendet sind.
-- **Automatische Neuanzeige** bei geändertem Verzeichnisinhalt (Standard: ein). Abschaltbar über das
-  Kontextmenü, *Ansicht* oder die Einstellungen. Ist sie aus, aktualisiert Strg+R die Anzeige.
-- **Laufwerksauswahl** über jeder Pfadzeile: zeigt das Dateisystem des aktuellen Verzeichnisses mit
-  freiem und gesamtem Platz. Ein Klick öffnet die Liste aller Dateisysteme (unter Windows: Laufwerke)
-  und wechselt dorthin. Unter Linux erscheinen echte Datenträger sowie Netz- und FUSE-Laufwerke,
-  Systemeinträge wie tmpfs oder Snap-Images werden ausgeblendet.
-- **Aushängen** (Linux): Rechtsklick auf einen Eintrag der Laufwerksauswahl → *Aushängen*, oder das
-  Untermenü *Aushängen* am Ende der Liste (auch per Tastatur). Dieselben Einträge hat das Kontextmenü der
-  Dateiliste und des Verzeichnisbaums, wenn das angeklickte Verzeichnis ein Einhängepunkt ist, z.B.
-  ein USB-Stick in `/media/<user>` oder `GoogleDrive` im Home-Verzeichnis. Angeboten werden USB-Sticks und Platten unter
-  `/media`, `/run/media` und `/mnt`, FUSE-Laufwerke wie Google Drive (google-drive-ocamlfuse, rclone) oder
-  sshfs, NFS/CIFS-Freigaben sowie Netzlaufwerke (dort heißt es *Trennen*). Was das System braucht, ist
-  gesperrt, der Grund steht im Rechtsklick-Menü, z.B. *Aushängen – wird vom System benötigt* für `/`,
-  `/boot/efi` oder ein Dateisystem, das das Home-Verzeichnis enthält.
-  - Ausgehängt wird wie vom Desktop: FUSE mit `fusermount -u`, Datenträger mit `udisksctl unmount`
-    (fragt bei Bedarf selbst nach dem Administratorpasswort), fstab-Einträge mit Option `user` mit `umount`.
-  - **Aushängen und Gerät ausschalten** (wie „Sicher entfernen“): im Rechtsklick-Menü und im Untermenü
-    für USB-Sticks, Platten und SD-Karten unter `/media` bzw. `/run/media`. Nach dem Aushängen schaltet
-    `udisksctl power-off` das Gerät aus, danach kann es abgezogen werden. Sind noch andere Partitionen
-    desselben Sticks eingehängt, lehnt udisks ab und die Meldung sagt das; ausgehängt bleibt der Stick dann.
-  - Programme, die der Dateimanager mit einer Datei startet (Doppelklick, *Öffnen mit*), laufen im
-    Home-Verzeichnis, nicht im Verzeichnis der Datei. Ein Editor, der eine Datei vom USB-Stick geöffnet
-    hat, verhindert das Aushängen also nicht, solange die Datei nicht
-    gerade offen ist. Ausführbare Programme und Skripte starten weiterhin in ihrem eigenen Verzeichnis,
-    ein Terminal (F9) im aktuellen; solche Terminals zeigt *Wer belegt es?*.
-  - **Wer belegt es? …** (Rechtsklick, bei jedem Einhängepunkt außer `/`): zeigt dieselbe Prozessliste, ohne
-    selbst auszuhängen, mit *Beenden*, *Abschießen* und *Aktualisieren* – wie `fuser -kvim -TERM <Verzeichnis>`,
-    nur ohne Konsole. Gedacht für Dateisysteme, die ein anderes Programm aushängt und dabei „das Ziel wird
-    gerade benutzt“ meldet. *Wer belegt es?* zeigt dann z.B.
-    `bash  12001  arbeitet darin  bash (gestartet von GNOME Terminal)`, also ein Terminal-Tab, der noch in
-    dem Verzeichnis steht. Nach *Beenden* lässt es sich aushängen. Programme, die eine Datei darin nur auf
-    Änderungen überwachen (inotify, wie viele Editoren), stehen nicht in der Liste: Das verhindert das
-    Aushängen nicht.
-  - Ansichten, die im Dateisystem stehen, wechseln vorher ins Home-Verzeichnis. Klappt das Aushängen
-    nicht, kehren sie zurück.
-  - Ist das Dateisystem belegt, zeigt ein Fenster die Fehlermeldung und die Prozesse, die darin arbeiten,
-    Dateien offen haben oder Programme daraus geladen haben, mit Befehl und Herkunft:
+  Other files on Windows still follow the attribute. If you go into a hidden folder (e.g. via the path
+  bar), it is shown even when hidden files are hidden.
+- **Automatic refresh** when the folder contents change (default: on). Can be turned off via the context
+  menu, *View* or the settings. When it is off, Ctrl+R refreshes the view.
+- **Drive selector** above each path bar: shows the file system of the current folder with free and total
+  space. A click opens the list of all file systems (on Windows: drives) and goes there. On Linux, real
+  disks as well as network and FUSE drives appear; system entries like tmpfs or snap images are hidden.
+- **Unmount** (Linux): right-click an entry of the drive selector → *Unmount*, or the *Unmount* submenu at
+  the end of the list (also by keyboard). The context menu of the file list and the folder tree has the
+  same entries when the clicked folder is a mount point, e.g. a USB stick in `/media/<user>` or
+  `GoogleDrive` in the home folder. Offered are USB sticks and disks under `/media`, `/run/media` and
+  `/mnt`, FUSE drives such as Google Drive (google-drive-ocamlfuse, rclone) or sshfs, NFS/CIFS shares and
+  network drives (there it says *Disconnect*). What the system needs is locked, and the reason is shown in
+  the right-click menu, e.g. *Unmount – needed by the system* for `/`, `/boot/efi` or a file system that
+  contains the home folder.
+  - Unmounting works as from the desktop: FUSE with `fusermount -u`, disks with `udisksctl unmount`
+    (asks for the administrator password by itself if needed), fstab entries with option `user` with
+    `umount`.
+  - **Unmount and power off device** (like “Safely remove”): in the right-click menu and the submenu for
+    USB sticks, disks and SD cards under `/media` or `/run/media`. After unmounting, `udisksctl power-off`
+    switches the device off, after which it can be unplugged. If other partitions of the same stick are
+    still mounted, udisks refuses and the message says so; the stick stays unmounted then.
+  - Programs that the file manager starts with a file (double-click, *Open with*) run in the home folder,
+    not in the folder of the file. An editor that opened a file from the USB stick therefore does not
+    prevent unmounting, as long as the file is not currently open. Executable programs and scripts still
+    start in their own folder, a terminal (F9) in the current one; *Who is using it?* shows such
+    terminals.
+  - **Who is using it? …** (right-click, for every mount point except `/`): shows the same process list
+    without unmounting, with *Terminate*, *Kill* and *Refresh* – like `fuser -kvim -TERM <folder>`, just
+    without a console. Meant for file systems that another program unmounts and gets “target is busy”.
+    *Who is using it?* then shows e.g.
+    `bash  12001  works in it  bash (started by GNOME Terminal)`, i.e. a terminal tab still sitting in the
+    folder. After *Terminate* it can be unmounted. Programs that only watch a file in it for changes
+    (inotify, like many editors) are not in the list: that does not prevent unmounting.
+  - Panes showing the file system switch to the home folder first. If unmounting fails, they return.
+  - If the file system is busy, a window shows the error message and the processes that work in it, have
+    files open or have loaded programs from it, with command and origin:
 
     ```
-    /media/<user>/STICK konnte nicht ausgehängt werden:
+    /media/<user>/STICK could not be unmounted:
     umount: /media/<user>/STICK: target is busy.
 
-    ☑ vlc     12345  hat eine Datei darin offen   vlc /media/<user>/STICK/film.mp4
-    ☑ bash    12001  arbeitet darin               bash   (gestartet von xfce4-terminal)
+    ☑ vlc     12345  has a file open in it   vlc /media/<user>/STICK/movie.mp4
+    ☑ bash    12001  works in it             bash   (started by xfce4-terminal)
     ```
 
-    *Beenden und aushängen* schickt den angehakten Prozessen SIGTERM (Programme können noch speichern;
-    Shells im Terminal, die SIGTERM ignorieren, bekommen zusätzlich SIGHUP wie beim Schließen des Fensters),
-    wartet bis zu 3 Sekunden und hängt erneut aus. *Abschießen und aushängen* (SIGKILL) beendet
-    hartnäckige Prozesse sofort, nicht gespeicherte Daten gehen dabei verloren. Den Dateimanager selbst
-    beendet das Fenster nie. Prozesse anderer Benutzer und des Systems sind ohne Administratorrechte nicht
-    sichtbar; dann sagt das Fenster das und bietet nur *Erneut versuchen*.
-- **Eine Ebene höher**: Knopf ▲ rechts neben der Laufwerksauswahl (wie Alt+↑ oder Rücktaste)
-- **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, ausgefüllt
-  = an) gilt pro Dateiansicht. Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf,
-  ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
-  zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
-  Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
-- **Beschreibungen** zu Dateien und Verzeichnissen (wie früher bei 4DOS), ohne Datenbank:
-  - *Beschreibung …* (Strg+Z, Kontextmenü, *Datei*) bearbeitet die Beschreibung der markierten Einträge
-    bzw. des Eintrags unter dem Cursor; bei mehreren bekommen alle dieselbe. Leer lassen entfernt sie.
-  - *Ansicht → Spalte Beschreibung* blendet eine Spalte dafür ein (Standard: aus). Sie ist so breit wie die
-    längste Beschreibung im Verzeichnis; passt das nicht in die Ansicht, erscheint unten ein Rollbalken. Unabhängig davon zeigt
-    der Tooltip über dem Namen eine vorhandene Beschreibung, ebenso der Eigenschaften-Dialog.
-  - Gespeichert wird **am Objekt selbst**: unter Linux als erweitertes Attribut `user.xdg.comment`
-    (Freedesktop-Standard, zeigt z.B. auch Dolphin), unter Windows als NTFS-Datenstrom `datei:comment`.
-    So wandert die Beschreibung mit, auch wenn ein anderes Programm die Datei verschiebt oder umbenennt.
-  - Kann das Dateisystem das nicht (FAT/exFAT-USB-Sticks, SFTP und manche Netzlaufwerke, symbolische
-    Links), landet sie in **`descript.ion`** im selben Verzeichnis – dem Format von 4DOS, Total Commander und
-    Double Commander, die diese Beschreibungen ebenfalls anzeigen. Gelesen werden beide; das Attribut hat
-    Vorrang. Wird an einem Ort gespeichert, wird der andere für diesen Eintrag geleert.
-  - Einstellbar unter *Optionen → Einstellungen → Beschreibungen speichern*: automatisch (Standard), nur am
-    Objekt, nur `descript.ion`.
-  - Kopieren, Verschieben, Umbenennen (auch *Markierte umbenennen*), Löschen und Papierkorb nehmen die
-    Beschreibungen mit bzw. räumen `descript.ion` auf – auch zwischen den Speicherarten, z.B. von der
-    Festplatte (Attribut) auf einen USB-Stick (`descript.ion`). Wird ein vorhandenes Ziel übersprungen,
-    behält es seine eigene Beschreibung.
-  - Benennt ein *anderes* Programm eine Datei um, deren Beschreibung in `descript.ion` steht, fehlt sie
-    danach nur; verwaiste Zeilen werden beim nächsten Speichern in diesem Verzeichnis entfernt.
-  - Archive, E-Mail-Anhänge und Cloud-Uploads nehmen Beschreibungen nicht mit; beim Packen weist die
-    Statuszeile darauf hin. `cp -a` und `rsync -X` behalten Attribute, ein einfaches `cp` nicht.
-  - Nach der Spalte „Beschreibung“ lässt sich nicht sortieren.
-  - Beispiele:
+    *Terminate and unmount* sends SIGTERM to the checked processes (programs can still save; shells in a
+    terminal that ignore SIGTERM additionally get SIGHUP, as when closing the window), waits up to 3
+    seconds and unmounts again. *Kill and unmount* (SIGKILL) ends stubborn processes immediately, unsaved
+    data is lost. The window never ends the file manager itself. Processes of other users and of the
+    system are not visible without administrator rights; then the window says so and only offers
+    *Try again*.
+- **One level up**: button ▲ to the right of the drive selector (like Alt+↑ or Backspace)
+- **Marking mode**: the toggle to the right of the drive selector (box with mouse pointer, filled = on)
+  applies per file pane. When it is on, a click marks an entry or unmarks it without changing the other
+  marks. Shift+click adds a range. This way contiguous ranges and single entries can be combined freely.
+  The arrow keys only move the cursor, Space marks, a right-click adds the entry. The mode is off at
+  start.
+- **Descriptions** of files and folders (as with 4DOS in the old days), without a database:
+  - *Description …* (Ctrl+Z, context menu, *File*) edits the description of the marked entries or of the
+    entry under the cursor; with several, all get the same. Leaving it empty removes it.
+  - *View → Description column* shows a column for it (default: off). It is as wide as the longest
+    description in the folder; if that does not fit in the pane, a scrollbar appears at the bottom.
+    Independently of that, the tooltip over the name shows an existing description, as does the
+    properties dialog.
+  - It is stored **on the item itself**: on Linux as the extended attribute `user.xdg.comment`
+    (freedesktop standard, also shown by Dolphin, for example), on Windows as the NTFS data stream
+    `file:comment`. This way the description travels with the file even when another program moves or
+    renames it.
+  - If the file system cannot do that (FAT/exFAT USB sticks, SFTP and some network drives, symbolic
+    links), it goes into **`descript.ion`** in the same folder – the format of 4DOS, Total Commander and
+    Double Commander, which show these descriptions too. Both are read; the attribute takes precedence.
+    When one place is written, the other is cleared for this entry.
+  - Set under *Options → Settings → Store descriptions*: automatic (default), only on the item, only
+    `descript.ion`.
+  - Copy, move, rename (also *Rename marked*), delete and trash take the descriptions along or clean up
+    `descript.ion` – also between the storage types, e.g. from the hard disk (attribute) to a USB stick
+    (`descript.ion`). If an existing destination is skipped, it keeps its own description.
+  - If *another* program renames a file whose description is in `descript.ion`, it is just missing
+    afterwards; orphaned lines are removed the next time something is saved in this folder.
+  - Archives, e-mail attachments and cloud uploads do not take descriptions along; when packing, the
+    status bar points this out. `cp -a` and `rsync -X` keep attributes, a plain `cp` does not.
+  - The “Description” column cannot be sorted.
+  - Examples:
 
     ```
-    Projekt-v2.zip     Version 2.1, an Kunde geschickt 14.03.
-    Angebot.pdf        Entwurf – Preise noch prüfen
-    Fotos-Rom/         Urlaub 2025, noch nicht aussortiert
+    project-v2.zip     Version 2.1, sent to customer on 03/14
+    quote.pdf          Draft – check prices
+    photos-rome/       Holiday 2025, not sorted yet
     ```
 
-    Auf der Kommandozeile (Linux):
+    On the command line (Linux):
 
     ```bash
-    getfattr -n user.xdg.comment --only-values Angebot.pdf     # lesen
-    setfattr -n user.xdg.comment -v "Entwurf" Angebot.pdf       # setzen
-    cat descript.ion                                           # Ausweichdatei (falls vorhanden)
+    getfattr -n user.xdg.comment --only-values quote.pdf     # read
+    setfattr -n user.xdg.comment -v "Draft" quote.pdf         # set
+    cat descript.ion                                         # fallback file (if present)
     ```
 
-- **Umbenennen** (F2, Kontextmenü, *Datei*): Ist ein Eintrag markiert (oder keiner), fragt ein kleines
-  Fenster nach dem neuen Namen; der Name ohne Endung ist schon ausgewählt. Sind mehrere markiert, öffnet
-  derselbe Befehl den Dialog **Markierte umbenennen** – einen eigenen Menüpunkt dafür gibt es nicht mehr.
-  Im Markierungsmodus zählt die Markierung, nicht die Zeile, auf der der Cursor gerade steht.
-- **Markierte umbenennen** (F2 bei mindestens zwei markierten Einträgen):
-  - Liste mit altem und neuem Namen; ein grünes Häkchen heißt „wird umbenannt“, ein rotes Symbol zeigt
-    einen Konflikt (Name doppelt, Datei existiert schon, unzulässige Zeichen) – dann ist *Umbenennen*
-    gesperrt, der Grund steht im Tooltip und unter der Vorschau.
-  - **Warnung bei geänderter Dateiendung**: Würde sich die Endung ändern (`.jpg` → `.png`, Endung fällt
-    weg, Datei ohne Endung bekommt eine), steht ein gelbes Warnsymbol davor, der neue Name ist orange
-    und unten steht, bei wie vielen. Umbenennen bleibt möglich, falls es Absicht ist. Nur die
-    Schreibweise (`.JPG` → `.jpg`) gilt nicht als Änderung.
-  - Rechts eine **Vorschau** des gewählten Eintrags: bei Bildern ein Vorschaubild (richtig gedreht nach
-    EXIF), dazu Datum, Größe und Pixelmaße.
-  - *Reihenfolge*: wie in der Ansicht (also z.B. nach Datum sortiert), Name (rein lexikalisch wie in der
-    Dateiliste, siehe unten), Änderungsdatum oder Größe – bestimmt die Nummerierung.
-  - Reiter *Nummerieren*: Textanfang, Start, Schritt, Stellen (auto = so viele wie nötig), Textende;
-    Endung beibehalten oder eine neue setzen.
-  - Reiter *Suchen & Ersetzen*: Text oder regulärer Ausdruck, wahlweise mit Groß-/Kleinschreibung und
-    mit Endung; dazu die Schreibweise (klein, GROSS, Erster Buchstabe groß).
-  - Die Einstellungen (Start, Schritt, Stellen, Optionen, Reihenfolge, Reiter) werden gemerkt, die Namen
-    nicht: Textanfang, Textende, neue Endung, Suchen und Ersetzen sind jedes Mal leer. Danach sind die
-    umbenannten Einträge markiert.
-  - Tauschen geht auch (`a.txt` ↔ `b.txt`): umbenannt wird in zwei Schritten über temporäre Namen; bei
-    einem Fehler wird zurückgenommen.
-  - Beispiele:
+- **Rename** (F2, context menu, *File*): if one entry is marked (or none), a small window asks for the
+  new name; the name without extension is already selected. If several are marked, the same command
+  opens the **Rename marked** dialog – there is no separate menu item for it any more. In marking mode
+  the marks count, not the row the cursor is on.
+- **Rename marked** (F2 with at least two marked entries):
+  - List with old and new name; a green check mark means “will be renamed”, a red icon shows a conflict
+    (duplicate name, file exists already, invalid characters) – then *Rename* is disabled, and the reason
+    is in the tooltip and below the preview.
+  - **Warning when the file extension changes**: if the extension would change (`.jpg` → `.png`, the
+    extension is dropped, a file without extension gets one), a yellow warning icon appears in front,
+    the new name is orange and the bottom line says for how many. Renaming is still possible in case it is
+    intended. Changing only the case (`.JPG` → `.jpg`) does not count as a change.
+  - On the right a **preview** of the selected entry: for images a thumbnail (rotated correctly according
+    to EXIF), plus date, size and pixel dimensions.
+  - *Order*: as in the view (e.g. sorted by date), name (purely lexical as in the file list, see below),
+    modification date or size – determines the numbering.
+  - *Numbering* tab: prefix, start, step, digits (auto = as many as needed), suffix; keep the extension
+    or set a new one.
+  - *Find & Replace* tab: text or regular expression, optionally case sensitive and including the
+    extension; plus the case (lower, UPPER, First letter upper case).
+  - The settings (start, step, digits, options, order, tab) are remembered, the names are not: prefix,
+    suffix, new extension, find and replace are empty each time. Afterwards the renamed entries are
+    marked.
+  - Swapping works too (`a.txt` ↔ `b.txt`): renaming happens in two steps via temporary names; on an
+    error everything is rolled back.
+  - Examples:
 
-    | Ziel | Einstellung | Ergebnis |
+    | Goal | Setting | Result |
     |---|---|---|
-    | Urlaubsfotos durchnummerieren | Nummerieren, Reihenfolge *Änderungsdatum*, Textanfang `Rom_2025_`, Stellen 3 | `Rom_2025_001.jpg`, `Rom_2025_002.jpg`, … |
-    | Kamera-Präfix ersetzen | Suchen `IMG_`, Ersetzen `Rom_` | `IMG_4711.JPG` → `Rom_4711.JPG` |
-    | Zusätze entfernen | Suchen `_.*`, regulärer Ausdruck, Ersetzen leer | `Aby05_Sewande.jpg` → `Aby05.jpg` |
-    | Teile vertauschen | Suchen `(\d+)-(\d+)-(\d+)`, regulärer Ausdruck, Ersetzen `\3.\2.\1` | `2025-03-14 Notiz.txt` → `14.03.2025 Notiz.txt` |
-    | Endungen vereinheitlichen | Suchen `.JPEG`, *Auch die Endung ändern*, Ersetzen `.jpg` | `a.JPEG` → `a.jpg` |
-    | alles klein | Suchen leer, Schreibweise *klein* | `Bericht FINAL.PDF` → `bericht final.PDF` |
+    | Number holiday photos | Numbering, order *Modification date*, prefix `Rome_2025_`, digits 3 | `Rome_2025_001.jpg`, `Rome_2025_002.jpg`, … |
+    | Replace the camera prefix | Find `IMG_`, replace `Rome_` | `IMG_4711.JPG` → `Rome_4711.JPG` |
+    | Remove additions | Find `_.*`, regular expression, replace empty | `Aby05_Sewande.jpg` → `Aby05.jpg` |
+    | Swap parts | Find `(\d+)-(\d+)-(\d+)`, regular expression, replace `\3.\2.\1` | `2025-03-14 note.txt` → `14.03.2025 note.txt` |
+    | Unify extensions | Find `.JPEG`, *Change the extension too*, replace `.jpg` | `a.JPEG` → `a.jpg` |
+    | All lower case | Find empty, case *lower* | `Report FINAL.PDF` → `report final.PDF` |
 
-- **Alle Markierungen löschen** (Strg+Shift+A): im Kontextmenü der Dateiansicht und unter *Bearbeiten*; bei
-  eingeschaltetem Markierungsmodus auch Strg+Klick auf dessen Schalter (der Modus bleibt dabei an).
-  Beispiel: im Markierungsmodus verstreut Dateien markiert, F5 kopiert → Strg+Klick auf den Schalter,
-  nächste Auswahl beginnen.
-- **Pfadzeile** über jeder Dateiansicht:
-  - Ein Klick auf einen Teil des Pfads wechselt direkt in dieses Verzeichnis. Beispiel: Die Ansicht zeigt
-    `/home/<benutzer>/Projekte/web/css`, ein Klick auf `Projekte` wechselt nach `/home/<benutzer>/Projekte`,
-    und das Verzeichnis `web`, aus dem man kam, ist markiert. Unter der Maus wird der Teil unterstrichen.
-  - Erst ein Klick hinter den Pfad (auf die freie Fläche rechts) oder Strg+L macht ihn editierbar.
-  - Ist der Pfad zu lang, wird er vorne mit `…` gekürzt; ein Klick auf `…` führt in das letzte
-    ausgeblendete Verzeichnis.
+- **Clear all marks** (Ctrl+Shift+A): in the context menu of the file pane and under *Edit*; with marking
+  mode on, also Ctrl+click on its toggle (the mode stays on). Example: marked scattered files in marking
+  mode, copied with F5 → Ctrl+click on the toggle, start the next selection.
+- **Path bar** above each file pane:
+  - A click on a part of the path goes directly to that folder. Example: the pane shows
+    `/home/<user>/Projects/web/css`, a click on `Projects` goes to `/home/<user>/Projects`, and the folder
+    `web` you came from is selected. The part under the mouse is underlined.
+  - Only a click after the path (on the empty area to the right) or Ctrl+L makes it editable.
+  - If the path is too long, it is shortened at the front with `…`; a click on `…` leads to the last
+    hidden folder.
 
-  Beim Bearbeiten:
-  - Beim Tippen wird das erste passende Verzeichnis markiert ergänzt (`~/dow` → `~/Downloads`), darunter
-    erscheint die Liste aller passenden. Groß-/Kleinschreibung muss nicht stimmen.
-  - Tab oder → übernimmt den Vorschlag samt `/` und zeigt die Unterverzeichnisse, Enter wechselt hin.
-  - Versteckte Verzeichnisse erscheinen, sobald man mit `.` beginnt, auch wenn versteckte Dateien
-    ausgeblendet sind (z.B. `~/.co` → `~/.config`).
-  - `~` und Umgebungsvariablen werden aufgelöst.
-- **Zurück / Vor**: Die Knöpfe ◀ ▶ oben an jeder Dateiliste (neben ▲) gehen im Verlauf dieser Ansicht
-  einen Schritt zurück bzw. vor, wie Alt+← / Alt+→ und die Pfeile in der Werkzeugleiste. Der Tooltip
-  nennt das Ziel (z.B. „Zurück zu /home/<benutzer>/Projekte“); ohne vorheriges bzw. späteres Verzeichnis
-  ist der Knopf ausgegraut. Beispiel: `~/Projekte` → `~/Projekte/web` → `~/Projekte/web/css`, zweimal ◀
-  führt nach `~/Projekte`, ▶ wieder nach `~/Projekte/web`.
-- **Tauschen**: Der Knopf ⇄ (bei untereinander angeordneten Listen ⇅) in der Werkzeugleiste
-  oder Strg+U vertauscht die Verzeichnisse der beiden Dateilisten.
-- **Darstellung** je Dateiliste, über *Ansicht →
-  Darstellung*, das Kontextmenü einer freien Fläche oder Strg+F1 … Strg+F4. Sie gilt für die aktive Ansicht
-  und wird für jede Ansicht getrennt gespeichert.
+  While editing:
+  - While typing, the first matching folder is completed and selected (`~/dow` → `~/Downloads`), with the
+    list of all matching ones below. Case does not have to match.
+  - Tab or → accepts the suggestion including `/` and shows the subfolders, Enter goes there.
+  - Hidden folders appear as soon as you start with `.`, even when hidden files are hidden
+    (e.g. `~/.co` → `~/.config`).
+  - `~` and environment variables are expanded.
+- **Back / Forward**: the buttons ◀ ▶ at the top of each file list (next to ▲) go one step back or
+  forward in the history of this pane, like Alt+← / Alt+→ and the arrows in the toolbar. The tooltip
+  names the destination (e.g. “Back to /home/<user>/Projects”); without a previous or later folder the
+  button is greyed out. Example: `~/Projects` → `~/Projects/web` → `~/Projects/web/css`, ◀ twice leads to
+  `~/Projects`, ▶ back to `~/Projects/web`.
+- **Swap**: the ⇄ button (⇅ with stacked lists) in the toolbar or Ctrl+U swaps the folders of the two
+  file lists.
+- **Display** per file list, via *View → Display*, the context menu of an empty area or Ctrl+F1 … Ctrl+F4.
+  It applies to the active pane and is saved separately for each pane.
 
-  | Darstellung | Kürzel | Inhalt |
+  | Display | Shortcut | Contents |
   |---|---|---|
-  | Details (Standard) | Strg+F1 | Name, Größe, Typ, Datum, auf Wunsch Beschreibung |
-  | Lang | Strg+F2 | Name, Größe, Datum, Rechte, Eigentümer, Gruppe wie `ls -l` (`-rw-r--r--  <benutzer>  <gruppe>`); unter Windows Attribute (`R` schreibgeschützt, `H` versteckt, `S` System, `A` Archiv, `C` komprimiert, `E` verschlüsselt) und Eigentümer |
-  | Kurz | Strg+F3 | nur Namen, spaltenweise von oben nach unten (Spaltenbreite nach dem längsten Namen, höchstens 60 Zeichen); ←/→ wechseln die Spalte |
-  | Kacheln | Strg+F4 | großes Symbol, daneben Name, Typ, Größe und Datum |
+  | Details (default) | Ctrl+F1 | name, size, type, date, optionally description |
+  | Long | Ctrl+F2 | name, size, date, permissions, owner, group like `ls -l` (`-rw-r--r--  <user>  <group>`); on Windows attributes (`R` read-only, `H` hidden, `S` system, `A` archive, `C` compressed, `E` encrypted) and owner |
+  | Brief | Ctrl+F3 | names only, column by column from top to bottom (column width after the longest name, at most 60 characters); ←/→ change the column |
+  | Tiles | Ctrl+F4 | large icon, next to it name, type, size and date |
 
-  Auswahl, Markierungsmodus, Tastenkürzel, Drag & Drop und Kontextmenü funktionieren in allen
-  Darstellungen gleich. Sortieren geht über die Spaltenköpfe von Details/Lang (nach Name, Größe, Typ,
-  Datum); die Sortierung gilt auch für Kurz und Kacheln.
+  Selection, marking mode, shortcuts, drag & drop and context menu work the same in all displays.
+  Sorting works via the column headers of Details/Long (by name, size, type, date); the order applies to
+  Brief and Tiles as well.
 
-  Nach Namen wird rein lexikalisch sortiert, Zahlen werden nicht bewertet. Umlaute stehen bei ihrem
-  Grundbuchstaben (`Äpfel` bei `Apfel`). Beispiel:
+  Names are sorted purely lexically, numbers are not evaluated. Umlauts sort with their base letter
+  (`Äpfel` with `Apfel`). Example:
 
   ```
   Lucia001.png
@@ -271,543 +275,528 @@ Selbst bauen: siehe [Installation](#installation).
   Lucia3.png
   ```
 
-  Wer Zahlen richtig eingereiht haben will, nummeriert mit führenden Nullen (*Markierte umbenennen*,
-  Stellen = 3). Der Verzeichnisbaum sortiert genauso.
+  If you want numbers in the right order, number them with leading zeros (*Rename marked*, digits = 3).
+  The folder tree sorts the same way.
 
-  Zwei Einstellungen unter *Optionen → Einstellungen → Allgemein*, sie wirken sofort:
-  - *Beim Sortieren nach Namen Groß-/Kleinschreibung beachten* – unter Linux standardmäßig an (wie `ls`:
-    Großbuchstaben vor allen kleinen), unter Windows aus.
-  - *Verzeichnisse vor Dateien anzeigen* – standardmäßig an: erst die Verzeichnisse, nach jeder Spalte und auch
-    absteigend. Ausgeschaltet stehen Verzeichnisse und Dateien gemischt (wie `ls`).
-
-  ```
-  beachten, Verz. vorn    nicht beachten, Verz. vorn    beachten, gemischt (wie ls)
-  Bilder/                 Bilder/                       Bilder/
-  notizen/                notizen/                      Zebra.txt
-  Zebra.txt               apfel.txt                     apfel.txt
-  apfel.txt               Zebra.txt                     notizen/
-  ```
-
-  Nach Größe, Typ oder Datum sortiert stehen gleiche Werte nach Namen geordnet.
-- **Rollbalken in langen Listen:** Wer den Griff langsam zieht, rollt die Liste Zeile für Zeile, auch
-  bei sehr vielen Dateien. Wer schnell zieht, bewegt die Liste so weit wie bei einem normalen
-  Rollbalken. Zwischen langsam und schnell ändert sich die Geschwindigkeit fließend. Am Ende der Bahn
-  ist das Listenende immer erreicht, auch wenn vorher langsam gezogen wurde. Beispiel mit 50.000
-  Dateien und 800 Pixeln Bahn:
+  Two settings under *Options → Settings → General*, they take effect immediately:
+  - *Case-sensitive sorting by name* – on by default on Linux (like `ls`: upper case before all lower
+    case), off on Windows.
+  - *Show folders before files* – on by default: folders first, by every column and also descending.
+    Turned off, folders and files are mixed (like `ls`).
 
   ```
-  langsam (unter 200 Pixel/s)   10 Pixel ziehen → 10 Zeilen weiter
-  schnell (ab 800 Pixel/s)      10 Pixel ziehen → etwa 650 Zeilen weiter
+  case-sens., folders 1st  case-insens., folders 1st  case-sensitive, mixed (like ls)
+  Pictures/                Pictures/                  Pictures/
+  notes/                   notes/                     Zebra.txt
+  Zebra.txt                apple.txt                  apple.txt
+  apple.txt                Zebra.txt                  notes/
   ```
 
-  Den Grenzwert stellst du unter *Optionen → Einstellungen → Allgemein → Rollbalken normal ab* ein
-  (Standard 800 Pixel/s). Ein Viertel davon ist die Grenze für zeilenweises Ziehen. 0 schaltet die
-  Funktion ab. Bei kurzen Listen verhält sich der Rollbalken wie immer, ebenso das Mausrad
-  (3 Zeilen pro Raste).
-- **Schrift und Symbolgröße** unter *Optionen → Einstellungen → Schrift und Symbole der Dateilisten*:
-  eigene Schriftart und -größe (z.B. „DejaVu Sans Mono, 12 pt“), Symbole in Listen 16 … 48 Pixel, bei
-  Kacheln 32 … 128 Pixel. Gilt für beide Dateilisten, den Verzeichnisbaum und die Favoritenleiste;
-  Menüs und Dialoge behalten die Systemschrift. Beim Ändern der Schriftgröße wachsen bzw. schrumpfen
-  die Spalten im selben Verhältnis.
-- **Erscheinungsbild** unter *Optionen → Erscheinungsbild*: System, Hell (FlatLaf Light) oder
-  Dunkel (FlatLaf Dark). Alle Menüs (Menüleiste, Kontextmenüs, Auswahllisten wie Strg+D) haben einen
-  farbigen Rahmen und einen zart getönten Hintergrund, damit sie sich von der Dateiliste abheben.
-- **Archive** ansehen, entpacken, erzeugen und ändern:
-  - ZIP und TAR (`.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`) eingebaut, 7z über das Programm `7z`
-    (Paket `p7zip-full` bzw. 7-Zip). RAR, ISO und CAB lassen sich mit `7z` ansehen und entpacken, aber nicht
-    ändern. Einzeln gepackte Dateien (`.gz`, `.bz2`, `.xz`) lassen sich entpacken.
-  - Enter, Doppelklick oder F3 auf ein Archiv öffnet das **Archivfenster** (eine passende „Öffnen mit“-Regel
-    hat Vorrang): Inhalt als Baum, *Entpacken …* (Auswahl oder alles), Datei öffnen per Doppelklick,
-    *Hinzufügen …* (auch per Drag & Drop aus den Ansichten auf ein Verzeichnis im Archiv), *Umbenennen* (F2),
-    *Löschen* (Entf)
-  - **Entpacken** (Alt+E oder Alt+F9, Kontextmenü): Ziel wählbar, vorgeschlagen ist das Verzeichnis der
-    anderen Ansicht; auf Wunsch in ein neues Verzeichnis mit dem Archivnamen. *Hier entpacken* legt dieses
-    Verzeichnis nur an, wenn das Archiv nicht schon genau ein Verzeichnis enthält.
-  - **Archiv erstellen** (Alt+P oder Alt+F5, Kontextmenü) aus der Auswahl: Name, Format, Zielverzeichnis und
-    - *Kompression*: Ohne (am schnellsten), Schnell, Normal, Klein (langsam). TAR packt nur zusammen.
-    - *Passwort* (nur ZIP und 7z, braucht 7z): AES-256. Bei 7z sind auch die Dateinamen verschlüsselt,
-      bei ZIP bleiben sie lesbar. Leer lassen = unverschlüsselt.
-    - Format und Kompression werden für das nächste Mal gemerkt, das Passwort nicht.
-  - Verschlüsselte ZIP- und 7z-Archive: das Passwort wird beim Öffnen, Entpacken oder Ändern abgefragt.
-    Beim Hinzufügen wird es vorher geprüft, und die neuen Dateien werden ebenfalls verschlüsselt.
-  - Beispiele: siehe [Archive: Beispiele](#archive-beispiele)
-- **Netzwerk**: Zugriff auf NAS (z.B. Synology) und Server, Menü *Netzwerk* (Unterschiede unter Windows:
-  siehe [Windows](#windows)):
-  - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
-    und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer. Liste und Menü zeigen die Art
-    hinter dem Namen, z.B. „Homepage (SFTP)“.
-  - Art *SSH* hängt nichts ein, sondern öffnet ein externes Terminal mit einer Shell auf dem Server
-    (`ssh`, optional gleich im Startverzeichnis). Passwort bzw. Passphrase fragt `ssh` dort selbst ab;
-    der Befehl steht im Ausgabebereich. Das Terminalfenster trägt den Namen der Verbindung als Titel,
-    z.B. „Webserver (SSH)“, statt des wechselnden „benutzer@rechner:verzeichnis“ der Shell auf dem Server.
-  - Ein Klick auf eine gespeicherte Verbindung verbindet und öffnet sie in der aktiven Ansicht. Die
-    Verbindung bleibt bis zum Trennen oder Abmelden bestehen. Während des Verbindungsaufbaus zeigt der
-    Mauszeiger eine Sanduhr (nicht bei Passwortabfragen).
-  - Passwort: wird beim Verbinden abgefragt oder auf Wunsch im Schlüsselbund des Systems gespeichert
-    (GNOME-Schlüsselbund/KWallet, unter Windows die Anmeldeinformationsverwaltung), nie in der
-    Konfigurationsdatei. Verbindungen zum selben Server mit demselben Benutzer teilen sich das Passwort.
-    Stimmt ein gespeichertes Passwort nicht mehr, wird gefragt und danach das neue gespeichert.
-  - Verbundene Netzlaufwerke stehen auch in der Laufwerksauswahl. *Netzwerk → Trennen* trennt sie, ebenso
-    ein Rechtsklick in der Laufwerksauswahl. Lässt sich eine Verbindung nicht trennen („Dateisystem ist
-    belegt“), zeigt das Fenster wie beim *Aushängen* (siehe Laufwerksauswahl) die Programme, die darin
-    arbeiten oder Dateien darin offen haben, und von wo sie gestartet wurden (Linux), z.B.:
+  Sorted by size, type or date, equal values are ordered by name.
+- **Scrollbar in long lists:** dragging the handle slowly scrolls the list line by line, even with very
+  many files. Dragging fast moves the list as far as a normal scrollbar would. Between slow and fast the
+  speed changes smoothly. At the end of the track the end of the list is always reached, even after
+  dragging slowly before. Example with 50,000 files and an 800 pixel track:
+
+  ```
+  slow (below 200 pixels/s)   drag 10 pixels → 10 lines further
+  fast (from 800 pixels/s)    drag 10 pixels → about 650 lines further
+  ```
+
+  The threshold is set under *Options → Settings → General → Normal scrollbar from* (default 800
+  pixels/s). A quarter of it is the limit for line-by-line dragging. 0 turns the feature off. With short
+  lists the scrollbar behaves as always, as does the mouse wheel (3 lines per notch).
+- **Font and icon size** under *Options → Settings → Font and icons of the file lists*: custom font and
+  size (e.g. “DejaVu Sans Mono, 12 pt”), icons in lists 16 … 48 pixels, for tiles 32 … 128 pixels.
+  Applies to both file lists, the folder tree and the favorites bar; menus and dialogs keep the system
+  font. When the font size changes, the columns grow or shrink in the same proportion.
+- **Appearance** under *Options → Appearance*: System, Light (FlatLaf Light) or Dark (FlatLaf Dark, with
+  brighter text and darker lists for more contrast). All menus (menu bar, context menus, pick lists like
+  Ctrl+D) have a colored border and a softly tinted background so that they stand out from the file list.
+- **Archives**: view, extract, create and modify:
+  - ZIP and TAR (`.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`) built in, 7z via the program `7z`
+    (package `p7zip-full` or 7-Zip). RAR, ISO and CAB can be viewed and extracted with `7z`, but not
+    modified. Single compressed files (`.gz`, `.bz2`, `.xz`) can be extracted.
+  - Enter, double-click or F3 on an archive opens the **archive window** (a matching “Open with” rule
+    takes precedence): contents as a tree, *Extract …* (selection or everything), open a file by
+    double-click, *Add …* (also by drag & drop from the panes onto a folder in the archive), *Rename*
+    (F2), *Delete* (Del)
+  - **Extract** (Alt+E or Alt+F9, context menu): destination selectable, the folder of the other pane is
+    suggested; optionally into a new folder named after the archive. *Extract here* only creates this
+    folder if the archive does not already contain exactly one folder.
+  - **Create archive** (Alt+P or Alt+F5, context menu) from the selection: name, format, destination
+    folder and
+    - *Compression*: none (fastest), fast, normal, small (slow). TAR only bundles.
+    - *Password* (ZIP and 7z only, needs 7z): AES-256. With 7z the file names are encrypted as well, with
+      ZIP they remain readable. Leave empty = unencrypted.
+    - Format and compression are remembered for next time, the password is not.
+  - Encrypted ZIP and 7z archives: the password is asked for when opening, extracting or modifying. When
+    adding, it is checked first, and the new files are encrypted as well.
+  - Examples: see [Archives: examples](#archives-examples)
+- **Network**: access to NAS (e.g. Synology) and servers, *Network* menu (differences on Windows: see
+  [Windows](#windows)):
+  - *Connections …* creates connections: SMB/Windows share, SFTP, FTP, FTPS, WebDAV (also HTTPS) and NFS,
+    each with server, port, share or start path and user. List and menu show the type after the name,
+    e.g. “Homepage (SFTP)”.
+  - Type *SSH* does not mount anything but opens an external terminal with a shell on the server (`ssh`,
+    optionally right in the start folder). `ssh` asks for the password or passphrase there itself; the
+    command appears in the output pane. The terminal window carries the name of the connection as its
+    title, e.g. “Webserver (SSH)”, instead of the changing “user@host:folder” of the shell on the server.
+  - A click on a saved connection connects and opens it in the active pane. The connection stays until
+    you disconnect or log out. While connecting, the mouse pointer shows an hourglass (not during
+    password prompts).
+  - Password: asked for when connecting, or optionally saved in the system keyring (GNOME Keyring/KWallet,
+    on Windows the Credential Manager), never in the configuration file. Connections to the same server
+    with the same user share the password. If a saved password no longer works, you are asked and the
+    new one is saved afterwards.
+  - Connected network drives also appear in the drive selector. *Network → Disconnect* disconnects them,
+    as does a right-click in the drive selector. If a connection cannot be disconnected (“file system is
+    busy”), the window shows, as with *Unmount* (see drive selector), the programs that work in it or have
+    files open in it, and where they were started from (Linux), e.g.:
 
     ```
-    <user>@raspi (SFTP) konnte nicht getrennt werden:
-    gio: sftp://<user>@raspi/: Dateisystem ist belegt
+    <user>@raspi (SFTP) could not be disconnected:
+    gio: sftp://<user>@raspi/: File system is busy
 
-    ☑ bfs   252966   hat 53 924 Dateien/Verzeichnisse darin offen   find / -name Merge.rc …   (gestartet von claude in PyCharm)
+    ☑ bfs   252966   has 53 924 files/folders open in it   find / -name Merge.rc …   (started by claude in PyCharm)
     ```
 
-    Hier durchsuchte ein `find /` alle Verzeichnisse, auch die Netzlaufwerke unter `/run/user/1000/gvfs/`.
-    *Beenden und trennen* beendet es und trennt die Verbindung. Bei einer Suche über das ganze System
-    hält `find / -xdev …` sie aus den Netzlaufwerken heraus.
-  - Hoch- und Herunterladen = Kopieren/Verschieben zwischen den Ansichten (F5/F6, Drag & Drop)
-  - Beispiele für NAS, Webserver und SSH-Hosts: siehe [Netzwerkverbindungen: Beispiele](#netzwerkverbindungen-beispiele)
+    Here a `find /` was searching all folders, including the network drives under
+    `/run/user/1000/gvfs/`. *Terminate and disconnect* ends it and disconnects. For a search across the
+    whole system, `find / -xdev …` keeps it out of the network drives.
+  - Upload and download = copy/move between the panes (F5/F6, drag & drop)
+  - Examples for NAS, web server and SSH hosts: see
+    [Network connections: examples](#network-connections-examples)
 
-  Technisch hängt `gio` (gvfs) die Verbindung ein, die Dateien erscheinen dann unter
-  `/run/user/<uid>/gvfs/`. Änderungen, die andere auf dem Server machen, zeigt Strg+R an, weil sie
-  dort nicht automatisch gemeldet werden.
+  Technically `gio` (gvfs) mounts the connection, and the files then appear under
+  `/run/user/<uid>/gvfs/`. Changes others make on the server are shown with Ctrl+R, because they are not
+  reported automatically there.
 
-  Reißt die Sitzung zum Server ab, ohne dass gvfs es merkt, bleibt die Verbindung bestehen, aber ihr
-  Verzeichnis ist kaputt: `ls /run/user/1000/gvfs/` zeigt es mit `??????????`, jeder Zugriff endet mit
-  „Eingabe-/Ausgabefehler“. Beim Verbinden erkennt der Dateimanager das, trennt die Verbindung einmal und
-  verbindet neu. Im Ausgabebereich steht dann z.B.:
+  If the session to the server breaks without gvfs noticing, the connection remains but its folder is
+  broken: `ls /run/user/1000/gvfs/` shows it with `??????????`, every access ends with “input/output
+  error”. When connecting, the file manager detects this, disconnects once and reconnects. The output
+  pane then shows e.g.:
 
   ```
-  20:31:12 [Homepage] Verbindung besteht, aber ihr Verzeichnis ist nicht lesbar (Sitzung abgerissen?) – trenne und verbinde neu
+  20:31:12 [Homepage] Connected, but its folder is not readable (session dropped?) – disconnecting and reconnecting
   20:31:12 [Homepage] gio mount sftp://<user>@<server>:2222/
-  20:31:14 [Homepage] Verbunden: /run/user/1000/gvfs/sftp:host=<server>,port=2222,user=<user>
+  20:31:14 [Homepage] Connected: /run/user/1000/gvfs/sftp:host=<server>,port=2222,user=<user>
   ```
 
-  Bleibt das Verzeichnis auch nach dem Neuverbinden unlesbar, verweist gvfsd-fuse (der Dienst hinter
-  `/run/user/<uid>/gvfs/`) noch auf die alte, abgerissene Verbindung. Die neue Verbindung selbst
-  funktioniert (`gio list sftp://…` geht), nur das Verzeichnis nicht; im Systemprotokoll
-  (`journalctl --user`) steht dann immer wieder
+  If the folder is still unreadable after reconnecting, gvfsd-fuse (the service behind
+  `/run/user/<uid>/gvfs/`) still points to the old, broken connection. The new connection itself works
+  (`gio list sftp://…` succeeds), only the folder does not; the system log (`journalctl --user`) then
+  repeatedly shows
   `gvfsd-fuse: The peer-to-peer connection failed: The name :1.600 was not provided by any .service files`.
-  Trennen und Neuverbinden hilft dagegen nicht, nur ein Neustart der gvfs-Dienste oder Ab- und Anmelden.
-  Der Dateimanager bietet den Neustart an (Knopf *gvfs neu starten und verbinden*) und verbindet danach
-  neu:
+  Disconnecting and reconnecting does not help, only restarting the gvfs services or logging out and in.
+  The file manager offers the restart (button *Restart gvfs and connect*) and reconnects afterwards:
 
   ```
-  11:09:40 [Homepage] Verzeichnis auch nach dem Neuverbinden nicht lesbar – gvfsd-fuse verweist vermutlich noch auf eine alte Verbindung
-  11:09:45 [Homepage] gvfs-Dienste neu gestartet (systemctl --user restart gvfs-daemon) – verbinde neu
-  11:09:47 [Homepage] Verbunden: /run/user/1000/gvfs/sftp:host=<server>,port=2222,user=<user>
+  11:09:40 [Homepage] Folder still not readable after reconnecting – gvfsd-fuse probably still points to an old connection
+  11:09:45 [Homepage] gvfs services restarted (systemctl --user restart gvfs-daemon) – reconnecting
+  11:09:47 [Homepage] Connected: /run/user/1000/gvfs/sftp:host=<server>,port=2222,user=<user>
   ```
 
-  Von Hand: `systemctl --user restart gvfs-daemon` – ohne `sudo`, denn es sind die Dienste des
-  angemeldeten Benutzers. Der Neustart trennt alle Netzwerkverbindungen; Übertragungen, die gerade
-  darüber laufen, brechen ab.
-- **Kopieren/Verschieben**, auch für mehrere Dateien:
-  - Drag & Drop fragt nach: *Hierher verschieben*, *Hierher kopieren*, *Hierher kopieren (nur neue und
-    geänderte)*, *Hierher verknüpfen* (symbolischer Link) oder *Abbrechen*. Mit gedrückter Shift-Taste
-    ist „Verschieben“ vorausgewählt. Die Rückfrage lässt sich in den Einstellungen abschalten. Dann
-    kopiert Drag & Drop direkt, mit Shift wird verschoben.
-  - F5 / F6 kopiert bzw. verschiebt ins andere Fenster. Die Rückfrage bei F5 bietet *Kopieren*, *Nur neue
-    und geänderte* und *Abbrechen*.
-  - Strg+C / Strg+X / Strg+V über die Zwischenablage (kompatibel mit KDE/GNOME-Dateimanagern)
-  - **Nur neue und geänderte kopieren**: *Hierher kopieren (nur neue und geänderte)* beim Drag & Drop,
-    *Nur neue und geänderte* in der Rückfrage bei F5, *Kopieren ins andere Fenster (nur neue und
-    geänderte)* im Kontextmenü und im Menü *Datei*. Gedacht z.B. für den Upload von Homepage-Dateien.
-    Es geht ohne Rückfrage los. Fehlende
-    Dateien kommen dazu. Eine vorhandene Datei wird nur ersetzt, wenn die neue jünger ist oder bei
-    gleichem Datum (±2 s, wegen FAT/exFAT) eine andere Größe hat, unveränderte werden übersprungen.
-    Verglichen wird nur bei Dateien: In Verzeichnisse wird immer hineingeschaut, auch wenn das Verzeichnis selbst alt
-    oder unverändert ist, denn sein Datum sagt nichts über die Dateien darin.
-    Die Änderungszeit kommt beim Kopieren mit, auch auf Netzlaufwerke (SFTP über gvfs). Nachgefragt wird
-    nur, wenn eine Datei im Ziel **neuer ist und einen anderen Inhalt hat**, also vermutlich dort geändert
-    wurde. Ist sie nur jünger, aber gleich (z.B. früher mit einem anderen Programm hochgeladen, das die Zeit
-    nicht mitnimmt), wird sie still übersprungen. Der Inhalt wird nur bei solchen jüngeren, gleich großen
-    Dateien gelesen. Das Fenster *Ziel ist neuer* (größenveränderbar) listet sie mit Pfad relativ zum Ziel (z.B. `/de/Softwareprojekte_DE.html`), Datum
-    und Größe auf beiden Seiten. Je Datei entscheidet ein Haken: angehakt = durch die ältere Quelle
-    ersetzen, sonst bleibt die neuere im Ziel. *Alle ersetzen* / *Keine ersetzen* setzen alle Haken.
-    Bei Textdateien zeigt *Unterschiede …* ein diff (Ziel ↔ Quelle, siehe *Markierte vergleichen*).
-    *Kopieren* legt los, *Abbrechen* kopiert gar nichts.
+  By hand: `systemctl --user restart gvfs-daemon` – without `sudo`, because these are the services of
+  the logged-in user. The restart disconnects all network connections; transfers running over them are
+  aborted.
+- **Copy/move**, also for several files:
+  - Drag & drop asks: *Move here*, *Copy here*, *Copy here (new and changed only)*, *Link here* (symbolic
+    link) or *Cancel*. With Shift held down, “Move” is preselected. The question can be turned off in the
+    settings. Then drag & drop copies directly, with Shift it moves.
+  - F5 / F6 copies or moves to the other pane. The question for F5 offers *Copy*, *New and changed only*
+    and *Cancel*.
+  - Ctrl+C / Ctrl+X / Ctrl+V via the clipboard (compatible with KDE/GNOME file managers)
+  - **Copy new and changed only**: *Copy here (new and changed only)* with drag & drop, *New and changed
+    only* in the F5 question, *Copy to the other pane (new and changed only)* in the context menu and in
+    the *File* menu. Meant e.g. for uploading homepage files. It starts without a question. Missing files
+    are added. An existing file is only replaced if the new one is younger or, with the same date (±2 s,
+    because of FAT/exFAT), has a different size; unchanged ones are skipped. Only files are compared:
+    folders are always looked into, even if the folder itself is old or unchanged, because its date says
+    nothing about the files in it. The modification time is kept when copying, also to network drives
+    (SFTP via gvfs). You are only asked when a file in the destination **is newer and has different
+    contents**, i.e. was probably changed there. If it is just younger but the same (e.g. uploaded
+    earlier with another program that does not keep the time), it is skipped silently. The contents are
+    only read for such younger files of equal size. The *Destination is newer* window (resizable) lists
+    them with the path relative to the destination (e.g. `/de/Softwareprojekte_DE.html`), date and size
+    on both sides. A check mark decides for each file: checked = replace by the older source, otherwise
+    the newer one stays in the destination. *Replace all* / *Replace none* set all check marks. For text
+    files, *Differences …* shows a diff (destination ↔ source, see *Compare marked*). *Copy* starts,
+    *Cancel* copies nothing at all.
 
-    Beispiel: Verzeichnis `Homepage` per SFTP-Verbindung auf den Server ziehen → *Hierher kopieren (nur neue
-    und geänderte)*. Lokal geänderte Seiten, auch tief in `de/`, werden hochgeladen, unveränderte
-    übersprungen. Wurde eine Seite auf dem Server geändert, erscheint sie in *Ziel ist neuer*;
-    *Unterschiede …* zeigt, was dort anders ist.
-  - **Ziel existiert schon** (gilt für Drag & Drop, F5/F6 und Einfügen): Für jedes betroffene Element
-    erscheint eine Rückfrage, die vorhandene und neue Version nebeneinander zeigt. Bei Bildern sind das
-    Vorschaubilder mit den Maßen (z.B. „4032 × 3024 Pixel“), sonst Symbole. Darunter stehen Größe und
-    Änderungsdatum mit Vergleich, z.B. „2,4 MB (größer)“ und „geändert 12.11.26 18:03 (neuer)“.
-    - Dateien: *Ersetzen*, *Beide behalten* (die neue heißt dann z.B. `foto (2).jpg`), *Überspringen*,
-      *Abbrechen*
-    - Verzeichnisse: *Zusammenführen, gleichnamige Dateien ersetzen*, *Zusammenführen, vorhandene Dateien
-      behalten*, *Beide behalten* (`fotos (2)`), *Überspringen*, *Abbrechen*
-    - Vorausgewählt ist *Überspringen*, Esc bricht ab, ohne etwas zu kopieren.
-    - Mit *Für alle weiteren … übernehmen* gilt die Antwort für alle übrigen Dateien bzw. Verzeichnisse mit
-      vorhandenem Ziel dieses Vorgangs.
-  - **Markierte vergleichen** (Kontextmenü, *Datei*): erscheint im Kontextmenü, wenn genau zwei
-    Textdateien markiert sind, in einer Liste oder je eine in beiden Listen. Das Vergleichsprogramm ist unter
-    *Optionen → Einstellungen → Programme → Vergleichen (diff)* einstellbar. Standard unter Linux ist
-    `diff -u`, unter Windows leer: Dann vergleicht der Dateimanager selbst (gleiche Ausgabe wie `diff -u`).
-    Die beiden Dateien werden angehängt oder bei `{a}` und `{b}` eingesetzt. Textausgabe erscheint farbig
-    in einem eigenen Fenster (rot = nur links, grün = nur rechts), grafische Programme zeigen ihr eigenes.
-    Gleiche Dateien meldet ein Hinweis, ohne das Programm zu starten.
-    Beispiele: `diff -u`, `meld`, `kdiff3`, `C:\Program Files\WinMerge\WinMergeU.exe /u {a} {b}`.
+    Example: drag the folder `Homepage` onto the server via an SFTP connection → *Copy here (new and
+    changed only)*. Locally changed pages, even deep in `de/`, are uploaded, unchanged ones skipped. If a
+    page was changed on the server, it appears in *Destination is newer*; *Differences …* shows what is
+    different there.
+  - **Destination already exists** (applies to drag & drop, F5/F6 and paste): for each affected item a
+    question appears that shows the existing and the new version side by side. For images these are
+    thumbnails with dimensions (e.g. “4032 × 3024 pixels”), otherwise icons. Below are size and
+    modification date with a comparison, e.g. “2.4 MB (larger)” and “modified 11/12/26 6:03 PM (newer)”.
+    - Files: *Replace*, *Keep both* (the new one is then called e.g. `photo (2).jpg`), *Skip*, *Cancel*
+    - Folders: *Merge, replace files with the same name*, *Merge, keep existing files*, *Keep both*
+      (`photos (2)`), *Skip*, *Cancel*
+    - *Skip* is preselected, Esc cancels without copying anything.
+    - With *Apply to all … further …* the answer applies to all remaining files or folders with an
+      existing destination in this operation.
+  - **Compare marked** (context menu, *File*): appears in the context menu when exactly two text files are
+    marked, in one list or one in each list. The comparison program can be set under
+    *Options → Settings → Programs → Compare (diff)*. Default on Linux is `diff -u`, on Windows empty:
+    then the file manager compares itself (same output as `diff -u`). The two files are appended or
+    inserted at `{a}` and `{b}`. Text output appears in color in its own window (red = left only, green =
+    right only), graphical programs show their own. Identical files are reported by a message without
+    starting the program. Examples: `diff -u`, `meld`, `kdiff3`,
+    `C:\Program Files\WinMerge\WinMergeU.exe /u {a} {b}`.
 
-    Programmpfade mit Leerzeichen brauchen keine Anführungszeichen, das gilt für alle Programme unter
-    *Optionen → Einstellungen → Programme* und für *Öffnen mit*. Der Dateimanager sucht dazu den längsten
-    Anfang des Befehls, den es als Datei gibt; unter Windows darf `.exe` fehlen. Gibt es keinen, wird wie
-    gewohnt an jedem Leerzeichen getrennt. Anführungszeichen schaden aber nicht, beides geht:
+    Program paths with spaces do not need quotes; this applies to all programs under
+    *Options → Settings → Programs* and to *Open with*. The file manager looks for the longest beginning
+    of the command that exists as a file; on Windows `.exe` may be omitted. If there is none, the command
+    is split at every space as usual. Quotes do no harm, though; both work:
 
     ```
     C:\Program Files\WinMerge\WinMergeU.exe /e /u {a} {b}
     "C:\Program Files\WinMerge\WinMergeU.exe" /e /u {a} {b}
     ```
 
-    Für Argumente mit Leerzeichen gilt das nicht, die brauchen weiter Anführungszeichen; Dateinamen, die
-    für `{a}`, `{b}` oder `{file}` eingesetzt werden, aber nicht.
-  - **Duplizieren** (Strg+Shift+D, Kontextmenü, *Datei*, *Bearbeiten*): legt von den markierten Einträgen
-    (sonst vom Eintrag unter dem Cursor) eine Kopie im selben Verzeichnis an, wie Kopieren und Einfügen in einem
-    Schritt. Verzeichnisse werden samt Inhalt kopiert, Beschreibungen kommen mit. Danach sind die Kopien markiert.
-    Beispiel: `bericht.odt` → `bericht (Kopie).odt`; gibt es die schon, `bericht (Kopie 2).odt`.
-  - Fortschrittsanzeige mit Abbrechen; bei bereits vorhandenen Zielen wird gefragt, ob
-    überschrieben oder übersprungen werden soll
-  - Beim Kopieren und Verschieben zeigt sie außerdem, wie viel schon übertragen ist, die Rate und die
-    geschätzte Restzeit (min:sec, ab einer Stunde h:mm:ss), z.B. beim Herunterladen von einem Server:
+    This does not apply to arguments with spaces, they still need quotes; file names inserted for `{a}`,
+    `{b}` or `{file}` do not.
+  - **Duplicate** (Ctrl+Shift+D, context menu, *File*, *Edit*): creates a copy of the marked entries
+    (otherwise of the entry under the cursor) in the same folder, like copy and paste in one step. Folders
+    are copied with their contents, descriptions come along. Afterwards the copies are marked. Example:
+    `report.odt` → `report (copy).odt`; if that exists already, `report (copy 2).odt`.
+  - Progress display with cancel; for existing destinations you are asked whether to overwrite or skip
+  - When copying and moving it also shows how much has been transferred, the rate and the estimated
+    remaining time (min:sec, from one hour h:mm:ss), e.g. when downloading from a server:
 
     ```
-    Kopiere: /run/user/1000/gvfs/sftp:host=<server>/daten/sicherung.tar
-    31,4 GB von 96,0 GB · 42,7 MB/s · noch 25:47
+    Copying: /run/user/1000/gvfs/sftp:host=<server>/data/backup.tar
+    31.4 GB of 96.0 GB · 42.7 MB/s · 25:47 left
     ```
 
-    Die Rate gilt für die letzten 20 Sekunden, die Restzeit passt sich also an, wenn die Verbindung
-    schneller oder langsamer wird. Sie erscheint nach 3 Sekunden Übertragung. Übersprungene Dateien
-    (vorhanden, nicht neuer) zählen nicht zur Rate, sonst stiege sie scheinbar sprunghaft. Kommen
-    20 Sekunden lang keine Daten, steht dort *Übertragung steht*.
-- **Dateityp aus dem Inhalt** (Spalte *Typ*, Eigenschaften, *Öffnen mit*): Der Typ wird aus den Kennungen
-  am Dateianfang ermittelt, nicht aus der Endung. Eine Endung, die nicht zum Inhalt passt, kann
-  Schadsoftware tarnen (z.B. ein Windows-Programm namens `rechnung.pdf`).
-  - Die Endung darf den Typ nur verfeinern, wenn sie zum Inhalt passt: Text + `.csv` → CSV-Dokument,
-    ZIP + `.docx` → Word-Dokument. Nur wenn der Inhalt gar nichts verrät, gilt die Endung allein.
-  - **Textdateien dürfen jede Endung haben** (`.conf`, `.bak`, `.cfg`, `.old`, eigene Endungen von
-    Programmen oder Benutzern). Verdächtig ist Text nur, wenn die Endung ein Binärformat vorspiegelt:
-    Bild, Audio, Video, Schrift, PDF, Archiv, Office, Programm (z.B. ein Skript namens `foto.jpg`).
-  - Passt die Endung nicht, zeigt die Spalte den echten Typ in Orange mit ⚠, der Tooltip erklärt es.
-    Beim Öffnen (Enter, Doppelklick, *Öffnen mit*) kommt vorher eine Rückfrage, vorausgewählt ist
-    *Abbrechen*. Der interne Viewer (F3) und ein eigener Editor (F4) zeigen nur an und fragen nicht.
-  - Unter Windows werden Skripte (`.bat`, `.ps1`, `.vbs`, `.js` …) zusätzlich als „wird ausgeführt“
-    markiert und vor dem Öffnen nachgefragt, weil Windows sie wegen der Endung ausführt.
+    The rate applies to the last 20 seconds, so the remaining time adapts when the connection gets faster
+    or slower. It appears after 3 seconds of transfer. Skipped files (existing, not newer) do not count
+    towards the rate, otherwise it would seem to jump. If no data arrives for 20 seconds, it says
+    *transfer stalled*.
+- **File type from the contents** (*Type* column, properties, *Open with*): the type is determined from
+  the signatures at the beginning of the file, not from the extension. An extension that does not match
+  the contents can disguise malware (e.g. a Windows program called `invoice.pdf`).
+  - The extension may only refine the type if it matches the contents: text + `.csv` → CSV document,
+    ZIP + `.docx` → Word document. Only when the contents reveal nothing at all does the extension alone
+    count.
+  - **Text files may have any extension** (`.conf`, `.bak`, `.cfg`, `.old`, extensions of programs or
+    users). Text is only suspicious when the extension pretends a binary format: image, audio, video,
+    font, PDF, archive, office, program (e.g. a script called `photo.jpg`).
+  - If the extension does not match, the column shows the real type in orange with ⚠, the tooltip
+    explains it. When opening (Enter, double-click, *Open with*) you are asked first, with *Cancel*
+    preselected. The internal viewer (F3) and a custom editor (F4) only display and do not ask.
+  - On Windows, scripts (`.bat`, `.ps1`, `.vbs`, `.js` …) are additionally marked as “gets executed” and
+    you are asked before opening, because Windows runs them because of their extension.
 
-  | Datei | Inhalt | Spalte *Typ* |
+  | File | Contents | *Type* column |
   |---|---|---|
-  | `bericht.pdf` | PDF | PDF-Dokument |
-  | `rechnung.pdf` | Windows-Programm | ⚠ DOS/Windows-Programmdatei (Endung .pdf passt nicht) |
-  | `foto.txt` | PNG | ⚠ PNG-Bild (Endung .txt passt nicht) |
-  | `daten.csv` | Text | CSV-Dokument |
-  | `einstellungen.bak`, `notiz.meinformat` | Text | Einfaches Textdokument |
-  | `urlaub.jpg` | Text | ⚠ Einfaches Textdokument (Endung .jpg passt nicht) |
-  | `notizen` (ohne Endung) | Text | Einfaches Textdokument |
+  | `report.pdf` | PDF | PDF document |
+  | `invoice.pdf` | Windows program | ⚠ DOS/Windows executable (extension .pdf does not match) |
+  | `photo.txt` | PNG | ⚠ PNG image (extension .txt does not match) |
+  | `data.csv` | text | CSV document |
+  | `settings.bak`, `note.myformat` | text | plain text document |
+  | `holiday.jpg` | text | ⚠ plain text document (extension .jpg does not match) |
+  | `notes` (no extension) | text | plain text document |
 
-  Die Bezeichnungen sind deutsch: unter Linux aus der Systemdatenbank, unter Windows (Qt bringt dort nur
-  englische mit) aus einer eingebauten Liste für gut 130 gängige Typen; seltene Typen erscheinen dort
-  englisch.
+  The type names follow the user interface language. In English they come from Qt's type database; in
+  German, on Linux from the system database, on Windows (Qt only brings English ones there) from a
+  built-in list of about 130 common types, rare types appear in English there.
 
-  Sortieren nach *Typ* richtet sich weiter nach Qts eigener Typbezeichnung (aus der Endung). Auf
-  Netzlaufwerken liest die Anzeige für jede sichtbare Datei deren Anfang über das Netz.
-- **Symbolische Links** (unter Windows auch Junctions) erkennt man am Pfeil vor dem Typ:
-  `→ PDF-Dokument`, `→ Verzeichnis`. Der Tooltip der Spalte *Typ* nennt das Ziel, etwa *Symbolischer Link
-  auf /home/<user>/Downloads/bericht.pdf*. Das Original selbst steht ohne Pfeil da.
-- **Symbolische Links ins Leere** (das Ziel wurde gelöscht, verschoben oder ist nicht eingehängt) erscheinen
-  rot, ohne Größe, mit dem Typ *→ Symbolischer Link auf gelöschte Datei* und dem Datum des Links selbst; der
-  Tooltip nennt das fehlende Ziel. Beispiel: `ln -s ~/Downloads/bericht.pdf ~/Desktop/bericht.pdf`, danach
-  `bericht.pdf` in Downloads löschen → der Link auf dem Desktop wird rot.
-- **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
-  Dateioperationen (Umbenennen, Papierkorb, Löschen, Neues Verzeichnis …)
-- **Eigenschaften** (Alt+Enter oder Kontextmenü): Typ, Ort, Größe (bei Verzeichnissen samt Inhalt, wird im
-  Hintergrund gezählt), Zeitstempel, Eigentümer. Unter Linux/macOS lassen sich die **Zugriffsrechte** wie
-  mit `chmod` ändern: per Häkchen für Eigentümer/Gruppe/Andere, Sonderrechte (Set-UID, Set-GID, Sticky)
-  oder als Oktalzahl, auf Wunsch rekursiv für den Verzeichnisinhalt. Bei mehreren ausgewählten Elementen
-  bleiben uneinheitliche Rechte („teilweise“ angehakt) unverändert. Unter Windows gibt es stattdessen
-  das Attribut *Schreibgeschützt*.
-- **Funktionstastenleiste** unten wie bei Double Commander: F2 Umbenennen, F3 Ansehen, F4 Bearbeiten,
-  F5 Kopieren, F6 Verschieben, F7 Neues Verzeichnis, F8 Löschen, F9 Terminal (mit Shift: Claude Code; über *Ansicht* ausblendbar)
-- **Interner Viewer** (F3) für Text, Hex und Bilder:
-  - erkennt UTF-8, UTF-16 und Windows-1252
-  - Suche mit Strg+F, weitersuchen mit F3
-  - Zeilenumbruch mit W, Zoom mit + / - / 0
-  - Blättern mit den Knöpfen *◀ Vorige* / *Nächste ▶*, vor mit → / ↓ / Leertaste / N / Alt+→, zurück
-    mit ← / ↑ / Rücktaste / P / Alt+← (im Suchfeld gelten die Tasten dem Suchtext; Text rollen mit Bild↑/Bild↓,
-    Mausrad oder Rollbalken), in der Reihenfolge der
-    Dateiliste (deren Sortierung, ohne ausgeblendete Dateien; Verzeichnisse werden übersprungen). Daneben steht
-    die Position, z.B. „4 / 27 Dateien“.
-  - Sind in der Dateiliste mindestens zwei Dateien markiert, blättert der Viewer nur durch die markierten
-    („2 / 5 markierte Dateien“). Beispiel: Fotos `IMG_0012.jpg`, `IMG_0040.jpg` und `IMG_0107.jpg` mit
-    Strg+Klick markieren, auf der ersten F3 drücken, mit N durch genau diese drei blättern. Ist die
-    angezeigte Datei selbst nicht markiert, geht es zur nächsten markierten davor bzw. danach.
-  - Welche Datei F3 (und F4) öffnet: die unter dem Cursor, wenn sie markiert ist oder nichts markiert
-    ist; sonst die erste markierte. Steht der Cursor nach dem Markieren z.B. auf einem Verzeichnis, öffnet F3
-    trotzdem die markierte Datei.
-  - Esc schließt
-- **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
-  gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten
-  wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
-- **Ausgabebereich** am unteren Rand (*Ansicht → Ausgabebereich*, Strg+Shift+O), mit Rollbalken:
-  - zeigt, was gestartete Programme ausgeben (Doppelklick auf ein Programm oder Skript, *Öffnen mit*),
-    Fehlerausgaben eingeschlossen, dazu „beendet mit Code …“, wenn ein Programm mit Fehler endet, und
-    Startfehler
-  - zeigt den Verbindungsaufbau zu Netzlaufwerken: den `gio mount`-Befehl und seine Meldungen (unter
-    Windows den API-Aufruf und das Ergebnis), *Verbunden* bzw. den Fehler, ebenso das Trennen.
-    Passwörter erscheinen nie.
-  - Jede Zeile hat Uhrzeit und Herkunft, z.B. `14:02:11 [NAS] gio mount smb://admin@diskstation/home`.
-  - protokolliert beim Kopieren und Verschieben zu oder von einem Netzlaufwerk (SFTP, SMB, FTP, WebDAV …)
-    jede Datei: hochgeladen, heruntergeladen oder übersprungen, mit dem Grund, am Ende eine Summe.
-    Fehler stehen ebenfalls hier. Beispiel für einen Upload mit *Hierher kopieren (nur neue und
-    geänderte)*:
+  Sorting by *Type* still follows Qt's own type name (from the extension). On network drives the display
+  reads the beginning of every visible file over the network.
+- **Symbolic links** (on Windows also junctions) can be recognized by the arrow in front of the type:
+  `→ PDF document`, `→ Folder`. The tooltip of the *Type* column names the target, e.g. *Symbolic link to
+  /home/<user>/Downloads/report.pdf*. The original itself has no arrow.
+- **Broken symbolic links** (the target was deleted, moved or is not mounted) appear in red, without a
+  size, with the type *→ Symbolic link to deleted file* and the date of the link itself; the tooltip
+  names the missing target. Example: `ln -s ~/Downloads/report.pdf ~/Desktop/report.pdf`, then delete
+  `report.pdf` in Downloads → the link on the desktop turns red.
+- **Context menu** with *Copy name*, *Copy name with path*, *Copy path* as well as the usual file
+  operations (rename, trash, delete, new folder …)
+- **Properties** (Alt+Enter or context menu): type, location, size (for folders including contents,
+  counted in the background), timestamps, owner. On Linux/macOS the **permissions** can be changed as with
+  `chmod`: with check boxes for owner/group/others, special permissions (Set-UID, Set-GID, Sticky) or as
+  an octal number, optionally recursively for the folder contents. With several selected items, mixed
+  permissions (“partially” checked) stay unchanged. On Windows there is the *Read-only* attribute
+  instead.
+- **Function key bar** at the bottom as in Double Commander: F2 Rename, F3 View, F4 Edit, F5 Copy, F6
+  Move, F7 New folder, F8 Delete, F9 Terminal (with Shift: Claude Code; can be hidden via *View*)
+- **Internal viewer** (F3) for text, hex and images:
+  - detects UTF-8, UTF-16 and Windows-1252
+  - find with Ctrl+F, find next with F3
+  - word wrap with W, zoom with + / - / 0
+  - Browse with the buttons *◀ Previous* / *Next ▶*, forward with → / ↓ / Space / N / Alt+→, back with
+    ← / ↑ / Backspace / P / Alt+← (in the search field the keys belong to the search text; scroll the
+    text with Page Up/Page Down, mouse wheel or scrollbar), in the order of the file list (its sorting,
+    without hidden files; folders are skipped). Next to it is the position, e.g. “4 / 27 files”.
+  - If at least two files are marked in the file list, the viewer only browses through the marked ones
+    (“2 / 5 marked files”). Example: mark photos `IMG_0012.jpg`, `IMG_0040.jpg` and `IMG_0107.jpg` with
+    Ctrl+click, press F3 on the first, browse through exactly these three with N. If the displayed file
+    itself is not marked, it goes to the next marked one before or after it.
+  - Which file F3 (and F4) opens: the one under the cursor if it is marked or nothing is marked;
+    otherwise the first marked one. If the cursor is on a folder after marking, for example, F3 still
+    opens the marked file.
+  - Esc closes
+- **Starting programs**: a double-click or Enter on an executable program file (e.g. a built executable
+  or an AppImage) starts it in its folder. For executable scripts you are asked: *Run*, *Open* or
+  *Cancel*.
+- **Output pane** at the bottom (*View → Output pane*, Ctrl+Shift+O), with scrollbar:
+  - shows what started programs output (double-click on a program or script, *Open with*), including
+    error output, plus “exited with code …” when a program ends with an error, and start errors
+  - shows the connection setup to network drives: the `gio mount` command and its messages (on Windows
+    the API call and the result), *Connected* or the error, as well as disconnecting. Passwords never
+    appear.
+  - Every line has the time and origin, e.g. `14:02:11 [NAS] gio mount smb://admin@diskstation/home`.
+  - logs every file when copying and moving to or from a network drive (SFTP, SMB, FTP, WebDAV …):
+    uploaded, downloaded or skipped, with the reason, and a total at the end. Errors appear here too.
+    Example of an upload with *Copy here (new and changed only)*:
 
     ```
-    14:20:03 [<user>@<server>:2222 (SFTP)] Kopiere nach /run/user/1000/gvfs/sftp:host=<server>,…/htdocs
-    14:20:04 [<user>@<server>:2222 (SFTP)] übersprungen (nicht neuer): Homepage/index.html
-    14:20:04 [<user>@<server>:2222 (SFTP)] hochgeladen: Homepage/de/Seite_DE.html
-    14:20:05 [<user>@<server>:2222 (SFTP)] Fertig: 1 hochgeladen, 1 übersprungen
+    14:20:03 [<user>@<server>:2222 (SFTP)] Copying to /run/user/1000/gvfs/sftp:host=<server>,…/htdocs
+    14:20:04 [<user>@<server>:2222 (SFTP)] skipped (not newer): Homepage/index.html
+    14:20:04 [<user>@<server>:2222 (SFTP)] uploaded: Homepage/de/Page_DE.html
+    14:20:05 [<user>@<server>:2222 (SFTP)] Done: 1 uploaded, 1 skipped
     ```
 
-    Ohne den Haken heißt es bei vorhandenen Dateien, die man nicht ersetzen wollte,
-    *übersprungen (vorhanden)*. Lokale Kopiervorgänge werden nicht protokolliert.
-  - **Als eigenes Fenster abkoppeln:** Doppelklick auf die Titelzeile *Ausgabe* oder auf das kleine
-    Fenstersymbol rechts darin, oder die Titelzeile aus dem Hauptfenster ziehen. Das Fenster lässt sich
-    frei verschieben, z.B. auf einen zweiten Bildschirm. Ein erneuter Doppelklick auf seine Titelzeile
-    setzt es wieder ein; zieht man es an den oberen oder unteren Rand des Hauptfensters, dockt es dort an.
-    Genauso lässt sich das Shellfenster (F12) abkoppeln.
-  - Beim Programmstart ist er immer geschlossen und öffnet sich erst, wenn etwas ausgegeben wird. Das
-    automatische Öffnen lässt sich im Kontextmenü des Bereichs abschalten (*Bei neuen Ausgaben
-    automatisch einblenden*), dort gibt es auch *Leeren*. Höhe und Position (unten oder oben, auch als
-    eigenes Fenster) werden gespeichert. Es bleiben die letzten 5000 Zeilen.
-  - Gestartete Programme laufen weiter, wenn der Dateimanager beendet wird; ihre Ausgabe wird dann
-    nicht mehr angezeigt.
-- **Dateien suchen** (*Suche → Dateien suchen …*, Alt+F7): sucht ab dem Verzeichnis der aktiven Ansicht
-  (änderbar). Die Treffer erscheinen laufend in einer Liste im Suchfenster, *Abbrechen* oder Esc beendet
-  eine lange Suche. Alle gewählten Bedingungen müssen zutreffen.
-  - **Name:** ohne Platzhalter genügt ein Teil des Namens (abschaltbar mit *Namensteil genügt*),
-    mit `*` `?` `[…]` gilt ein Muster wie in der Shell, dazu reguläre Ausdrücke. Enthält die Eingabe
-    typische Zeichen wie `\` `^` `$` `|` `(` `+` oder `.*`, wird *Regulärer Ausdruck* beim Tippen von selbst
-    angehakt. Hast du das Häkchen von Hand gesetzt oder entfernt, bleibt es so.
+    Without that option, existing files you did not want to replace show up as *skipped (exists)*. Local
+    copy operations are not logged.
+  - **Detach as a separate window:** double-click the *Output* title bar or the small window icon on its
+    right, or drag the title bar out of the main window. The window can be moved freely, e.g. to a second
+    screen. Another double-click on its title bar puts it back; dragging it to the top or bottom edge of
+    the main window docks it there. The shell pane (F12) can be detached the same way.
+  - At program start it is always closed and only opens when something is output. Opening automatically
+    can be turned off in the pane's context menu (*Show automatically on new output*), which also has
+    *Clear*. Height and position (bottom or top, also as a separate window) are saved. The last 5000 lines
+    are kept.
+  - Started programs keep running when the file manager is closed; their output is then no longer shown.
+- **Find files** (*Search → Find files …*, Alt+F7): searches from the folder of the active pane
+  (changeable). The hits appear continuously in a list in the search window, *Cancel* or Esc stops a long
+  search. All chosen conditions must apply.
+  - **Name:** without wildcards, part of the name is enough (can be turned off with *Part of the name is
+    enough*), with `*` `?` `[…]` a pattern as in the shell applies, plus regular expressions. If the input
+    contains typical characters like `\` `^` `$` `|` `(` `+` or `.*`, *Regular expression* is checked by
+    itself while typing. If you set or cleared the check mark by hand, it stays that way.
 
     ```
-    rechnung            Rechnung_2026.pdf, alte-rechnung.txt
-    *.pdf               alle PDF-Dateien
-    ^IMG_\d+\.jpg$      IMG_1234.jpg, nicht IMG_1234 (2).jpg
+    invoice             Invoice_2026.pdf, old-invoice.txt
+    *.pdf               all PDF files
+    ^IMG_\d+\.jpg$      IMG_1234.jpg, not IMG_1234 (2).jpg
     ```
 
-  - **Groß-/Kleinschreibung beachten** (für Name und Inhalt): unter Linux standardmäßig an, unter
-    Windows aus.
-  - **Unterverzeichnisse einschließen** und **Symbolischen Links folgen**: standardmäßig an. Schleifen werden
-    erkannt. Einem Link auf ein Verzeichnis über dem Startverzeichnis folgt die Suche nicht, sonst würde
-    sie alles darüber mit durchsuchen. Ein Beispiel ist Wines `~/.wine/dosdevices/z:`, das auf `/` zeigt.
-  - **Unter Windows** gelten diese Regeln für symbolische Links *und* Junctions (Verzeichnisverknüpfungen);
-    so heißen die Optionen dort auch. Die Kompatibilitäts-Junctions im Benutzerprofil (`Anwendungsdaten`,
-    `Eigene Dateien`, `C:\Dokumente und Einstellungen` …) sind versteckt und als Systemdatei markiert.
-    Ihr Inhalt lässt sich absichtlich nicht auflisten; die Suche übergeht sie still, statt sie als „nicht
-    lesbar“ zu melden.
-  - **Verzeichnisse ausnehmen**, durch `;` getrennt. Mit `/` oder `~` am Anfang ist das genau dieses
-    Verzeichnis samt Inhalt, ohne `/` jedes Verzeichnis dieses Namens, auch mit `*` und `?`. Die Liste wird gespeichert.
-    Der Knopf *…* daneben hängt ein per Dateiauswahl gewähltes Verzeichnis an (unter dem
-    Home-Verzeichnis als `~/…`); von Hand ergänzen lässt sich die Liste weiterhin.
+  - **Case sensitive** (for name and contents): on by default on Linux, off on Windows.
+  - **Include subfolders** and **Follow symbolic links**: on by default. Loops are detected. The search
+    does not follow a link to a folder above the start folder, otherwise it would search everything above
+    it too. An example is Wine's `~/.wine/dosdevices/z:`, which points to `/`.
+  - **On Windows** these rules apply to symbolic links *and* junctions (folder links); that is what the
+    options are called there. The compatibility junctions in the user profile (`Application Data`,
+    `My Documents`, `C:\Documents and Settings` …) are hidden and marked as system files. Their contents
+    deliberately cannot be listed; the search skips them silently instead of reporting them as “not
+    readable”.
+  - **Exclude folders**, separated by `;`. With `/` or `~` at the start it is exactly this folder and its
+    contents, without `/` every folder with this name, also with `*` and `?`. The list is saved. The *…*
+    button next to it appends a folder chosen in a file dialog (below the home folder as `~/…`); the list
+    can still be edited by hand.
 
     ```
     /timeshift; .git; node_modules; ~/tmp
     ```
 
-  - **Eingehängte Dateisysteme durchsuchen**: standardmäßig aus, wie `find -xdev`. Die Suche bleibt dann
-    im Dateisystem des Startverzeichnisses; ein in `~` eingehängtes Google Drive oder Netzlaufwerk bremst
-    sie so nicht aus.
-  - **Dateitypen:** Gruppen (Bilder, Dokumente, Audio, Video, Archive, Quelltext) und/oder eigene
-    Endungen, z.B. `pdf, odt`.
-  - **Verzeichnisse** zählen als Treffer, solange nur Name, Alter oder Datum gelten; mit einem Dateityp,
-    Suchtext, einer Größe oder Doubletten findet die Suche nur Dateien. **Nur Verzeichnisse** (unten in
-    der Auswahl *Dateitypen*) findet dagegen keine Dateien, wie `find -type d`. Name, Alter, Datum und
-    *Verzeichnisse ausnehmen* gelten weiter; Endungen, Inhalt, Größe und Doubletten sind solange grau,
-    ebenso die Spezial-Suche. Beispiel: Name `node_modules`, *Namensteil genügt* aus, *Nur Verzeichnisse*
-    → alle `node_modules` unter `~/src`.
-  - **In Dateien suchen:** Wörter, `"Wortgruppen in Anführungszeichen"`; eines der Wörter (oder) oder
-    alle (und), auf Wunsch nur ganze Wörter. Gesucht wird im Text der Datei als UTF-8.
-  - **Erweitert:** Alter nach dem Änderungsdatum (*älter als* und/oder *nicht älter als*, Sekunden bis
-    Jahre; beide zusammen ergeben einen Bereich, z.B. älter als 7 und nicht älter als 30 Tage), Größe
-    (größer als / kleiner als), Erzeugungs- und Änderungsdatum (nach / vor). Ist ein Bereich leer,
-    etwa „älter als 30“ und „nicht älter als 7 Tage“, meldet das Fenster das, statt nichts zu finden. Das Erzeugungsdatum kennt Linux nur auf manchen
-    Dateisystemen (ext4, btrfs ja; Netzlaufwerke, FAT oft nicht). Dateien ohne dieses Datum zählen dann
-    nicht als Treffer; die Statuszeile nennt ihre Anzahl. *Alle Filter zurücksetzen* schaltet Alter,
-    Größe, Datum und Doubletten wieder aus und stellt die Vorgabewerte ein.
-  - **Doubletten finden:** Dateien mit gleichem Namen, gleicher Größe und/oder gleichem Inhalt
-    (Prüfsumme, nur für Dateien gleicher Größe berechnet). Die Liste zeigt sie in nummerierten Gruppen.
-    Symlinks und harte Links auf dieselbe Datei zählen nicht als Doubletten.
-  - **Spezial → Nur Symlinks suchen, die ins Leere zeigen:** findet Links, deren Ziel es nicht mehr gibt.
-    Die Liste zeigt das Ziel mit an (`alt.txt  →  /media/usb/alt.txt`). Name, Dateityp und Datum gelten
-    weiter; Inhalt, Größe und Doubletten sind dabei abgeschaltet. Solange das gilt, heißt der Tab
-    *Spezial ●*, und auf den anderen Tabs steht „abgeschaltet wegen Spezial-Suche“.
-  - **Treffer verwenden:** Doppelklick oder Enter zeigt die Datei in der aktiven Ansicht. Sonst gelten
-    in der Trefferliste dieselben Tasten wie in der Dateiansicht:
+  - **Search mounted file systems**: off by default, like `find -xdev`. The search then stays in the file
+    system of the start folder; a Google Drive or network drive mounted in `~` does not slow it down.
+  - **File types:** groups (Images, Documents, Audio, Video, Archives, Source code) and/or own extensions,
+    e.g. `pdf, odt`.
+  - **Folders** count as hits as long as only name, age or date apply; with a file type, search text, a
+    size or duplicates the search only finds files. **Folders only** (at the bottom of the *File types*
+    choice), on the other hand, finds no files, like `find -type d`. Name, age, date and *Exclude folders*
+    still apply; extensions, contents, size and duplicates are greyed out meanwhile, as is the special
+    search. Example: name `node_modules`, *Part of the name is enough* off, *Folders only* → all
+    `node_modules` under `~/src`.
+  - **Search in files:** words, `"phrases in quotes"`; any of the words (or) or all (and), optionally
+    whole words only. The file's text is searched as UTF-8.
+  - **Advanced:** age by modification date (*older than* and/or *not older than*, seconds to years; both
+    together make a range, e.g. older than 7 and not older than 30 days), size (larger than / smaller
+    than), creation and modification date (after / before). If a range is empty, such as “older than 30”
+    and “not older than 7 days”, the window says so instead of finding nothing. Linux only knows the
+    creation date on some file systems (ext4, btrfs yes; network drives, FAT often not). Files without
+    this date then do not count as hits; the status bar gives their number. *Reset all filters* turns
+    age, size, date and duplicates off again and sets the default values.
+  - **Find duplicates:** files with the same name, the same size and/or the same contents (checksum, only
+    calculated for files of the same size). The list shows them in numbered groups. Symlinks and hard
+    links to the same file do not count as duplicates.
+  - **Special → Only search for symbolic links that point nowhere:** finds links whose target no longer
+    exists. The list shows the target as well (`old.txt  →  /media/usb/old.txt`). Name, file type and date
+    still apply; contents, size and duplicates are turned off meanwhile. While this applies, the tab is
+    called *Special ●*, and the other tabs say “turned off because of the special search”.
+  - **Using hits:** double-click or Enter shows the file in the active pane. Otherwise the same keys
+    apply in the hit list as in the file pane:
 
-    | Taste | Wirkung |
+    | Key | Effect |
     |---|---|
-    | F3 | Ansehen im internen Viewer; N / P (oder Alt+→ / Alt+←) blättert dort durch die Treffer (bei mehreren ausgewählten nur durch diese) |
-    | F4 | Bearbeiten |
-    | F5 / F6 | in das Verzeichnis der aktiven Ansicht kopieren / verschieben (mit Rückfrage) |
-    | Entf / F8 | in den Papierkorb |
-    | Alt+Entf | endgültig löschen (mit Rückfrage), z.B. Links ins Leere aus der Spezial-Suche |
-    | Strg+Umschalt+N / C / P | Name / Name mit Pfad / Verzeichnis kopieren |
-    | Alt+Enter | Eigenschaften |
+    | F3 | view in the internal viewer; N / P (or Alt+→ / Alt+←) browses through the hits there (with several selected only through those) |
+    | F4 | edit |
+    | F5 / F6 | copy / move to the folder of the active pane (with confirmation) |
+    | Del / F8 | move to trash |
+    | Alt+Del | delete permanently (with confirmation), e.g. broken links from the special search |
+    | Ctrl+Shift+N / C / P | copy name / name with path / folder |
+    | Alt+Enter | properties |
 
-    Das Kontextmenü bietet außerdem *Öffnen*, *Öffnen mit*, *Vergleichen* (zwei ausgewählte Textdateien)
-    und *Aus der Liste entfernen*. Beispiel: Nach `*.log` suchen, alle Treffer auswählen, F3 drücken und
-    mit N ein Protokoll nach dem anderen ansehen.
-- **Startverzeichnisse**: Standardmäßig starten beide Ansichten im Home-Verzeichnis. Unter
-  *Optionen → Einstellungen → Beim Start die zuletzt angezeigten Verzeichnisse öffnen* lässt sich
-  einschalten, dass die Verzeichnisse vom letzten Beenden wieder geöffnet werden. Gibt es eines davon
-  nicht mehr (z.B. ein abgezogener USB-Stick), startet diese Ansicht im Home-Verzeichnis.
-  Beim Aufruf mit Verzeichnissen (`MHSFileManager <Verzeichnis1> <Verzeichnis2>`) gelten diese.
-- **Öffnen mit …**: Enter bzw. Doppelklick benutzt standardmäßig die System-Standardanwendung. Das lässt sich
-  pro Dateityp ändern:
-  - Kontextmenü → *Öffnen mit* → *Als Standard für \*.ext festlegen*
-  - *Anderes Programm …* mit „Immer verwenden“
-  - in den Einstellungen als Regeltabelle (Muster → Befehl, `intern` = interner Viewer)
+    The context menu also offers *Open*, *Open with*, *Compare* (two selected text files) and
+    *Remove from the list*. Example: search for `*.log`, select all hits, press F3 and look at one log
+    after the other with N.
+- **Start folders**: by default both panes start in the home folder. Under
+  *Options → Settings → Open the last shown folders on start* you can choose to reopen the folders from
+  the last exit. If one of them no longer exists (e.g. an unplugged USB stick), that pane starts in the
+  home folder. When started with folders (`MHSFileManager <folder1> <folder2>`), those apply.
+- **Open with …**: Enter or double-click uses the system default application by default. This can be
+  changed per file type:
+  - context menu → *Open with* → *Set as default for \*.ext*
+  - *Other program …* with “Always use”
+  - in the settings as a rule table (pattern → command, `intern` = internal viewer)
 
-  Unter Linux listet das Menü die passenden installierten Anwendungen auf. Unter Windows gibt es zusätzlich
-  den Windows-Auswahldialog.
-- **Verlauf** besuchter Verzeichnisse und geöffneter Dateien:
-  - Menü *Verlauf* und der Knopf ▾ neben der Pfadzeile
-  - standardmäßig eingeschaltet; unter *Optionen → Einstellungen* abschaltbar (dabei wird der gespeicherte
-    Verlauf gelöscht)
-  - **Verzeichnisse ausnehmen:** Liegt in einem Verzeichnis oder einem übergeordneten eine Datei `.nohistory`,
-    kommen weder dieses Verzeichnis noch seine Unterverzeichnisse oder die darin geöffneten Dateien in den Verlauf.
-    Ein früher gemerkter Eintrag darunter verschwindet beim nächsten Besuch. Zurück/Vor (Alt+←/→) gilt
-    weiter. Beispiel:
+  On Linux the menu lists the matching installed applications. On Windows there is additionally the
+  Windows chooser dialog.
+- **History** of visited folders and opened files:
+  - *History* menu and the ▾ button next to the path bar
+  - on by default; can be turned off under *Options → Settings* (this deletes the saved history)
+  - **Excluding folders:** if there is a file `.nohistory` in a folder or one of its parents, neither this
+    folder nor its subfolders nor the files opened in them go into the history. An entry remembered
+    earlier below it disappears at the next visit. Back/Forward (Alt+←/→) still work. Example:
 
     ```bash
-    touch ~/Privat/.nohistory      # ~/Privat und alles darunter: kein Verlauf
-    rm ~/Privat/.nohistory         # wieder normal
+    touch ~/Private/.nohistory      # ~/Private and everything below: no history
+    rm ~/Private/.nohistory         # back to normal
     ```
 
-    Bequemer geht es über das Menü *Verlauf*, bezogen auf das Verzeichnis der aktiven Ansicht:
-    - *Dieses Verzeichnis ausnehmen* legt dort eine leere `.nohistory` an (unter Windows zusätzlich mit
-      dem Attribut „versteckt“) und entfernt vorhandene Verlaufseinträge darunter sofort.
-    - *Dieses Verzeichnis wieder aufnehmen* erscheint, wenn dort eine `.nohistory` liegt, und löscht sie.
-      Ist sie nicht leer (z.B. eine umbenannte Datei), wird vorher gefragt.
-    - Ist das Verzeichnis über ein übergeordnetes ausgenommen, steht dort *Ausgenommen über …*
-      (ausgegraut). Wieder aufnehmen geht dann in jenem Verzeichnis.
-  - die Anzahl der Einträge ist einstellbar
+    It is more convenient via the *History* menu, based on the folder of the active pane:
+    - *Exclude this folder* creates an empty `.nohistory` there (on Windows additionally with the “hidden”
+      attribute) and immediately removes existing history entries below it.
+    - *Include this folder again* appears when there is a `.nohistory` there, and deletes it. If it is not
+      empty (e.g. a renamed file), you are asked first.
+    - If the folder is excluded via a parent, it says *Excluded via …* (greyed out). Including it again
+      then works in that folder.
+  - the number of entries can be set
 
-## Netzwerkverbindungen: Beispiele
+## Network connections: examples
 
-Anlegen unter *Netzwerk → Verbindungen … → Neu*. Felder, die hier nicht genannt sind, bleiben leer bzw.
-auf „Standard“. Die Zeile *Adresse* im Dialog zeigt, was daraus wird.
+Create them under *Network → Connections … → New*. Fields not mentioned here stay empty or on
+“Default”. The *Address* line in the dialog shows what they result in.
 
-**Synology-NAS über SMB** (bei Synology ab Werk eingeschaltet)
+**Synology NAS via SMB** (enabled by default on Synology)
 
-| Feld | Eintrag |
+| Field | Entry |
 |---|---|
-| Art | SMB / Windows-Freigabe |
-| Server | `diskstation` oder die IP-Adresse, z.B. `192.168.1.20` |
-| Freigabe/Pfad | `home` (eigene Dateien) oder z.B. `photo`, `home/Fotos`; leer lassen oder *Freigaben abrufen …* zeigt die Auswahl |
-| Benutzer | DSM-Benutzer, z.B. `martin` |
-| Passwort | eintragen und *Passwort im Schlüsselbund speichern* anhaken, oder leer lassen (wird beim Verbinden abgefragt) |
+| Type | SMB / Windows share |
+| Server | `diskstation` or the IP address, e.g. `192.168.1.20` |
+| Share/path | `home` (your own files) or e.g. `photo`, `home/Photos`; leave empty or *Fetch shares …* shows the choice |
+| User | DSM user, e.g. `<user>` |
+| Password | enter it and check *Save password in the keyring*, or leave it empty (asked for when connecting) |
 
-→ Adresse `smb://<benutzer>@diskstation/home`
+→ Address `smb://<user>@diskstation/home`
 
-**Host aus `~/.ssh/config` über SFTP** – z.B. mit diesem Eintrag in `~/.ssh/config`:
+**Host from `~/.ssh/config` via SFTP** – e.g. with this entry in `~/.ssh/config`:
 
 ```
-Host meinserver
+Host myserver
     HostName 203.0.113.10
     User ubuntu
     IdentityFile ~/.ssh/id_ed25519
 ```
 
-| Feld | Eintrag |
+| Field | Entry |
 |---|---|
-| Art | SFTP (SSH) |
-| Server | `meinserver` (der Name hinter `Host`) |
-| Port, Benutzer, Passwort | **leer** lassen – `ssh` nimmt Adresse, Benutzer, Port und Schlüssel aus `~/.ssh/config` |
-| Pfad | optional, z.B. `home/ubuntu` als Startverzeichnis |
+| Type | SFTP (SSH) |
+| Server | `myserver` (the name after `Host`) |
+| Port, user, password | leave **empty** – `ssh` takes address, user, port and key from `~/.ssh/config` |
+| Path | optional, e.g. `home/ubuntu` as start folder |
 
-→ Adresse `sftp://meinserver/`. Mit einem Schlüssel ohne Passphrase (oder im ssh-agent) verbindet das ohne
-Rückfrage. Ein hier eingetragener Benutzer oder Port würde die Angaben aus `~/.ssh/config` überschreiben.
+→ Address `sftp://myserver/`. With a key without passphrase (or in the ssh-agent) this connects without a
+question. A user or port entered here would override the values from `~/.ssh/config`.
 
-**Webserver über SFTP mit Passwort**
+**Web server via SFTP with password**
 
-| Feld | Eintrag |
+| Field | Entry |
 |---|---|
-| Art | SFTP (SSH) |
+| Type | SFTP (SSH) |
 | Server | `www.example.com` |
-| Port | nur wenn abweichend, z.B. `2222` |
-| Pfad | z.B. `var/www/html` |
-| Benutzer / Passwort | Zugangsdaten des Hosters |
+| Port | only if different, e.g. `2222` |
+| Path | e.g. `var/www/html` |
+| User / password | credentials from the hosting provider |
 
-→ Adresse `sftp://deploy@www.example.com:2222/var/www/html`. Hochladen: lokales Verzeichnis in der einen Ansicht,
-Webserver in der anderen öffnen, Dateien markieren und F5 drücken.
+→ Address `sftp://deploy@www.example.com:2222/var/www/html`. Uploading: open the local folder in one
+pane and the web server in the other, mark files and press F5.
 
-**Shell auf dem Webserver über SSH** – öffnet ein Terminal, kein Netzlaufwerk
+**Shell on the web server via SSH** – opens a terminal, not a network drive
 
-| Feld | Eintrag |
+| Field | Entry |
 |---|---|
-| Art | SSH (Terminal auf dem Server) |
-| Server | `www.example.com` oder ein Name aus `~/.ssh/config` |
-| Port | nur wenn abweichend, z.B. `2222` |
-| Pfad | optional: Startverzeichnis, z.B. `/var/www/html` oder `~/htdocs`; leer = Home-Verzeichnis |
-| Benutzer | z.B. `deploy`; leer = aus `~/.ssh/config` bzw. der lokale Benutzername |
+| Type | SSH (terminal on the server) |
+| Server | `www.example.com` or a name from `~/.ssh/config` |
+| Port | only if different, e.g. `2222` |
+| Path | optional: start folder, e.g. `/var/www/html` or `~/htdocs`; empty = home folder |
+| User | e.g. `deploy`; empty = from `~/.ssh/config` or the local user name |
 
-→ Adresse `ssh -p 2222 deploy@www.example.com, Startverzeichnis /var/www/html`. *Verbinden* (im Dialog:
-*Terminal öffnen*) startet im Terminal `ssh -p 2222 -t deploy@www.example.com …`; auf dem Server wechselt die
-Shell ins Startverzeichnis. Ist sie eine Bash, lädt sie das Profil wie gewohnt (`~/.profile`, `~/.bashrc`),
-hält aber den Fenstertitel auf dem Namen der Verbindung; andere Shells starten unverändert. Ein Passwort
-lässt sich hier nicht speichern – dafür einen SSH-Schlüssel nehmen (`ssh-copy-id deploy@www.example.com`).
+→ Address `ssh -p 2222 deploy@www.example.com, start folder /var/www/html`. *Connect* (in the dialog:
+*Open terminal*) starts `ssh -p 2222 -t deploy@www.example.com …` in the terminal; on the server the
+shell changes to the start folder. If it is a Bash, it loads the profile as usual (`~/.profile`,
+`~/.bashrc`) but keeps the window title on the name of the connection; other shells start unchanged. A
+password cannot be saved here – use an SSH key for that (`ssh-copy-id deploy@www.example.com`).
 
-**Nextcloud über WebDAV**
+**Nextcloud via WebDAV**
 
-| Feld | Eintrag |
+| Field | Entry |
 |---|---|
-| Art | WebDAV über HTTPS |
+| Type | WebDAV over HTTPS |
 | Server | `cloud.example.com` |
-| Pfad | `remote.php/dav/files/BENUTZER` |
-| Benutzer / Passwort | Nextcloud-Benutzer und ein App-Passwort (*Einstellungen → Sicherheit*) |
+| Path | `remote.php/dav/files/USER` |
+| User / password | Nextcloud user and an app password (*Settings → Security*) |
 
-## Archive: Beispiele
+## Archives: examples
 
-**Verzeichnis als ZIP verschicken:** Verzeichnis `Fotos-Urlaub` markieren, Alt+P, Format *ZIP*, Ziel z.B. `~/Schreibtisch`
-→ `~/Schreibtisch/Fotos-Urlaub.zip`. Bei mehreren markierten Elementen schlägt der Dialog den Namen des
-Verzeichnisses vor, in dem sie liegen.
+**Send a folder as ZIP:** mark the folder `holiday-photos`, Alt+P, format *ZIP*, destination e.g.
+`~/Desktop` → `~/Desktop/holiday-photos.zip`. With several marked items the dialog suggests the name of
+the folder they are in.
 
-**Backup klein packen:** Verzeichnis markieren, Alt+P, Format *TAR mit xz*, Kompression *Klein* →
-`projekt.tar.xz` (Rechte und symbolische Links bleiben erhalten, anders als bei ZIP).
+**Pack a backup small:** mark the folder, Alt+P, format *TAR with xz*, compression *Small* →
+`project.tar.xz` (permissions and symbolic links are kept, unlike with ZIP).
 
-**Schnell viel zusammenpacken:** z.B. bereits komprimierte Fotos oder Videos – Format *ZIP*, Kompression
-*Ohne* oder *Schnell*: kaum größer als *Normal*, aber deutlich schneller.
+**Pack a lot quickly:** e.g. already compressed photos or videos – format *ZIP*, compression *None* or
+*Fast*: hardly larger than *Normal*, but much faster.
 
-| Kompression | ZIP / gzip | xz | bzip2 | 7z |
+| Compression | ZIP / gzip | xz | bzip2 | 7z |
 |---|---|---|---|---|
-| Ohne | gespeichert / Stufe 0 | Preset 0 | – | -mx0 |
-| Schnell | Stufe 1 | Preset 1 | Stufe 1 | -mx1 |
-| Normal | Stufe 6 | Preset 6 | Stufe 9 | -mx5 |
-| Klein | Stufe 9 | Preset 9 | Stufe 9 | -mx9 |
+| None | stored / level 0 | preset 0 | – | -mx0 |
+| Fast | level 1 | preset 1 | level 1 | -mx1 |
+| Normal | level 6 | preset 6 | level 9 | -mx5 |
+| Small | level 9 | preset 9 | level 9 | -mx9 |
 
-**Vertrauliches verschicken:** Verzeichnis `Steuer-2025` markieren, Alt+P, Format *7z*, Passwort zweimal eingeben
-→ `Steuer-2025.7z`; ohne Passwort sieht man nicht einmal die Dateinamen. Soll der Empfänger mit dem
-Windows-Explorer entpacken, besser kein verschlüsseltes ZIP wählen: AES-256 kann der Explorer nicht,
-7-Zip oder WinRAR schon.
+**Send something confidential:** mark the folder `taxes-2025`, Alt+P, format *7z*, enter the password
+twice → `taxes-2025.7z`; without the password you cannot even see the file names. If the recipient is
+going to extract it with Windows Explorer, better not choose an encrypted ZIP: Explorer cannot handle
+AES-256, 7-Zip or WinRAR can.
 
-**Download entpacken:** Links `~/Downloads` mit `programm-1.2.tar.gz`, rechts das Zielverzeichnis öffnen,
-Archiv markieren, Alt+E → Ziel ist schon die rechte Ansicht; *In das neue Verzeichnis „programm-1.2“ entpacken*
-ist nur angehakt, wenn das Archiv nicht ohnehin genau ein Verzeichnis enthält.
+**Extract a download:** open `~/Downloads` with `program-1.2.tar.gz` on the left and the destination
+folder on the right, mark the archive, Alt+E → the destination is already the right pane; *Extract into
+the new folder “program-1.2”* is only checked if the archive does not contain exactly one folder anyway.
 
-**Einzelne Datei aus einem Archiv holen:** Enter auf das Archiv, Datei markieren, *Entpacken …* – oder per
-Doppelklick nur ansehen (wird dazu in ein temporäres Verzeichnis entpackt; Änderungen daran landen nicht im
-Archiv).
+**Get a single file out of an archive:** Enter on the archive, mark the file, *Extract …* – or just view
+it with a double-click (it is extracted to a temporary folder for that; changes to it do not end up in
+the archive).
 
-**Archiv ergänzen:** Archivfenster öffnen und Dateien aus einer Ansicht auf das Zielverzeichnis im Baum ziehen
-– gleichnamige Einträge werden ersetzt. Bei ZIP und TAR wird dabei das ganze Archiv neu geschrieben (in eine
-temporäre Datei, das alte wird erst am Ende ersetzt).
+**Add to an archive:** open the archive window and drag files from a pane onto the destination folder in
+the tree – entries with the same name are replaced. With ZIP and TAR the whole archive is rewritten (into
+a temporary file; the old one is only replaced at the end).
 
-**Mehrere Archive auf einmal:** alle markieren, Alt+E → jedes landet in einem eigenen Verzeichnis im Ziel.
+**Several archives at once:** mark them all, Alt+E → each one ends up in its own folder in the
+destination.
 
-Tastenkürzel: Alt+F5 belegt Cinnamon selbst (Fenster wiederherstellen), deshalb gibt es zusätzlich Alt+P
-und Alt+E.
+Shortcuts: Cinnamon uses Alt+F5 itself (restore window), that is why there are Alt+P and Alt+E as well.
 
 ## Installation
 
-Voraussetzung ist Python 3.9 oder neuer.
+Requires Python 3.9 or newer.
 
 ```bash
 git clone https://github.com/martinschweikert17/MHSFileManager.git
@@ -816,81 +805,81 @@ python -m venv .venv
 # Linux:   source .venv/bin/activate
 # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python main.py            # oder: python -m mhsfm
+python main.py            # or: python -m mhsfm
 ```
 
-Optional lassen sich Startverzeichnisse übergeben: `python main.py /pfad/links /pfad/rechts`
+Start folders can be passed optionally: `python main.py /path/left /path/right`
 
-### Startmenü-Eintrag und Standard-Dateimanager
+### Start menu entry and default file manager
 
-*Optionen → Startmenü-Eintrag*:
+*Options → Start menu entry*:
 
-- *Anlegen / aktualisieren*: Eintrag im Anwendungsmenü (Linux: unter *Zubehör*, Windows: im Startmenü).
-  Er startet das, was gerade läuft: die Programmdatei bzw. – aus dem Quellcode gestartet – Python mit
-  `main.py`. *Entfernen* nimmt ihn wieder heraus.
-- *Als Standard-Dateimanager festlegen* (Linux): Verzeichnisse öffnen sich dann in MHSFileManager, z.B. vom
-  Schreibtisch, über „Ordner öffnen“ im Browser-Download oder mit `xdg-open ~/Dokumente`. Der bisherige
-  Standard (unter Cinnamon `nemo.desktop`) wird gemerkt, *Standard-Dateimanager zurücksetzen auf …*
-  stellt ihn wieder her. Das entspricht *Systemeinstellungen → Bevorzugte Anwendungen → Dateimanager*.
-  Unter Windows lässt sich der Explorer nicht ersetzen.
+- *Create / update*: entry in the application menu (Linux: under *Accessories*, Windows: in the start
+  menu). It starts what is currently running: the executable or – when started from source – Python with
+  `main.py`. *Remove* takes it out again.
+- *Set as default file manager* (Linux): folders then open in MHSFileManager, e.g. from the desktop, via
+  “Open folder” in a browser download or with `xdg-open ~/Documents`. The previous default (on Cinnamon
+  `nemo.desktop`) is remembered, *Reset default file manager to …* restores it. This corresponds to
+  *System Settings → Preferred Applications → File manager*. On Windows, Explorer cannot be replaced.
 
-Installieren mit einem Befehl – bauen, nach `~/bin/MHSFileManager` kopieren (auch während die alte Version
-läuft) und den Startmenü-Eintrag darauf zeigen lassen:
+Installing with one command – build, copy to `~/bin/MHSFileManager` (also while the old version is
+running) and let the start menu entry point to it:
 
 ```bash
 python build.py --install
-~/bin/MHSFileManager --set-default      # einmalig: Standard-Dateimanager
+~/bin/MHSFileManager --set-default      # once: default file manager
 ```
 
-Ein schon gesetzter Standard bleibt bei späteren `--install` bestehen. Weitere Schalter ohne Fenster:
+A default that is already set stays with later `--install` runs. More switches without a window:
 
 ```bash
-~/bin/MHSFileManager --install-desktop     # nur den Startmenü-Eintrag anlegen/aktualisieren
-~/bin/MHSFileManager --unset-default       # vorherigen Standard-Dateimanager wiederherstellen
-~/bin/MHSFileManager --uninstall-desktop   # Eintrag entfernen (stellt ggf. den vorherigen Standard her)
-xdg-mime query default inode/directory     # nachsehen, wer Standard ist
+~/bin/MHSFileManager --install-desktop     # only create/update the start menu entry
+~/bin/MHSFileManager --unset-default       # restore the previous default file manager
+~/bin/MHSFileManager --uninstall-desktop   # remove the entry (restores the previous default if needed)
+xdg-mime query default inode/directory     # check who is the default
 ```
 
-Unter Linux entstehen `~/.local/share/applications/MHSFileManager.desktop` und das Symbol in
-`~/.local/share/icons/hicolor/<Größe>/apps/`; der Standard steht in `~/.config/mimeapps.list`. Unter
-Windows installiert `--install` nach `%LOCALAPPDATA%\Programs\MHSFileManager\` und legt
-`MHSFileManager.lnk` im Startmenü-Ordner des Benutzers an.
+On Linux this creates `~/.local/share/applications/MHSFileManager.desktop` and the icon in
+`~/.local/share/icons/hicolor/<size>/apps/`; the default is in `~/.config/mimeapps.list`. On Windows,
+`--install` installs to `%LOCALAPPDATA%\Programs\MHSFileManager\` and creates `MHSFileManager.lnk` in the
+user's start menu folder.
 
-### Programmdatei bauen
+### Building the executable
 
 ```bash
 pip install -r requirements-dev.txt
-python build.py           # eine Datei: dist/MHSFileManager bzw. dist\MHSFileManager.exe
-python build.py --dir     # Verzeichnis dist/MHSFileManager/ (startet schneller)
-python build.py --install # bauen, nach ~/bin kopieren, Startmenü-Eintrag aktualisieren
-python build.py --dir --package  # nur Windows: dazu ZIP und Installer (braucht Inno Setup 6)
+python build.py           # a single file: dist/MHSFileManager or dist\MHSFileManager.exe
+python build.py --dir     # folder dist/MHSFileManager/ (starts faster)
+python build.py --install # build, copy to ~/bin, update the start menu entry
+python build.py --dir --package  # Windows only: plus ZIP and installer (needs Inno Setup 6)
 ```
 
-*Hilfe → Über* zeigt Version, Autor, Kontaktadresse und den Link zum GitHub-Projekt. Die Version besteht
-aus Versionsnummer und Git-Commit, z.B. `0.1 (6fff446)`. Ein `-dirty` dahinter heißt: Beim Start bzw. Bauen
-gab es noch nicht committete Änderungen. Für eine saubere Programmdatei also erst committen, dann bauen.
+*Help → About* shows version, author, contact address and the link to the GitHub project. The version
+consists of the version number and the Git commit, e.g. `0.1 (6fff446)`. A `-dirty` after it means:
+there were uncommitted changes at start or build time. For a clean executable, commit first, then build.
 
-In PyCharm gibt es dafür die Run-Configuration **Build Binary**. Sie benutzt den Projekt-Interpreter,
-der deshalb auf `.venv` eingestellt sein muss. PyInstaller baut immer für das laufende System, eine
-Windows-`.exe` also unter Windows bauen – oder von GitHub bauen lassen:
+In PyCharm there is the run configuration **Build Binary** for this. It uses the project interpreter,
+which therefore has to be set to `.venv`. PyInstaller always builds for the running system, so build a
+Windows `.exe` on Windows – or let GitHub build it:
 
-### Windows-Programmdatei von GitHub bauen lassen
+### Letting GitHub build the Windows executable
 
-Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rechner von GitHub:
+The workflow `.github/workflows/windows-build.yml` runs on a Windows machine at GitHub:
 
-1. Funktionstest `ci/smoke_test.py`: Hauptfenster ohne Bildschirm, alle Archivformate und -stufen,
-   Verschlüsselung (7-Zip ist dort installiert), unzulässige Dateinamen, Schlüsselbund
-   (Anmeldeinformationsverwaltung) und die Windows-Netzwerkfunktionen. Für den Netzwerktest wird eine
-   Freigabe auf dem Testrechner selbst angelegt, verbunden, gelesen und wieder getrennt.
-2. PyInstaller wird mit **selbst übersetztem Bootloader** neu installiert (siehe unten).
-3. `python build.py --dir --package` → Programmverzeichnis `dist\MHSFileManager\`, daraus
-   `MHSFileManager-<Version>-windows.zip` und mit Inno Setup `MHSFileManager-<Version>-setup.exe`
-4. Starttest: Die `.exe` wird gestartet und muss sich nach 5 s von selbst sauber beenden
-   (Umgebungsvariable `MHSFM_QUIT_AFTER=5000`). Ein Fehlerdialog beim Start fällt so auf. Geprüft werden
-   auch die Versionsangaben der `.exe`.
-   Das geschieht zweimal (erster Start, zweiter Start mit warmem Dateicache). Dabei protokolliert das
-   Programm, wann es welchen Schritt erreicht (Umgebungsvariable `MHSFM_TIMING` = Datei, `MHSFM_T0` =
-   Startzeitpunkt). Ergebnis eines Laufs auf GitHub (erster Start):
+1. Translation check `ci/i18n_check.py`: every text has an English translation with the same
+   placeholders.
+2. Functional test `ci/smoke_test.py`: main window without a screen, all archive formats and levels,
+   encryption (7-Zip is installed there), invalid file names, keyring (Credential Manager) and the
+   Windows network functions. For the network test, a share is created on the test machine itself,
+   connected, read and disconnected again.
+3. PyInstaller is reinstalled with a **self-compiled bootloader** (see below).
+4. `python build.py --dir --package` → program folder `dist\MHSFileManager\`, from it
+   `MHSFileManager-<version>-windows.zip` and with Inno Setup `MHSFileManager-<version>-setup.exe`
+5. Start test: the `.exe` is started and must exit cleanly by itself after 5 s (environment variable
+   `MHSFM_QUIT_AFTER=5000`). An error dialog at start is noticed this way. The version information of
+   the `.exe` is checked as well. This happens twice (first start, second start with a warm file cache).
+   The program logs when it reaches which step (environment variable `MHSFM_TIMING` = file, `MHSFM_T0` =
+   start time). Result of a run on GitHub (first start; the step names are internal and German):
 
    ```
       0.48 s  main() erreicht (Python und Module geladen)
@@ -900,270 +889,276 @@ Der Workflow `.github/workflows/windows-build.yml` läuft auf einem Windows-Rech
       3.59 s  Fenster angezeigt, Sanduhr aus
    ```
 
-   Beim zweiten Start steht das Fenster nach 1,2 s.
+   At the second start the window is up after 1.2 s.
 
-   Bis das Fenster steht, zeigt der Mauszeiger eine Sanduhr.
-5. Installer-Test: still installieren, das installierte Programm starten, wieder deinstallieren;
-   Programmverzeichnis und Startmenü-Eintrag müssen danach weg sein.
+   Until the window is up, the mouse pointer shows an hourglass.
+6. Installer test: install silently, start the installed program, uninstall again; program folder and
+   start menu entry must be gone afterwards.
 
-Jedes Release enthält den Installer zweimal: mit Versionsnummer und als `MHSFileManager-setup.exe`. Der
-zweite Name bleibt immer gleich, so führt ein fester Link stets zum neuesten Installer:
-`https://github.com/<Benutzer>/MHSFileManager/releases/latest/download/MHSFileManager-setup.exe`
-(die Release-Seite der neuesten Version: `…/releases/latest`).
+Every release contains the installer twice: with version number and as `MHSFileManager-setup.exe`. The
+second name always stays the same, so a fixed link always leads to the latest installer:
+`https://github.com/<user>/MHSFileManager/releases/latest/download/MHSFileManager-setup.exe`
+(the release page of the latest version: `…/releases/latest`).
 
-**Installer** (`…-setup.exe`): installiert ohne Administratorrechte nach
-`%LOCALAPPDATA%\Programs\MHSFileManager` (wahlweise für alle Benutzer nach *Programme*), legt den
-Startmenü-Eintrag an, auf Wunsch ein Desktop-Symbol, und trägt sich unter *Einstellungen → Apps* zum
-Deinstallieren ein. Eine neuere Version einfach darüber installieren. **ZIP**: dasselbe Programmverzeichnis
-zum Auspacken an beliebiger Stelle, ohne Installation (Startmenü-Eintrag dann über *Optionen →
-Startmenü-Eintrag*).
+**Installer** (`…-setup.exe`): installs without administrator rights to
+`%LOCALAPPDATA%\Programs\MHSFileManager` (optionally for all users to *Program Files*), creates the start
+menu entry, optionally a desktop icon, and registers itself under *Settings → Apps* for uninstalling. Its
+language follows Windows (German or English). To update, just install a newer version over it. **ZIP**:
+the same program folder to unpack anywhere, without installation (start menu entry then via
+*Options → Start menu entry*).
 
-**Weniger Fehlalarme von Virenscannern** (z.B. Trend Micro, das unbekannte Programme gern als verdächtig
-einstuft):
+**Fewer false alarms from virus scanners** (e.g. Trend Micro, which likes to classify unknown programs as
+suspicious):
 
-| Maßnahme | Warum |
+| Measure | Why |
 |---|---|
-| Selbst übersetzter PyInstaller-Bootloader | Der mitgelieferte steckt auch in Schadprogrammen und ist in Erkennungsmustern |
-| Programmverzeichnis statt Einzeldatei | Die Einzeldatei entpackt sich bei jedem Start in ein temporäres Verzeichnis, ein typisches Verhalten von Schadsoftware |
-| Versionsangaben in der `.exe` (Hersteller, Produkt, Version) | Programme ohne Angaben wirken anonym |
-| Kein UPX | Gepackte Programme gelten als besonders verdächtig |
+| Self-compiled PyInstaller bootloader | The supplied one is also found in malware and is in detection patterns |
+| Program folder instead of a single file | The single file unpacks itself into a temporary folder at every start, a typical behavior of malware |
+| Version information in the `.exe` (company, product, version) | Programs without information look anonymous |
+| No UPX | Packed programs are considered particularly suspicious |
 
-Ganz verschwinden die Warnungen erst mit einer digitalen Signatur (z.B. kostenlos für Open-Source-Projekte
-über die SignPath Foundation). Bis dahin: Programmverzeichnis im Virenscanner als Ausnahme eintragen oder die
-Datei beim Hersteller als Fehlalarm melden.
+The warnings only disappear completely with a digital signature (e.g. free for open source projects via
+the SignPath Foundation). Until then: add the program folder as an exception in the virus scanner or
+report the file to the vendor as a false alarm.
 
-Wann er läuft und wo die Dateien landen:
+When it runs and where the files end up:
 
-| Auslöser | Ergebnis |
+| Trigger | Result |
 |---|---|
-| Push auf `main` (nicht bei reinen README-Änderungen), Pull Request | *Actions* → Lauf anklicken → unten unter *Artifacts* `MHSFileManager-windows-<commit>` (Installer, ZIP und `licenses/`, 30 Tage) |
-| von Hand: *Actions → Windows-Build → Run workflow* | wie oben |
-| Tag `v…` pushen | zusätzlich ein Release mit Installer, ZIP und den Lizenztexten unter *Releases* |
+| Push to `main` (not for README-only changes), pull request | *Actions* → click the run → at the bottom under *Artifacts* `MHSFileManager-windows-<commit>` (installer, ZIP and `licenses/`, 30 days) |
+| by hand: *Actions → Windows-Build → Run workflow* | as above |
+| push a tag `v…` | additionally a release with installer, ZIP and the license texts under *Releases* |
 
-Beispiel Release:
+Example release:
 
 ```bash
 git tag v0.10
 git push origin v0.10
 ```
 
-Den Funktionstest kann man auch lokal laufen lassen (`python ci/smoke_test.py`). Er benutzt eigene
-Einstellungen und verändert die echten nicht.
+The functional test can also be run locally (`python ci/smoke_test.py`). It uses its own settings and
+does not change the real ones. It always runs in German (`MHSFM_LANG=de`), even on GitHub's English
+Windows.
 
 ## Windows
 
-Das Programm läuft auch unter Windows (Programmdatei mit `python build.py` unter Windows bauen). Unterschiede:
+The program also runs on Windows (build the executable with `python build.py` on Windows). Differences:
 
-| Bereich | Linux | Windows |
+| Area | Linux | Windows |
 |---|---|---|
-| Netzwerk: SMB (z.B. Synology) | über gvfs | über die Windows-API (wie „Netzlaufwerk verbinden“, ohne Laufwerksbuchstaben) |
-| Netzwerk: WebDAV | über gvfs | über den Windows-Dienst „WebClient“ |
-| Netzwerk: SFTP | über gvfs | über SSHFS-Win (kostenlos, mit WinFsp installieren) |
-| Netzwerk: FTP, FTPS, NFS | über gvfs | nicht verfügbar (Windows kann sie nicht selbst einbinden) |
-| Netzwerk: SSH (Terminal) | `ssh` im externen Terminal | OpenSSH-Client von Windows in Windows Terminal bzw. `cmd` |
-| Passwörter | GNOME-Schlüsselbund / KWallet | Windows-Anmeldeinformationsverwaltung |
-| Eigenschaften | Zugriffsrechte wie `chmod` | Attribut „Schreibgeschützt“ |
-| Archive 7z/RAR/ISO | Paket `p7zip-full` | 7-Zip installieren (wird unter `C:\Program Files\7-Zip` gefunden) |
-| Programme starten (Doppelklick) | ELF-Dateien und Skripte (mit Rückfrage) | übernimmt Windows (`.exe`, `.bat` …) |
-| Externes Terminal (F9) | konsole, gnome-terminal … | Windows Terminal, sonst `cmd` |
-| Versteckte Dateien | Punkt am Anfang | Attribut „versteckt“; Punkt-Dateien einstellbar |
-| Markierte vergleichen | `diff -u` (einstellbar) | eingebauter Vergleich, oder z.B. WinMerge eintragen |
+| Network: SMB (e.g. Synology) | via gvfs | via the Windows API (like “Map network drive”, without a drive letter) |
+| Network: WebDAV | via gvfs | via the Windows service “WebClient” |
+| Network: SFTP | via gvfs | via SSHFS-Win (free, install with WinFsp) |
+| Network: FTP, FTPS, NFS | via gvfs | not available (Windows cannot mount them itself) |
+| Network: SSH (terminal) | `ssh` in the external terminal | Windows OpenSSH client in Windows Terminal or `cmd` |
+| Passwords | GNOME Keyring / KWallet | Windows Credential Manager |
+| Properties | permissions like `chmod` | “Read-only” attribute |
+| Archives 7z/RAR/ISO | package `p7zip-full` | install 7-Zip (found under `C:\Program Files\7-Zip`) |
+| Starting programs (double-click) | ELF files and scripts (with confirmation) | handled by Windows (`.exe`, `.bat` …) |
+| External terminal (F9) | konsole, gnome-terminal … | Windows Terminal, otherwise `cmd` |
+| Hidden files | dot at the start | “hidden” attribute; dot files configurable |
+| Compare marked | `diff -u` (configurable) | built-in comparison, or enter e.g. WinMerge |
 
-**Beispiel: Synology unter Windows.** *Netzwerk → Verbindungen … → Neu*, Art *SMB*, Server `diskstation`,
-Freigabe `home` (oder leer lassen und *Freigaben abrufen …*), Benutzer `martin`, Passwort im Schlüsselbund
-speichern → Adresse `\\diskstation\home`. Die Ansicht zeigt danach den UNC-Pfad; in den Explorer kopieren
-lässt er sich mit Strg+Shift+C.
+**Example: Synology on Windows.** *Network → Connections … → New*, type *SMB*, server `diskstation`, share
+`home` (or leave it empty and *Fetch shares …*), user `<user>`, save the password in the keyring →
+address `\\diskstation\home`. The pane then shows the UNC path; it can be copied into Explorer with
+Ctrl+Shift+C.
 
-- **Ohne Benutzer** meldet sich Windows mit dem eigenen Konto an (passt, wenn auf dem NAS derselbe Benutzer
-  mit demselben Passwort existiert).
-- **„Es besteht schon eine Verbindung mit anderen Anmeldedaten“**: Windows erlaubt je Server nur eine
-  Anmeldung. Die andere Verbindung erst trennen, z.B. im Explorer oder mit `net use \\diskstation\home /delete`.
-- **Freigaben ohne Verbindung**: SMB-Pfade lassen sich auch direkt in die Pfadzeile tippen,
-  z.B. `\\diskstation\photo` – dann mit der Anmeldung des Windows-Kontos.
-- **WebDAV (z.B. Nextcloud)**: Art *WebDAV über HTTPS*, Server `cloud.example.com`, Pfad
-  `remote.php/dav/files/BENUTZER` → Adresse `\\cloud.example.com@SSL\DavWWWRoot\remote.php\dav\files\BENUTZER`.
-  Der Dienst „WebClient“ muss laufen; Windows begrenzt WebDAV-Dateien ab Werk auf 50 MB.
-- **SFTP zum Webserver** geht über das kostenlose [SSHFS-Win](https://github.com/winfsp/sshfs-win), das
-  SFTP-Server wie ein Netzlaufwerk einbindet. Es braucht [WinFsp](https://winfsp.dev/rel/); beides lässt
-  sich auch in der Eingabeaufforderung installieren:
+- **Without a user**, Windows logs in with your own account (fits if the same user with the same password
+  exists on the NAS).
+- **“There is already a connection with different credentials”**: Windows allows only one login per
+  server. Disconnect the other connection first, e.g. in Explorer or with
+  `net use \\diskstation\home /delete`.
+- **Shares without a connection**: SMB paths can also be typed directly into the path bar, e.g.
+  `\\diskstation\photo` – then with the login of the Windows account.
+- **WebDAV (e.g. Nextcloud)**: type *WebDAV over HTTPS*, server `cloud.example.com`, path
+  `remote.php/dav/files/USER` → address `\\cloud.example.com@SSL\DavWWWRoot\remote.php\dav\files\USER`.
+  The service “WebClient” must be running; by default Windows limits WebDAV files to 50 MB.
+- **SFTP to a web server** works via the free [SSHFS-Win](https://github.com/winfsp/sshfs-win), which
+  mounts SFTP servers like a network drive. It needs [WinFsp](https://winfsp.dev/rel/); both can also be
+  installed in the command prompt:
 
   ```
   winget install -e --id WinFsp.WinFsp
   winget install -e --id SSHFS-Win.SSHFS-Win
   ```
 
-  Dann wie unter Linux: Art *SFTP*, Server `<server>`, Port `2222`, Benutzer `<user>`, Pfad z.B. `htdocs`
-  → Adresse `\\sshfs.r\<user>@<server>!2222\htdocs`. Der Pfad gilt ab der Wurzel `/` des Servers
-  (`sshfs.r`), wie unter Linux; ein Benutzer ist nötig. Verbunden wird wie bei SMB, ohne
-  Laufwerksbuchstaben, das Passwort kommt auf Wunsch in die Windows-Anmeldeinformationsverwaltung. Ist
-  SSHFS-Win nicht installiert, sagt der Dateimanager beim Verbinden, wo es es gibt.
-- **Archive**: Dateinamen mit unter Windows unzulässigen Zeichen (`: ? * " < > |`) werden beim Entpacken mit
-  `_` geschrieben.
+  Then as on Linux: type *SFTP*, server `<server>`, port `2222`, user `<user>`, path e.g. `htdocs`
+  → address `\\sshfs.r\<user>@<server>!2222\htdocs`. The path starts at the root `/` of the server
+  (`sshfs.r`), as on Linux; a user is required. Connecting works as with SMB, without a drive letter, and
+  the password optionally goes into the Windows Credential Manager. If SSHFS-Win is not installed, the
+  file manager says where to get it when connecting.
+- **Archives**: file names with characters not allowed on Windows (`: ? * " < > |`) are written with `_`
+  when extracting.
 
-## Tastenkürzel
+## Keyboard shortcuts
 
-| Taste | Funktion |
+| Key | Function |
 |---|---|
-| Tab | zwischen den Dateiansichten wechseln |
-| Enter / Doppelklick | öffnen (Verzeichnis betreten, Archiv im Archivfenster, sonst Datei mit Standardprogramm) |
-| Backspace, Alt+↑ | übergeordnetes Verzeichnis |
-| Alt+← / Alt+→ | zurück / vor |
-| Alt+Pos1 | Home-Verzeichnis |
-| Strg+L, Klick hinter den Pfad | Pfad bearbeiten |
-| Klick auf einen Teil des Pfads | in dieses Verzeichnis wechseln |
-| Strg+F1 / F2 / F3 / F4 | Darstellung Details / Lang / Kurz / Kacheln |
-| Strg+H | versteckte Dateien ein/aus |
-| F5 / F6 | ins andere Fenster kopieren / verschieben |
-| Strg+C / Strg+X / Strg+V | Zwischenablage |
-| F2 (auch Shift+F2) | umbenennen; sind mehrere markiert, alle gemeinsam (*Markierte umbenennen*) |
-| Alt+Enter | Eigenschaften |
-| Alt+P (Alt+F5) | Archiv aus der Auswahl erstellen |
-| Alt+E (Alt+F9) | Archiv entpacken |
-| F3 | interner Viewer |
-| F4 | bearbeiten (Editor einstellbar, sonst System-Standard) |
-| F7 | neues Verzeichnis |
-| Entf, F8 / Alt+Entf | Papierkorb / endgültig löschen |
-| Strg+Shift+N / C / P | Kopiere Name / Name mit Pfad / Pfad |
-| Strg+D | Favoriten-Auswahl (dort 1…9), darunter Verzeichnispaare (dort a, b, c …) |
-| Strg+1…9 | Favoriten direkt öffnen |
-| F9 | externes Terminal |
-| Shift+F9, Shift+Klick auf *F9 Terminal* | Terminal mit Claude Code (`claude`, einstellbar) |
-| F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
-| Strg+Shift+A | alle Markierungen löschen |
-| Strg+Shift+D | markierte Einträge duplizieren |
-| Strg+Z | Beschreibung bearbeiten |
-| Strg+Shift+O | Ausgabebereich ein/aus |
-| Strg+B | Baumansicht ein/aus |
-| Alt+F7 | Dateien suchen |
-| Strg+F | Favoritenleiste ein/aus |
-| Strg+U | Ansichten tauschen |
-| Strg+Shift+L | Dateilisten untereinander / nebeneinander |
-| Strg+Shift+F | Verzeichnispaar-Auswahl (dort 1…9) |
-| Strg+= | gleiches Verzeichnis im anderen Fenster |
-| Strg+R | aktualisieren |
-| Strg+, | Einstellungen |
+| Tab | switch between the file panes |
+| Enter / double-click | open (enter folder, archive in the archive window, otherwise file with the default program) |
+| Backspace, Alt+↑ | parent folder |
+| Alt+← / Alt+→ | back / forward |
+| Alt+Home | home folder |
+| Ctrl+L, click after the path | edit path |
+| Click on a part of the path | go to that folder |
+| Ctrl+F1 / F2 / F3 / F4 | display Details / Long / Brief / Tiles |
+| Ctrl+H | hidden files on/off |
+| F5 / F6 | copy / move to the other pane |
+| Ctrl+C / Ctrl+X / Ctrl+V | clipboard |
+| F2 (also Shift+F2) | rename; if several are marked, all together (*Rename marked*) |
+| Alt+Enter | properties |
+| Alt+P (Alt+F5) | create archive from the selection |
+| Alt+E (Alt+F9) | extract archive |
+| F3 | internal viewer |
+| F4 | edit (editor configurable, otherwise system default) |
+| F7 | new folder |
+| Del, F8 / Alt+Del | trash / delete permanently |
+| Ctrl+Shift+N / C / P | copy name / name with path / path |
+| Ctrl+D | favorites menu (1…9 there), folder pairs below (a, b, c … there) |
+| Ctrl+1…9 | open favorites directly |
+| F9 | external terminal |
+| Shift+F9, Shift+click on *F9 Terminal* | terminal with Claude Code (`claude`, configurable) |
+| F12 | shell pane on/off (if enabled in the settings) |
+| Ctrl+Shift+A | clear all marks |
+| Ctrl+Shift+D | duplicate marked entries |
+| Ctrl+Z | edit description |
+| Ctrl+Shift+O | output pane on/off |
+| Ctrl+B | tree view on/off |
+| Alt+F7 | find files |
+| Ctrl+F | favorites bar on/off |
+| Ctrl+U | swap panes |
+| Ctrl+Shift+L | file lists stacked / side by side |
+| Ctrl+Shift+F | folder pair menu (1…9 there) |
+| Ctrl+= | same folder in the other pane |
+| Ctrl+R | refresh |
+| Ctrl+, | settings |
 
-## Hinweise
+## Notes
 
-- **Shellfenster:** Jeder Befehl läuft über die System-Shell (`$SHELL -c …` bzw. `cmd /c …`).
-  Normale Befehle funktionieren gut. Interaktive Vollbildprogramme (vim, top, less …) brauchen ein
-  echtes Terminal, dafür gibt es F9. Solange ein Befehl läuft, gehen Eingaben an dessen
-  Standardeingabe. Strg+C oder „Stopp“ bricht ihn ab.
-- **Externes Terminal:** wird automatisch gesucht (Windows Terminal/cmd, unter Linux z.B. konsole,
-  gnome-terminal, xfce4-terminal, xterm). Unter *Optionen → Einstellungen → Programme* lässt sich
-  ein eigener Befehl eintragen, z.B. `konsole --workdir {path}`. Für Shift+F9 setzt `{cmd}` den Befehl
-  ein, der im Terminal laufen soll, z.B. `konsole --workdir {path} -e {cmd}` (bei F9 steht dort die normale
-  Shell). Fehlt `{cmd}`, hängt Shift+F9 den passenden Schalter selbst an (`-e`, `-x` oder `--`, je nach
-  Terminal). Unter Linux läuft der Befehl in einer interaktiven Shell (`$SHELL -ic …`), damit
-  PATH-Ergänzungen aus `~/.bashrc` wie `~/.local/bin` gelten.
-- **Umgebung gestarteter Programme:** Die Programmdatei (PyInstaller) setzt beim Start für sich selbst
-  `_PYI_*`-Variablen und unter Linux `LD_LIBRARY_PATH` auf ihr Programmverzeichnis (`/tmp/_MEI…`).
-  MHSFileManager entfernt sie gleich wieder bzw. stellt `LD_LIBRARY_PATH` wie vorher her, damit Terminal,
-  Shellfenster, „Öffnen mit“ usw. nichts davon erben. Sonst würden andere Programme Bibliotheken aus dem
-  Paket laden, und ein in so einem Terminal gestarteter MHSFileManager bräche nach Ende der alten
-  Instanz ab mit `Failed to load Python shared library '/tmp/_MEI…/libpython3.10.so.1.0'`. Ein Terminal,
-  das noch von einer älteren Version geöffnet wurde, hat die Variablen weiterhin. Dort hilft:
+- **Shell pane:** every command runs via the system shell (`$SHELL -c …` or `cmd /c …`). Normal commands
+  work well. Interactive full-screen programs (vim, top, less …) need a real terminal, that is what F9 is
+  for. While a command is running, input goes to its standard input. Ctrl+C or “Stop” aborts it.
+- **External terminal:** found automatically (Windows Terminal/cmd, on Linux e.g. konsole,
+  gnome-terminal, xfce4-terminal, xterm). Under *Options → Settings → Programs* a custom command can be
+  entered, e.g. `konsole --workdir {path}`. For Shift+F9, `{cmd}` inserts the command that should run in
+  the terminal, e.g. `konsole --workdir {path} -e {cmd}` (with F9 it is the normal shell). If `{cmd}` is
+  missing, Shift+F9 appends the right switch itself (`-e`, `-x` or `--`, depending on the terminal). On
+  Linux the command runs in an interactive shell (`$SHELL -ic …`), so that PATH additions from
+  `~/.bashrc` like `~/.local/bin` apply.
+- **Environment of started programs:** at start, the executable (PyInstaller) sets `_PYI_*` variables
+  for itself and, on Linux, `LD_LIBRARY_PATH` to its program folder (`/tmp/_MEI…`). MHSFileManager
+  removes them right away or restores `LD_LIBRARY_PATH` to what it was, so that terminal, shell pane,
+  “Open with” etc. do not inherit any of it. Otherwise other programs would load libraries from the
+  package, and an MHSFileManager started in such a terminal would abort after the old instance ended with
+  `Failed to load Python shared library '/tmp/_MEI…/libpython3.10.so.1.0'`. A terminal opened by an older
+  version still has the variables. There this helps:
 
   ```bash
-  env | grep -E '^_PYI|^LD_LIBRARY_PATH'      # nachsehen
-  unset ${!_PYI_*} LD_LIBRARY_PATH            # entfernen (bash)
+  env | grep -E '^_PYI|^LD_LIBRARY_PATH'      # check
+  unset ${!_PYI_*} LD_LIBRARY_PATH            # remove (bash)
   ```
 
-- **Befehle für „Öffnen mit“ und den Editor:** Platzhalter für die Datei ist `{file}`. Fehlt er,
-  wird der Dateipfad angehängt. Beispiel: `kate {file}` oder `"C:\Program Files\Notepad++\notepad++.exe"`.
-- **Verknüpfen unter Windows:** Symbolische Links brauchen dort Administratorrechte oder den
-  Entwicklermodus. Für Verzeichnisse wird ersatzweise eine Junction angelegt.
-- **Viewer:** Bei Textdateien werden höchstens 32 MB geladen, in der Hex-Ansicht höchstens die ersten 2 MB.
-- **Sehr große Verzeichnisse** (getestet mit 50 000 Dateien): Einlesen samt Sortieren dauert etwa 3 Sekunden
-  (ein Verzeichnis mit 2000 Dateien gut 0,1 Sekunden). Die rein lexikalische Sortierung vergleicht in Python;
-  Qts eigene, schnellere Sortierung bewertet Zahlen (`Bild2` vor `Bild10`) und lässt sich nicht umstellen.
-  Cursor bewegen und *Alles markieren* gehen ohne Verzögerung. Kopieren bzw. Löschen aller 50 000 Dateien
-  dauerte vor der Umstellung etwa 7 bzw. 4 Sekunden. Dabei kann die Ansicht kurz stehen, während die vielen
-  geänderten Zeilen einsortiert werden. Auf Netzlaufwerken ist das Einlesen deutlich langsamer,
-  weil jeder Eintrag über das Netz abgefragt wird.
-- **Einstellungen** (Favoriten, Fenstergröße, Verzeichnisse, Erscheinungsbild) werden per
-  `QSettings` gespeichert, unter Linux in `~/.config/MHSFileManager/`, unter Windows in der
-  Registry.
+- **Commands for “Open with” and the editor:** the placeholder for the file is `{file}`. If it is
+  missing, the file path is appended. Example: `kate {file}` or
+  `"C:\Program Files\Notepad++\notepad++.exe"`.
+- **Linking on Windows:** symbolic links need administrator rights or developer mode there. For folders
+  a junction is created instead.
+- **Viewer:** for text files at most 32 MB are loaded, in the hex view at most the first 2 MB.
+- **Very large folders** (tested with 50,000 files): reading including sorting takes about 3 seconds (a
+  folder with 2000 files a good 0.1 seconds). The purely lexical sorting compares in Python; Qt's own,
+  faster sorting evaluates numbers (`Image2` before `Image10`) and cannot be switched. Moving the cursor
+  and *Select all* work without delay. Copying or deleting all 50,000 files took about 7 or 4 seconds
+  before the change. The view may stall briefly while the many changed rows are sorted in. On network
+  drives reading is considerably slower, because every entry is queried over the network.
+- **Translations:** the texts in the source code are German and wrapped in `_()` or `ngettext()`;
+  `mhsfm/lang_en.py` maps them to the English ones. `python ci/i18n_check.py` checks that every text is
+  translated and the placeholders (`{name}`) match; `--missing` prints the missing ones as a template.
+  The GitHub build runs the check on every run.
+- **Settings** (favorites, window size, folders, appearance, language) are saved via `QSettings`, on
+  Linux in `~/.config/MHSFileManager/`, on Windows in the registry.
 
-## Bekanntes Problem: PySide6 6.12.0
+## Known problem: PySide6 6.12.0
 
-PySide6 **6.12.0** hat einen Fehler, der zu Abstürzen führt (`free(): invalid pointer`): Wird ein
-Python-Signal ausgelöst, während `QFileSystemModel` Änderungen im angezeigten Verzeichnis meldet,
-wird der Speicher beschädigt. Die Versionen 6.9, 6.10 und 6.11 sind nicht betroffen.
-`requirements.txt` beschränkt PySide6 deshalb auf `<6.12`. Wer schon 6.12 installiert hat:
+PySide6 **6.12.0** has a bug that leads to crashes (`free(): invalid pointer`): if a Python signal is
+emitted while `QFileSystemModel` reports changes in the displayed folder, memory gets corrupted. Versions
+6.9, 6.10 and 6.11 are not affected. `requirements.txt` therefore restricts PySide6 to `<6.12`. If you
+already have 6.12 installed:
 
 ```bash
 pip uninstall -y PySide6 PySide6_Addons PySide6_Essentials shiboken6
 pip install -r requirements.txt
 ```
 
-## Lizenz
+## License
 
-MHSFileManager ist freie Software unter der **MIT-Lizenz** (siehe [LICENSE](LICENSE)): Jeder darf das
-Programm und den Quellcode verwenden, kopieren, verändern, weitergeben und verkaufen, auch in eigenen
-(geschlossenen) Programmen. Einzige Bedingung: der Copyright- und Lizenzhinweis bleibt dabei. Gewährleistung
-gibt es keine.
+MHSFileManager is free software under the **MIT License** (see [LICENSE](LICENSE)): anyone may use, copy,
+modify, distribute and sell the program and the source code, also in their own (closed) programs. The
+only condition: the copyright and license notice stays with it. There is no warranty.
 
-Verwendete Software:
+Software used:
 
-| Teil | Lizenz | Hinweis |
+| Part | License | Note |
 |---|---|---|
-| Qt und Qt for Python (PySide6, Shiboken6) | LGPL-3.0 | unverändert benutzt; siehe [licenses/QT-NOTICE.txt](licenses/QT-NOTICE.txt) |
-| Python | PSF-Lizenz | steckt in der Programmdatei |
-| keyring und Abhängigkeiten | MIT / BSD / Apache-2.0 | |
-| PyInstaller (nur zum Bauen) | GPL-2.0+ mit Ausnahme | die Ausnahme erlaubt die Weitergabe gebauter Programme |
-| 7-Zip, gio, xdg-mime | eigene | nur aufgerufen, nicht mitgeliefert |
+| Qt and Qt for Python (PySide6, Shiboken6) | LGPL-3.0 | used unmodified; see [licenses/QT-NOTICE.txt](licenses/QT-NOTICE.txt) |
+| Python | PSF License | included in the executable |
+| keyring and dependencies | MIT / BSD / Apache-2.0 | |
+| PyInstaller (only for building) | GPL-2.0+ with exception | the exception allows distributing built programs |
+| 7-Zip, gio, xdg-mime | their own | only called, not included |
 
-Qt steht unter der LGPL-3.0. Wer eine Programmdatei weitergibt, muss deshalb den Lizenzhinweis mitgeben und
-das Austauschen von Qt ermöglichen. Beides ist erfüllt:
+Qt is under the LGPL-3.0. Anyone distributing an executable must therefore include the license notice
+and make it possible to replace Qt. Both are fulfilled:
 
-- **Hinweis:** Die Programmdatei enthält alle Lizenztexte. Man sieht sie unter *Hilfe → Lizenzen*
-  (Reiter: MHSFileManager, Qt/PySide6 mit LGPL-3.0, GPL-3.0, weitere Bibliotheken), dazu *Hilfe → Über Qt*.
-  `build.py` legt sie außerdem als Dateien nach `dist/licenses/`; der GitHub-Build hängt sie an Artefakt
-  und Release.
-- **Qt austauschen:** Der Quellcode ist vollständig öffentlich. Man kann mit beliebigem PySide6 direkt aus
-  dem Quellcode starten (`python main.py`) oder neu bauen (`python build.py`). Mit `python build.py --dir`
-  liegen die Qt-Bibliotheken als einzelne Dateien im Programmverzeichnis.
+- **Notice:** the executable contains all license texts. They can be seen under *Help → Licenses*
+  (tabs: MHSFileManager, Qt/PySide6 with LGPL-3.0, GPL-3.0, other libraries), plus *Help → About Qt*.
+  `build.py` also puts them as files into `dist/licenses/`; the GitHub build attaches them to the
+  artifact and the release.
+- **Replacing Qt:** the source code is completely public. You can start directly from source with any
+  PySide6 (`python main.py`) or rebuild (`python build.py`). With `python build.py --dir` the Qt libraries
+  are separate files in the program folder.
 
-Wer eine selbst gebaute Programmdatei weitergibt, legt einfach `dist/licenses/` dazu (oder verweist auf
-*Hilfe → Lizenzen*).
+If you distribute an executable you built yourself, just include `dist/licenses/` (or refer to
+*Help → Licenses*).
 
-## Projektstruktur
+## Project structure
 
 ```
-main.py              Startskript
-build.py             baut die Programmdatei (PyInstaller)
-ci/smoke_test.py     Funktionstest für die CI (Fenster, Archive, Schlüsselbund, Windows-Netzwerk)
-.github/workflows/windows-build.yml  baut und testet Windows-Installer und -ZIP auf GitHub
-packaging/windows/MHSFileManager.iss  Inno-Setup-Skript für den Windows-Installer
-mhsfm/app.py         Hauptfenster, Menüs, Aktionen, Favoriten
-mhsfm/panel.py       Dateiansicht, Pfadzeile, Verzeichnisbaum, Drag & Drop
-mhsfm/fileops.py     Kopieren/Verschieben/Löschen im Hintergrund, externes Terminal
-mhsfm/conflict.py    Rückfrage bei vorhandenem Ziel (Vorschau, ersetzen/behalten/überspringen)
-mhsfm/shell.py       eingebettetes Shellfenster
-mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
-mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
-mhsfm/licenses.py    Lizenztexte: eigene, Qt-Hinweis, mitgelieferte Bibliotheken (aus den Paketdaten)
-mhsfm/license_dialog.py  Hilfe → Lizenzen
-LICENSE              MIT-Lizenz
-licenses/            Qt-Hinweis (QT-NOTICE.txt), LGPL-3.0, GPL-3.0
-mhsfm/filetype.py    Dateityp aus dem Inhalt, Warnung bei unpassender Endung
-mhsfm/descriptions.py  Beschreibungen: Dateiattribut/NTFS-Datenstrom, descript.ion
-mhsfm/desktop_entry.py  Startmenü-Eintrag (Linux .desktop, Windows .lnk), Standard-Dateimanager
-mhsfm/multirename.py Markierte umbenennen: Dialog, Namensbildung, Umbenennen in zwei Schritten
-mhsfm/output.py      Ausgabebereich: Ausgaben gestarteter Programme und von Netzwerkverbindungen
-mhsfm/history.py     Verlauf
-mhsfm/properties.py  Eigenschaften-Dialog mit Zugriffsrechten
-mhsfm/remote.py      Netzwerkverbindungen: Linux über gio/gvfs, wählt unter Windows remote_win
-mhsfm/remote_win.py  Netzwerkverbindungen unter Windows (WNetAddConnection2, NetShareEnum)
-mhsfm/connections.py Dialog für Netzwerkverbindungen
-mhsfm/mounts.py      Dateisysteme aushängen (fusermount, udisksctl, umount), Systemdateisysteme sperren
-mhsfm/unmount_ui.py  Fenster „belegt“: Prozesse anzeigen, beenden, erneut aushängen
-mhsfm/archive.py     Archive: auflisten, entpacken, erzeugen, ändern (zipfile/tarfile, 7z)
-mhsfm/archive_ui.py  Archivfenster, Dialoge Entpacken/Erstellen, Hintergrund-Lauf mit Fortschritt
-mhsfm/qtutil.py      run_modal(): modale Dialoge/Menüs nach Gebrauch löschen
-mhsfm/childenv.py    Umgebung gestarteter Programme bereinigen (PyInstaller-Variablen)
-mhsfm/icon.py        Programmsymbol (wird zur Laufzeit gezeichnet)
-mhsfm/settings_dialog.py  Einstellungsdialog
-mhsfm/theme.py       Erscheinungsbild (System / FlatLaf Light / FlatLaf Dark)
+main.py              start script
+build.py             builds the executable (PyInstaller)
+ci/smoke_test.py     functional test for CI (window, archives, keyring, Windows network)
+ci/i18n_check.py     checks the translations: complete, same placeholders (--missing: template for missing ones)
+.github/workflows/windows-build.yml  builds and tests the Windows installer and ZIP on GitHub
+packaging/windows/MHSFileManager.iss  Inno Setup script for the Windows installer
+mhsfm/app.py         main window, menus, actions, favorites
+mhsfm/panel.py       file pane, path bar, folder tree, drag & drop
+mhsfm/fileops.py     copy/move/delete in the background, external terminal
+mhsfm/conflict.py    question for an existing destination (preview, replace/keep/skip)
+mhsfm/shell.py       embedded shell pane
+mhsfm/viewer.py      internal viewer (text/hex/image)
+mhsfm/openwith.py    open with: rules, desktop applications, starting commands
+mhsfm/licenses.py    license texts: own, Qt notice, bundled libraries (from the package data)
+mhsfm/license_dialog.py  Help → Licenses
+LICENSE              MIT License
+licenses/            Qt notice (QT-NOTICE.txt), LGPL-3.0, GPL-3.0
+mhsfm/filetype.py    file type from the contents, warning for a mismatching extension
+mhsfm/descriptions.py  descriptions: file attribute/NTFS data stream, descript.ion
+mhsfm/desktop_entry.py  start menu entry (Linux .desktop, Windows .lnk), default file manager
+mhsfm/multirename.py rename marked: dialog, building names, renaming in two steps
+mhsfm/output.py      output pane: output of started programs and network connections
+mhsfm/history.py     history
+mhsfm/properties.py  properties dialog with permissions
+mhsfm/remote.py      network connections: Linux via gio/gvfs, chooses remote_win on Windows
+mhsfm/remote_win.py  network connections on Windows (WNetAddConnection2, NetShareEnum)
+mhsfm/connections.py dialog for network connections
+mhsfm/mounts.py      unmounting file systems (fusermount, udisksctl, umount), locking system file systems
+mhsfm/unmount_ui.py  “busy” window: show processes, terminate them, unmount again
+mhsfm/archive.py     archives: list, extract, create, modify (zipfile/tarfile, 7z)
+mhsfm/archive_ui.py  archive window, extract/create dialogs, background run with progress
+mhsfm/qtutil.py      run_modal(): delete modal dialogs/menus after use
+mhsfm/childenv.py    clean up the environment of started programs (PyInstaller variables)
+mhsfm/icon.py        program icon (drawn at runtime)
+mhsfm/settings_dialog.py  settings dialog
+mhsfm/theme.py       appearance (System / FlatLaf Light / FlatLaf Dark)
+mhsfm/i18n.py        user interface language: _() and ngettext(), choice from setting or MHSFM_LANG
+mhsfm/lang_en.py     English texts (key: the German text in the source code)
 ```

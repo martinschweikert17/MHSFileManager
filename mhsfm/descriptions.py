@@ -27,13 +27,14 @@ import os
 import sys
 import tempfile
 import threading
+from .i18n import _
 
 IS_WIN = sys.platform == "win32"
 XATTR = "user.xdg.comment"
 STREAM = ":comment"
 DESC_NAMES = ("descript.ion", "DESCRIPT.ION")
-MODES = (("auto", "Automatisch (am Objekt, sonst descript.ion)"), ("xattr", "Nur am Objekt (Dateiattribut)"),
-         ("descript", "Nur descript.ion im Verzeichnis"))
+MODES = (("auto", _("Automatisch (am Objekt, sonst descript.ion)")), ("xattr", _("Nur am Objekt (Dateiattribut)")),
+         ("descript", _("Nur descript.ion im Verzeichnis")))
 _TC_MULTILINE = "\x04\xc2"  # Total Commander: Kennung für mehrzeilige Beschreibungen
 
 mode = "auto"
@@ -83,7 +84,7 @@ def _attr_set(path, text):
                 pass
         return
     if not hasattr(os, "setxattr"):
-        raise OSError(errno.ENOTSUP, "Dateiattribute werden hier nicht unterstützt")
+        raise OSError(errno.ENOTSUP, _("Dateiattribute werden hier nicht unterstützt"))
     if text:
         os.setxattr(path, XATTR, text.encode("utf-8"), follow_symlinks=False)
     else:
@@ -283,14 +284,14 @@ def put(path, text, how=None):
             except OSError as e:
                 errs.append(e)
         if get(path):
-            raise errs[0] if errs else DescriptionError("Beschreibung ließ sich nicht entfernen")
+            raise errs[0] if errs else DescriptionError(_("Beschreibung ließ sich nicht entfernen"))
         return ""
     if how in ("auto", "xattr"):
         try:
             _attr_set(path, text)
         except OSError as e:
             if how == "xattr":
-                raise DescriptionError(e.errno, f"Dateiattribut nicht möglich: {e.strerror or e}") from None
+                raise DescriptionError(e.errno, _("Dateiattribut nicht möglich: {x}").format(x=e.strerror or e)) from None
         else:
             try:
                 _desc_set(path, "")  # alte Zeile in descript.ion entfernen

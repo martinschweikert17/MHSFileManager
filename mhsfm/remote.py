@@ -15,21 +15,22 @@ from urllib.parse import quote, unquote
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
 from . import remote_win
+from .i18n import _
 
 IS_WIN = sys.platform.startswith("win")
 
 # (Schema, Bezeichnung, Standardport)
 _SCHEMES_GIO = (
-    ("smb", "SMB / Windows-Freigabe (z.B. Synology)", 445),
+    ("smb", _("SMB / Windows-Freigabe (z.B. Synology)"), 445),
     ("sftp", "SFTP (SSH)", 22),
     ("ftp", "FTP", 21),
-    ("ftps", "FTPS (FTP mit TLS)", 21),
-    ("davs", "WebDAV über HTTPS", 443),
-    ("dav", "WebDAV (unverschlüsselt)", 80),
+    ("ftps", _("FTPS (FTP mit TLS)"), 21),
+    ("davs", _("WebDAV über HTTPS"), 443),
+    ("dav", _("WebDAV (unverschlüsselt)"), 80),
     ("nfs", "NFS", 2049),
 )
 # SSH hängt nichts ein, sondern öffnet ein Terminal mit `ssh` – geht auch unter Windows (OpenSSH-Client)
-_SSH = ("ssh", "SSH (Terminal auf dem Server)", 22)
+_SSH = ("ssh", _("SSH (Terminal auf dem Server)"), 22)
 SCHEMES = (remote_win.SCHEMES if IS_WIN else _SCHEMES_GIO) + (_SSH,)
 _DEFAULT_PORTS = {s: p for s, _t, p in _SCHEMES_GIO + (_SSH,)}
 SCHEME_NAMES = {"smb": "SMB", "smb-share": "SMB", "sftp": "SFTP", "ftp": "FTP", "ftps": "FTPS", "dav": "WebDAV",
@@ -39,7 +40,7 @@ SCHEME_NAMES = {"smb": "SMB", "smb-share": "SMB", "sftp": "SFTP", "ftp": "FTP", 
 def connection_title(conn: dict) -> str:
     """Name einer gespeicherten Verbindung mit ihrer Art, z.B. 'Homepage (SFTP)'."""
     scheme = conn.get("scheme", "smb")
-    return f"{conn.get('name') or 'Verbindung'} ({SCHEME_NAMES.get(scheme, scheme.upper())})"
+    return f"{conn.get('name') or _('Verbindung')} ({SCHEME_NAMES.get(scheme, scheme.upper())})"
 
 
 def uses_password(conn: dict) -> bool:
@@ -119,7 +120,7 @@ def ssh_display(conn: dict) -> str:
     import shlex
     target, port, path = _ssh_target(conn)
     text = shlex.join(["ssh"] + (["-p", str(port)] if port else []) + [target])
-    return f"{text}, Startverzeichnis {path}" if path else text
+    return _("{cmd}, Startverzeichnis {path}").format(cmd=text, path=path) if path else text
 
 
 def available() -> bool:
@@ -246,12 +247,12 @@ def restart_gvfs() -> str:
     „The peer-to-peer connection failed: The name :1.600 was not provided …“). Trennt alle
     gvfs-Verbindungen. Rückgabe: Fehlermeldung oder ""."""
     if IS_WIN or not shutil.which(GVFS_RESTART[0]):
-        return "systemctl nicht gefunden"
+        return _("systemctl nicht gefunden")
     try:
         r = subprocess.run(GVFS_RESTART, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as e:
         return str(e)
-    return "" if r.returncode == 0 else (r.stderr.strip() or f"Rückgabewert {r.returncode}")
+    return "" if r.returncode == 0 else (r.stderr.strip() or _("Rückgabewert {returncode}").format(returncode=r.returncode))
 
 
 def is_stale(url: str) -> bool:
@@ -322,7 +323,7 @@ def _list_shares_linux(host: str, user: str = "", password=None):
         err = err2 or err
     shares = [s for s in shares if not s.endswith("$")]  # versteckte/administrative Freigaben
     if not shares and not err:
-        err = "Der Server hat keine Freigaben gemeldet."
+        err = _("Der Server hat keine Freigaben gemeldet.")
     return sorted(set(shares), key=str.lower), err, auth and not shares
 
 
@@ -351,7 +352,7 @@ def entry_title(name: str) -> str:
     if f.get("port"):
         host += f":{f['port']}"
     if f.get("share"):
-        return f"{f['share']} auf {host} ({label})"
+        return _("{share} auf {host} ({label})").format(share=f['share'], host=host, label=label)
     return f"{f['user'] + '@' if f.get('user') else ''}{host} ({label})"
 
 
@@ -489,8 +490,8 @@ def busy_processes(root):
         return []
     for pid in pids:
         how = []
-        for what, text in (("cwd", "arbeitet darin"), ("root", "hat es als Wurzelverzeichnis"),
-                           ("exe", "läuft von dort")):
+        for what, text in (("cwd", _("arbeitet darin")), ("root", _("hat es als Wurzelverzeichnis")),
+                           ("exe", _("läuft von dort"))):
             try:
                 if _inside(os.readlink(f"/proc/{pid}/{what}"), root):
                     how.append(text)
@@ -507,17 +508,17 @@ def busy_processes(root):
         except OSError:
             pass
         if n:
-            how.append(f"hat {n:,} Dateien/Verzeichnisse darin offen".replace(",", "\u202f") if n > 1
-                       else "hat eine Datei darin offen")
-        if "läuft von dort" not in how:
+            how.append(_("hat {n} Dateien/Verzeichnisse darin offen").format(n=f"{n:,}".replace(",", "\u202f")) if n > 1
+                       else _("hat eine Datei darin offen"))
+        if _("läuft von dort") not in how:
             maps = _proc(pid, "maps").decode(errors="replace")
             if root + "/" in maps and any(_inside(ln.split(None, 5)[-1], root)
                                           for ln in maps.splitlines() if ln.count(" ") >= 5):
-                how.append("hat Programmdateien daraus geladen")
+                how.append(_("hat Programmdateien daraus geladen"))
         if not how:
             continue
         me = pid == os.getpid()
-        name = "MHSFileManager selbst" if me else (_proc(pid, "comm").decode(errors="replace").strip() or "?")
+        name = _("MHSFileManager selbst") if me else (_proc(pid, "comm").decode(errors="replace").strip() or "?")
         cmd = _proc(pid, "cmdline").replace(b"\0", b" ").decode(errors="replace").strip()
         found.append(dict(pid=pid, name=name, how=how, cmd=cmd, origin=_origin(pid), me=me))
     return found
@@ -532,11 +533,11 @@ def busy_users(root, limit=5):
             lines.append("…")
             break
         cmd = p["cmd"] if len(p["cmd"]) <= 90 else p["cmd"][:89] + "…"
-        line = f"{p['name']} (PID {p['pid']}) {' und '.join(p['how'])}"
+        line = f"{p['name']} (PID {p['pid']}) {_(' und ').join(p['how'])}"
         if cmd:
             line += f": {cmd}"
         if p["origin"]:
-            line += f" – gestartet von {' in '.join(p['origin'])}"
+            line += _(" – gestartet von {origin}").format(origin=_(' in ').join(p['origin']))
         lines.append(line)
     return lines
 
@@ -569,7 +570,7 @@ class Mounter(QObject):
         p.setProcessChannelMode(QProcess.MergedChannels)
         p.readyReadStandardOutput.connect(self._read)
         p.finished.connect(self._done)
-        p.errorOccurred.connect(lambda e: self._fail(f"gio konnte nicht gestartet werden ({e})")
+        p.errorOccurred.connect(lambda e: self._fail(_("gio konnte nicht gestartet werden ({e})").format(e=e))
                                 if e == QProcess.FailedToStart else None)
         self.proc = p
 
@@ -620,7 +621,7 @@ class Mounter(QObject):
 
     def _done(self, code, _status):
         if code:
-            self.output.emit(f"gio beendet mit Code {code}")
+            self.output.emit(_("gio beendet mit Code {code}").format(code=code))
         if self._cancelled:
             self.finished.emit(False, "")
             return
@@ -630,7 +631,7 @@ class Mounter(QObject):
             self.finished.emit(True, "")
         else:
             lines = [ln for ln in log.splitlines() if ln.strip() and not self._PROMPT.search(ln + " ")]
-            self.finished.emit(False, "\n".join(lines[-4:]) or f"gio mount beendet mit Code {code}")
+            self.finished.emit(False, "\n".join(lines[-4:]) or _("gio mount beendet mit Code {code}").format(code=code))
 
     def _fail(self, msg):
         self.finished.emit(False, msg)

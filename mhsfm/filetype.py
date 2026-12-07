@@ -23,6 +23,7 @@ import threading
 from dataclasses import dataclass
 
 from PySide6.QtCore import QMimeDatabase, QMimeType
+from .i18n import LANG, _
 
 IS_WIN = sys.platform == "win32"
 # Skript-Endungen, die Windows beim Öffnen ausführt, obwohl der Inhalt nur Text ist
@@ -55,21 +56,18 @@ class FileType:
         """Text für die Spalte „Typ“."""
         text = self.comment()
         if self.mismatch:
-            return f"⚠ {text} (Endung {_ext(path) or '?'} passt nicht)"
+            return _("⚠ {text} (Endung {x} passt nicht)").format(text=text, x=_ext(path) or '?')
         if self.executes:
-            return f"{text} – wird ausgeführt"
+            return _("{text} – wird ausgeführt").format(text=text)
         return text
 
     def warning(self, path):
         """Erklärung für Tooltip, Eigenschaften und die Rückfrage beim Öffnen ('' wenn unauffällig)."""
         name = os.path.basename(path)
         if self.mismatch:
-            return (f"„{name}“ ist laut Inhalt „{self.comment()}“ ({self.mime.name()}), die Endung "
-                    f"„{_ext(path)}“ steht aber für „{self.ext_mime.comment() or self.ext_mime.name()}“. "
-                    "Eine falsche Endung kann Schadsoftware tarnen.")
+            return (_("„{name}“ ist laut Inhalt „{comment}“ ({name2}), die Endung „{ext}“ steht aber für „{x}“. Eine falsche Endung kann Schadsoftware tarnen.").format(name=name, comment=self.comment(), name2=self.mime.name(), ext=_ext(path), x=self.ext_mime.comment() or self.ext_mime.name()))
         if self.executes:
-            return (f"Windows führt „{name}“ wegen der Endung „{_ext(path)}“ beim Öffnen aus, "
-                    "statt sie nur anzuzeigen.")
+            return (_("Windows führt „{name}“ wegen der Endung „{ext}“ beim Öffnen aus, statt sie nur anzuzeigen.").format(name=name, ext=_ext(path)))
         return ""
 
 
@@ -224,6 +222,8 @@ def german_comment(mime):
     """Bezeichnung eines Typs auf Deutsch. Unter Windows hat die Ersatzliste Vorrang (Qt liefert dort
     Englisch), sonst nur, wenn Qt keine Bezeichnung kennt. Unbekanntes: Qts Text bzw. der technische Name."""
     c = mime.comment()
+    if LANG != "de":  # Englisch: Qts Bezeichnungen (Qt-Sprache ist dann auf Englisch gestellt)
+        return c or mime.name()
     if IS_WIN or not c or c == mime.name():
         for name in (mime.name(), *mime.aliases()):
             if name in GERMAN:

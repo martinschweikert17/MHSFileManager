@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QC
 from . import diff
 from . import search as S
 from .fileops import human_size
-from .panel import clean, counted, native
+from .panel import clean, native
+from .i18n import _, n_dirs, n_files
 
 IS_WIN = sys.platform.startswith("win")
 COL_NAME, COL_DIR, COL_SIZE, COL_DATE, COL_GROUP = range(5)
@@ -22,21 +23,21 @@ COL_NAME, COL_DIR, COL_SIZE, COL_DATE, COL_GROUP = range(5)
 # Begriffe je System: Unter Windows verhalten sich Junctions (Verzeichnisverknüpfungen) wie symbolische Links
 # (siehe search.py). „Verknüpfung“ allein hieße dort .lnk-Datei – die sind hier nicht gemeint.
 if IS_WIN:
-    LINKS = "symbolische Links und Junctions"
-    LINKS_DAT = "symbolischen Links und Junctions"
-    FILE_LINKS = "Symbolische und harte Links"
-    UP_EXAMPLE = "z.B. eine Junction auf C:\\"
-    MOUNTS = "In Verzeichnisse eingebundene Laufwerke durchsuchen"
-    MOUNTS_TIP = ("Aus: nur das Laufwerk des Startverzeichnisses – auch wenn ein anderes Laufwerk\n"
-                  "als Verzeichnis darin eingebunden ist (Datenträgerverwaltung: „In leeren Ordner bereitstellen“).")
+    LINKS = _("symbolische Links und Junctions")
+    FOLLOW = _("Symbolischen Links und Junctions folgen")
+    FILE_LINKS = _("Symbolische und harte Links")
+    UP_EXAMPLE = _("z.B. eine Junction auf C:\\")
+    MOUNTS = _("In Verzeichnisse eingebundene Laufwerke durchsuchen")
+    MOUNTS_TIP = (_("Aus: nur das Laufwerk des Startverzeichnisses – auch wenn ein anderes Laufwerk\n"
+                  "als Verzeichnis darin eingebunden ist (Datenträgerverwaltung: „In leeren Ordner bereitstellen“)."))
 else:
-    LINKS = "symbolische Links"
-    LINKS_DAT = "symbolischen Links"
-    FILE_LINKS = "Symbolische und harte Links"
-    UP_EXAMPLE = "z.B. Wines ~/.wine/dosdevices/z: → /"
-    MOUNTS = "Eingehängte Dateisysteme durchsuchen (z.B. Google Drive, USB-Stick, Netzlaufwerk)"
-    MOUNTS_TIP = ("Aus: wie „find -xdev“ – nur das Dateisystem des Startverzeichnisses.\n"
-                  "Netzlaufwerke können eine Suche sehr langsam machen.")
+    LINKS = _("symbolische Links")
+    FOLLOW = _("Symbolischen Links folgen")
+    FILE_LINKS = _("Symbolische und harte Links")
+    UP_EXAMPLE = _("z.B. Wines ~/.wine/dosdevices/z: → /")
+    MOUNTS = _("Eingehängte Dateisysteme durchsuchen (z.B. Google Drive, USB-Stick, Netzlaufwerk)")
+    MOUNTS_TIP = (_("Aus: wie „find -xdev“ – nur das Dateisystem des Startverzeichnisses.\n"
+                  "Netzlaufwerke können eine Suche sehr langsam machen."))
 
 DIRS = "\x00dirs"  # Eintrag „Nur Verzeichnisse“ in der Auswahl Dateitypen
 
@@ -75,7 +76,7 @@ class SearchDialog(QDialog):
         super().__init__(win)
         self.win = win
         self.worker = None
-        self.setWindowTitle("Dateien suchen")
+        self.setWindowTitle(_("Dateien suchen"))
         self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         self.resize(820, 680)
         lay = QVBoxLayout(self)
@@ -83,28 +84,28 @@ class SearchDialog(QDialog):
         top = QFormLayout()
         row = QHBoxLayout()
         self.root = QLineEdit()
-        browse = QToolButton(text="…", toolTip="Verzeichnis wählen")
+        browse = QToolButton(text="…", toolTip=_("Verzeichnis wählen"))
         browse.clicked.connect(self._browse)
         row.addWidget(self.root, 1)
         row.addWidget(browse)
-        top.addRow("Suchen in:", row)
-        self.name = QLineEdit(placeholderText="z.B. rechnung   *.pdf   ^IMG_\\d+\\.jpg$   (leer: alle)")
+        top.addRow(_("Suchen in:"), row)
+        self.name = QLineEdit(placeholderText=_("z.B. rechnung   *.pdf   ^IMG_\\d+\\.jpg$   (leer: alle)"))
         self.name.textEdited.connect(self._auto_regex)
-        top.addRow("Name:", self.name)
+        top.addRow(_("Name:"), self.name)
         lay.addLayout(top)
 
         tabs = self.tabs = QTabWidget()
         lay.addWidget(tabs)
-        tabs.addTab(self._general_tab(), "Allgemein")
-        tabs.addTab(self._advanced_tab(), "Erweitert")
-        self.special_index = tabs.addTab(self._special_tab(), "Spezial")
+        tabs.addTab(self._general_tab(), _("Allgemein"))
+        tabs.addTab(self._advanced_tab(), _("Erweitert"))
+        self.special_index = tabs.addTab(self._special_tab(), _("Spezial"))
         self._update_filters()
 
         buttons = QHBoxLayout()
-        self.b_start = QPushButton("Suchen")
+        self.b_start = QPushButton(_("Suchen"))
         self.b_start.setDefault(True)
         self.b_start.clicked.connect(self.start)
-        self.b_stop = QPushButton("Abbrechen", enabled=False, toolTip="Laufende Suche beenden (Esc)")
+        self.b_stop = QPushButton(_("Abbrechen"), enabled=False, toolTip=_("Laufende Suche beenden (Esc)"))
         self.b_stop.clicked.connect(self.stop)
         self.status = QLabel()
         self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -114,7 +115,7 @@ class SearchDialog(QDialog):
         lay.addLayout(buttons)
 
         self.results = QTreeWidget()
-        self.results.setHeaderLabels(["Name", "Verzeichnis", "Größe", "Geändert", "Gruppe"])
+        self.results.setHeaderLabels([_("Name"), _("Verzeichnis"), _("Größe"), _("Geändert"), _("Gruppe")])
         self.results.setRootIsDecorated(False)
         self.results.setUniformRowHeights(True)
         self.results.setTextElideMode(Qt.ElideMiddle)  # lange Ordnerpfade: Anfang und Ende bleiben sichtbar
@@ -131,8 +132,8 @@ class SearchDialog(QDialog):
         hdr.moveSection(hdr.visualIndex(COL_DIR), 0)  # Ordner vor Name (nur die Anzeige, Spaltennummern bleiben)
         lay.addWidget(self.results, 1)
         self._make_actions()
-        hint = QLabel("Doppelklick/Enter: in der aktiven Ansicht zeigen · F3 ansehen · F4 bearbeiten · "
-                      "F5/F6 kopieren/verschieben · Rechtsklick: mehr")
+        hint = QLabel(_("Doppelklick/Enter: in der aktiven Ansicht zeigen · F3 ansehen · F4 bearbeiten · "
+                      "F5/F6 kopieren/verschieben · Rechtsklick: mehr"))
         hint.setStyleSheet("color: gray")
         lay.addWidget(hint)
         close = QDialogButtonBox(QDialogButtonBox.Close)
@@ -143,66 +144,66 @@ class SearchDialog(QDialog):
     def _general_tab(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        self.subdirs = QCheckBox("Unterverzeichnisse einschließen", checked=True)
-        self.follow = QCheckBox(f"{LINKS_DAT[0].upper()}{LINKS_DAT[1:]} folgen", checked=True)
-        self.follow.setToolTip(f"{LINKS[0].upper()}{LINKS[1:]} auf Verzeichnisse werden durchsucht; Schleifen werden "
-                               f"erkannt.\n{LINKS[0].upper()}{LINKS[1:]} auf ein Verzeichnis über dem Startverzeichnis ({UP_EXAMPLE}) werden\n"
-                               "nicht verfolgt – sonst würde alles darüber mit durchsucht.")
+        self.subdirs = QCheckBox(_("Unterverzeichnisse einschließen"), checked=True)
+        self.follow = QCheckBox(FOLLOW, checked=True)
+        self.follow.setToolTip(_("{Links} auf Verzeichnisse werden durchsucht; Schleifen werden erkannt.\n{Links} auf ein Verzeichnis "
+                               "über dem Startverzeichnis ({example}) werden\nnicht verfolgt – sonst würde alles "
+                               "darüber mit durchsucht.").format(Links=LINKS[0].upper() + LINKS[1:], example=UP_EXAMPLE))
         self.mounts = QCheckBox(MOUNTS)
         self.mounts.setToolTip(MOUNTS_TIP)
-        self.case = QCheckBox("Groß-/Kleinschreibung beachten (Name und Inhalt)", checked=not IS_WIN)
-        self.part = QCheckBox("Namensteil genügt", checked=True)
-        self.part.setToolTip("An: „rech“ findet „Rechnung.pdf“, „*.pdf“ auch „a.pdf.bak“.\n"
-                             "Aus: der ganze Name muss passen.")
-        self.regex = QCheckBox("Regulärer Ausdruck")
-        self.regex.setToolTip("Wird beim Tippen automatisch gesetzt, wenn der Name typische Zeichen enthält "
+        self.case = QCheckBox(_("Groß-/Kleinschreibung beachten (Name und Inhalt)"), checked=not IS_WIN)
+        self.part = QCheckBox(_("Namensteil genügt"), checked=True)
+        self.part.setToolTip(_("An: „rech“ findet „Rechnung.pdf“, „*.pdf“ auch „a.pdf.bak“.\n"
+                             "Aus: der ganze Name muss passen."))
+        self.regex = QCheckBox(_("Regulärer Ausdruck"))
+        self.regex.setToolTip(_("Wird beim Tippen automatisch gesetzt, wenn der Name typische Zeichen enthält "
                               "(\\ ^ $ | ( ) + { } .* .+);\nvon Hand umgeschaltet, bleibt die Wahl. "
-                              "* ? [ ] ohne diese Zeichen gelten als Muster wie in der Shell (*.pdf).")
+                              "* ? [ ] ohne diese Zeichen gelten als Muster wie in der Shell (*.pdf)."))
         self.regex.clicked.connect(lambda: setattr(self, "_regex_manual", True))
         self._regex_manual = False
         for c in (self.subdirs, self.follow, self.mounts, self.case, self.part, self.regex):
             lay.addWidget(c)
         row = QHBoxLayout()
-        self.exclude = QLineEdit(placeholderText="z.B. /timeshift; .git; node_modules; ~/tmp")
-        self.exclude.setToolTip("Verzeichnisse, die nicht durchsucht werden, durch ; getrennt.\n"
-                                "Mit / (oder ~ am Anfang): genau dieses Verzeichnis samt Inhalt.\n"
-                                "Ohne /: jedes Verzeichnis mit diesem Namen, auch mit * und ? (z.B. *.bak).\n"
-                                "Die Liste wird gespeichert.")
+        self.exclude = QLineEdit(placeholderText=_("z.B. /timeshift; .git; node_modules; ~/tmp"))
+        self.exclude.setToolTip(_("Verzeichnisse, die nicht durchsucht werden, durch ; getrennt.\n"
+                                  "Mit / (oder ~ am Anfang): genau dieses Verzeichnis samt Inhalt.\n"
+                                  "Ohne /: jedes Verzeichnis mit diesem Namen, auch mit * und ? (z.B. *.bak).\n"
+                                  "Die Liste wird gespeichert."))
         self.exclude.setText(self.win.settings.value("search_exclude", "") or "")
-        pick = QToolButton(text="…", toolTip="Verzeichnis auswählen und an die Liste anhängen")
+        pick = QToolButton(text="…", toolTip=_("Verzeichnis auswählen und an die Liste anhängen"))
         pick.clicked.connect(self._pick_exclude)
-        row.addWidget(QLabel("Verzeichnisse ausnehmen:"))
+        row.addWidget(QLabel(_("Verzeichnisse ausnehmen:")))
         row.addWidget(self.exclude, 1)
         row.addWidget(pick)
         lay.addLayout(row)
         row = QHBoxLayout()
         self.types = QComboBox()
-        self.types.addItem("Alle Dateitypen", "")
+        self.types.addItem(_("Alle Dateitypen"), "")
         for g in S.TYPE_GROUPS:
             self.types.addItem(g, g)
         self.types.insertSeparator(self.types.count())
         self.dirs_index = self.types.count()
-        self.types.addItem("Nur Verzeichnisse", DIRS)
+        self.types.addItem(_("Nur Verzeichnisse"), DIRS)
         self.types.setToolTip("\n".join(f"{g}: {' '.join(sorted(e))}" for g, e in S.TYPE_GROUPS.items())
-                              + "\nNur Verzeichnisse: keine Dateien (wie find -type d); Name und Datum gelten "
-                                "weiter, Endungen, Inhalt, Größe und Doubletten nicht")
-        self.exts = QLineEdit(placeholderText="weitere Endungen, z.B. pdf, odt")
-        row.addWidget(QLabel("Dateitypen:"))
+                              + _("\nNur Verzeichnisse: keine Dateien (wie find -type d); Name und Datum gelten "
+                                "weiter, Endungen, Inhalt, Größe und Doubletten nicht"))
+        self.exts = QLineEdit(placeholderText=_("weitere Endungen, z.B. pdf, odt"))
+        row.addWidget(QLabel(_("Dateitypen:")))
         row.addWidget(self.types)
         row.addWidget(self.exts, 1)
         lay.addLayout(row)
 
-        box = self.content_box = QGroupBox("In Dateien suchen")
+        box = self.content_box = QGroupBox(_("In Dateien suchen"))
         bl = QVBoxLayout(box)
-        self.content = QLineEdit(placeholderText='Wörter, "Wortgruppe in Anführungszeichen"')
+        self.content = QLineEdit(placeholderText=_('Wörter, "Wortgruppe in Anführungszeichen"'))
         bl.addWidget(self.content)
         row = QHBoxLayout()
-        self.any_word = QRadioButton("eines der Wörter (oder)", checked=True)
-        self.all_words = QRadioButton("alle Wörter (und)")
+        self.any_word = QRadioButton(_("eines der Wörter (oder)"), checked=True)
+        self.all_words = QRadioButton(_("alle Wörter (und)"))
         grp = QButtonGroup(box)
         grp.addButton(self.any_word)
         grp.addButton(self.all_words)
-        self.whole = QCheckBox("nur ganze Wörter")
+        self.whole = QCheckBox(_("nur ganze Wörter"))
         for x in (self.any_word, self.all_words, self.whole):
             row.addWidget(x)
         row.addStretch(1)
@@ -244,16 +245,16 @@ class SearchDialog(QDialog):
             spin = QSpinBox(minimum=0, maximum=100000, value=n)
             unit = QComboBox()
             unit.addItems(list(S.UNITS))
-            unit.setCurrentText("Tage")
+            unit.setCurrentText(_("Tage"))
             return spin, unit
         self.age_min_n, self.age_min_unit = age_row(7)
         self.age_min_on, row = onoff([self.age_min_n, self.age_min_unit])
-        lay.addRow("Älter als:", row)
+        lay.addRow(_("Älter als:"), row)
         self.age_max_n, self.age_max_unit = age_row(30)
         self.age_max_on, row = onoff([self.age_max_n, self.age_max_unit])
-        lay.addRow("Nicht älter als:", row)
-        hint = QLabel("Nach dem Änderungsdatum. Beide angehakt: Bereich, z.B. älter als 7 und nicht älter "
-                      "als 30 Tage.")
+        lay.addRow(_("Nicht älter als:"), row)
+        hint = QLabel(_("Nach dem Änderungsdatum. Beide angehakt: Bereich, z.B. älter als 7 und nicht älter "
+                      "als 30 Tage."))
         hint.setStyleSheet("color: gray")
         lay.addRow(hint)
 
@@ -265,49 +266,49 @@ class SearchDialog(QDialog):
             return n, u
         self.min_n, self.min_unit = size_row()
         self.min_on, row = onoff([self.min_n, self.min_unit])
-        lay.addRow("Größer als:", row)
+        lay.addRow(_("Größer als:"), row)
         self.max_n, self.max_unit = size_row()
         self.max_on, row = onoff([self.max_n, self.max_unit])
-        lay.addRow("Kleiner als:", row)
+        lay.addRow(_("Kleiner als:"), row)
 
         def date_row(label):
             d = QDateTimeEdit(QDateTime.currentDateTime().addDays(-30), calendarPopup=True)
-            d.setDisplayFormat("dd.MM.yyyy HH:mm")
+            d.setDisplayFormat(_("dd.MM.yyyy HH:mm"))
             cb, row = onoff([d], label, stretch=False)
             return cb, d, row
-        self.c_after_on, self.c_after, r1 = date_row("nach")
-        self.c_before_on, self.c_before, r2 = date_row("vor")
+        self.c_after_on, self.c_after, r1 = date_row(_("nach"))
+        self.c_before_on, self.c_before, r2 = date_row(_("vor"))
         r1.addSpacing(20)
         r1.addLayout(r2)
         r1.addStretch(1)
-        lay.addRow("Erzeugt:", r1)
-        self.m_after_on, self.m_after, r1 = date_row("nach")
-        self.m_before_on, self.m_before, r2 = date_row("vor")
+        lay.addRow(_("Erzeugt:"), r1)
+        self.m_after_on, self.m_after, r1 = date_row(_("nach"))
+        self.m_before_on, self.m_before, r2 = date_row(_("vor"))
         r1.addSpacing(20)
         r1.addLayout(r2)
         r1.addStretch(1)
-        lay.addRow("Geändert:", r1)
-        note = QLabel("Erzeugungsdatum: unter Linux nur auf manchen Dateisystemen bekannt (ext4, btrfs ja; "
-                      "Netzlaufwerke, FAT oft nicht). Dateien ohne Datum zählen dann nicht als Treffer.")
+        lay.addRow(_("Geändert:"), r1)
+        note = QLabel(_("Erzeugungsdatum: unter Linux nur auf manchen Dateisystemen bekannt (ext4, btrfs ja; "
+                      "Netzlaufwerke, FAT oft nicht). Dateien ohne Datum zählen dann nicht als Treffer."))
         note.setWordWrap(True)
         note.setStyleSheet("color: gray")
         lay.addRow(note)
 
-        box = self.dupes_box = QGroupBox("Doubletten finden – Dateien mit gleichem …")
+        box = self.dupes_box = QGroupBox(_("Doubletten finden – Dateien mit gleichem …"))
         bl = QHBoxLayout(box)
-        self.d_name = QCheckBox("Namen")
-        self.d_size = QCheckBox("Größe")
-        self.d_hash = QCheckBox("Inhalt (Prüfsumme)")
-        self.d_hash.setToolTip("Prüfsummen werden nur für Dateien gleicher Größe berechnet.")
+        self.d_name = QCheckBox(_("Namen"))
+        self.d_size = QCheckBox(_("Größe"))
+        self.d_hash = QCheckBox(_("Inhalt (Prüfsumme)"))
+        self.d_hash.setToolTip(_("Prüfsummen werden nur für Dateien gleicher Größe berechnet."))
         for x in (self.d_name, self.d_size, self.d_hash):
             bl.addWidget(x)
         bl.addStretch(1)
         lay.addRow(box)
-        hint = QLabel(f"{FILE_LINKS} auf dieselbe Datei zählen nicht als Doubletten.")
+        hint = QLabel(_("{links} auf dieselbe Datei zählen nicht als Doubletten.").format(links=FILE_LINKS))
         hint.setStyleSheet("color: gray")
         lay.addRow(hint)
-        reset = QPushButton("Alle Filter zurücksetzen")
-        reset.setToolTip("Alter, Größe, Datum und Doubletten ausschalten und auf die Vorgaben setzen")
+        reset = QPushButton(_("Alle Filter zurücksetzen"))
+        reset.setToolTip(_("Alter, Größe, Datum und Doubletten ausschalten und auf die Vorgaben setzen"))
         reset.clicked.connect(self.reset_filters)
         row = QHBoxLayout()
         row.addStretch(1)
@@ -322,7 +323,7 @@ class SearchDialog(QDialog):
             cb.setChecked(False)
         for spin, unit, n in ((self.age_min_n, self.age_min_unit, 7), (self.age_max_n, self.age_max_unit, 30)):
             spin.setValue(n)
-            unit.setCurrentText("Tage")
+            unit.setCurrentText(_("Tage"))
         for spin, unit in ((self.min_n, self.min_unit), (self.max_n, self.max_unit)):
             spin.setValue(1)
             unit.setCurrentText("MB")
@@ -333,10 +334,10 @@ class SearchDialog(QDialog):
     def _special_tab(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        self.broken = QCheckBox(f"Nur {LINKS} suchen, die ins Leere zeigen")
+        self.broken = QCheckBox(_("Nur {links} suchen, die ins Leere zeigen").format(links=LINKS))
         lay.addWidget(self.broken)
-        hint = QLabel(f"Findet {LINKS}, deren Ziel es nicht (mehr) gibt. Name, Dateityp und Datum gelten "
-                      "weiter; Inhalt, Größe und Doubletten passen dazu nicht und sind solange abgeschaltet.")
+        hint = QLabel(_("Findet {links}, deren Ziel es nicht (mehr) gibt. Name, Dateityp und Datum gelten weiter; Inhalt, "
+                        "Größe und Doubletten passen dazu nicht und sind solange abgeschaltet.").format(links=LINKS))
         hint.setWordWrap(True)
         hint.setStyleSheet("color: gray")
         lay.addWidget(hint)
@@ -356,16 +357,17 @@ class SearchDialog(QDialog):
         self.exts.setEnabled(not dirs)
         self.broken.setEnabled(not dirs)
         self.types.model().item(self.dirs_index).setEnabled(not broken)
-        self.tabs.setTabText(self.special_index, "Spezial ●" if broken else "Spezial")
-        why = "Spezial-Suche" if broken else "Suche nach Verzeichnissen"
+        self.tabs.setTabText(self.special_index, _("Spezial ●") if broken else _("Spezial"))
+        why = (_("● Inhalt, Größe und Doubletten: abgeschaltet wegen Spezial-Suche") if broken else
+               _("● Inhalt, Größe und Doubletten: abgeschaltet wegen Suche nach Verzeichnissen"))
         for note in (self.special_note_general, self.special_note_advanced):
-            note.setText(f"● Inhalt, Größe und Doubletten: abgeschaltet wegen {why}")
+            note.setText(why)
             note.setVisible(broken or dirs)
 
     def _pick_exclude(self):
         """Ordner per Dateiauswahl an „Ordner ausnehmen“ anhängen; die Liste bleibt von Hand änderbar."""
         start = os.path.expanduser(self.root.text().strip() or "~")
-        d = QFileDialog.getExistingDirectory(self, "Verzeichnis ausnehmen", start)
+        d = QFileDialog.getExistingDirectory(self, _("Verzeichnis ausnehmen"), start)
         if not d:
             return
         d = native(d)
@@ -388,7 +390,7 @@ class SearchDialog(QDialog):
         self.name.selectAll()
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Suchen in", self.root.text())
+        d = QFileDialog.getExistingDirectory(self, _("Suchen in"), self.root.text())
         if d:
             self.root.setText(native(d))
 
@@ -432,41 +434,41 @@ class SearchDialog(QDialog):
             return
         spec = self.spec()
         if not os.path.isdir(spec.root):
-            QMessageBox.warning(self, self.windowTitle(), f"Verzeichnis nicht gefunden:\n{spec.root}")
+            QMessageBox.warning(self, self.windowTitle(), _("Verzeichnis nicht gefunden:\n{root}").format(root=spec.root))
             return
         if spec.age_min is not None and spec.age_max is not None and spec.age_min >= spec.age_max:
-            QMessageBox.warning(self, self.windowTitle(), "Der Altersbereich ist leer: „älter als“ muss kleiner "
-                                "sein als „nicht älter als“.")
+            QMessageBox.warning(self, self.windowTitle(), _("Der Altersbereich ist leer: „älter als“ muss kleiner "
+                                "sein als „nicht älter als“."))
             return
-        for lo, hi, what in ((spec.size_min, spec.size_max, "Größen"),
-                             (spec.created_after, spec.created_before, "Erzeugungs"),
-                             (spec.modified_after, spec.modified_before, "Änderungs")):
+        for lo, hi, what in ((spec.size_min, spec.size_max, _("Größenbereich")),
+                             (spec.created_after, spec.created_before, _("Erzeugungsbereich")),
+                             (spec.modified_after, spec.modified_before, _("Änderungsbereich"))):
             if lo is not None and hi is not None and lo >= hi:
-                QMessageBox.warning(self, self.windowTitle(), f"Der {what}bereich ist leer: die untere Grenze "
-                                    "liegt nicht unter der oberen.")
+                QMessageBox.warning(self, self.windowTitle(), _("Der {what} ist leer: die untere Grenze liegt nicht "
+                                                                "unter der oberen.").format(what=what))
                 return
         self.win.settings.setValue("search_exclude", self.exclude.text().strip())
         try:
             self.worker = S.SearchWorker(spec)
         except re.error as e:
-            QMessageBox.warning(self, self.windowTitle(), f"Ungültiger regulärer Ausdruck:\n{e}")
+            QMessageBox.warning(self, self.windowTitle(), _("Ungültiger regulärer Ausdruck:\n{e}").format(e=e))
             return
         self.results.clear()
         self.results.setColumnHidden(COL_GROUP, not spec.dupes)
         self.results.setSortingEnabled(False)  # beim Einfügen nicht dauernd umsortieren
         self.worker.hits.connect(self._add)
-        self.worker.progress.connect(lambda t: self.status.setText(f"{self.results.topLevelItemCount()} Treffer · "
-                                                                   f"{native(t)}"))
+        self.worker.progress.connect(lambda t: self.status.setText(_("{n} Treffer · {path}").format(
+            n=self.results.topLevelItemCount(), path=native(t))))
         self.worker.finished.connect(self._done)
         self.b_start.setEnabled(False)
         self.b_stop.setEnabled(True)
-        self.status.setText("Suche läuft …")
+        self.status.setText(_("Suche läuft …"))
         self.worker.start()
 
     def stop(self):
         if self.worker is not None:
             self.worker.cancel()
-            self.status.setText("wird abgebrochen …")
+            self.status.setText(_("wird abgebrochen …"))
 
     def _add(self, hits):
         self.results.addTopLevelItems([_Item(h) for h in hits])
@@ -475,22 +477,21 @@ class SearchDialog(QDialog):
         w, self.worker = self.worker, None
         st = w.searcher.stats
         n = self.results.topLevelItemCount()
-        parts = [f"{n} Treffer" + (f" in {len({i.hit.group for i in self._items()})} Gruppen"
-                                   if w.searcher.spec.dupes and n else ""),
-                 f"{counted(st['dirs'], 'Verzeichnis', 'Verzeichnisse')}, "
-                 f"{counted(st['files'], 'Datei', 'Dateien')} durchsucht"]
+        parts = [_("{n} Treffer in {groups} Gruppen").format(n=n, groups=len({i.hit.group for i in self._items()}))
+                 if w.searcher.spec.dupes and n else _("{n} Treffer").format(n=n),
+                 _("{dirs}, {files} durchsucht").format(dirs=n_dirs(st['dirs']), files=n_files(st['files']))]
         if w.searcher.cancelled:
-            parts.insert(0, "Abgebrochen")
+            parts.insert(0, _("Abgebrochen"))
         if st["errors"]:
-            parts.append(f"{counted(st['errors'], 'Verzeichnis', 'Verzeichnisse')} nicht lesbar")
+            parts.append(_("{dirs} nicht lesbar").format(dirs=n_dirs(st['errors'])))
         if st["skipped_mounts"]:
-            parts.append(f"{st['skipped_mounts']} eingehängte Dateisysteme übergangen")
+            parts.append(_("{n} eingehängte Dateisysteme übergangen").format(n=st['skipped_mounts']))
         if st["excluded"]:
-            parts.append(f"{counted(st['excluded'], 'Verzeichnis', 'Verzeichnisse')} ausgenommen")
+            parts.append(_("{dirs} ausgenommen").format(dirs=n_dirs(st['excluded'])))
         if st["up_links"]:
-            parts.append(f"{st['up_links']} {LINKS} nach oben nicht verfolgt")
+            parts.append(_("{n} {links} nach oben nicht verfolgt").format(n=st['up_links'], links=LINKS))
         if st["no_btime"]:
-            parts.append(f"{st['no_btime']} ohne Erzeugungsdatum übergangen")
+            parts.append(_("{n} ohne Erzeugungsdatum übergangen").format(n=st['no_btime']))
         self.status.setText(" · ".join(parts))
         self.results.setSortingEnabled(True)
         self.results.sortByColumn(COL_GROUP if w.searcher.spec.dupes else COL_DIR, Qt.AscendingOrder)
@@ -553,19 +554,19 @@ class SearchDialog(QDialog):
             a = QAction(text, self.results)
             a.setShortcuts([QKeySequence(k) for k in keys])
             a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
-            a.triggered.connect(lambda _=False: slot())
+            a.triggered.connect(lambda _c=False: slot())
             self.results.addAction(a)
             return a
-        self.a_view = act("Ansehen (interner Viewer)", self.view_hit, "F3")
-        self.a_edit = act("Bearbeiten", self.edit_hit, "F4")
-        self.a_copy = act("Kopieren in die aktive Ansicht …", lambda: self.copy_move("copy"), "F5")
-        self.a_move = act("Verschieben in die aktive Ansicht …", lambda: self.copy_move("move"), "F6")
-        self.a_trash = act("In den Papierkorb …", lambda: self._remove(self._selected_paths(), False), "Del", "F8")
-        self.a_delete = act("Endgültig löschen …", lambda: self._remove(self._selected_paths(), True), "Alt+Del")
-        self.a_props = act("Eigenschaften", self.properties, "Alt+Return")
-        self.a_name = act("Kopiere Name", lambda: self.copy_text("name"), "Ctrl+Shift+N")
-        self.a_full = act("Kopiere Name mit Pfad", lambda: self.copy_text("full"), "Ctrl+Shift+C")
-        self.a_dir = act("Kopiere Pfad", lambda: self.copy_text("dir"), "Ctrl+Shift+P")
+        self.a_view = act(_("Ansehen (interner Viewer)"), self.view_hit, "F3")
+        self.a_edit = act(_("Bearbeiten"), self.edit_hit, "F4")
+        self.a_copy = act(_("Kopieren in die aktive Ansicht …"), lambda: self.copy_move("copy"), "F5")
+        self.a_move = act(_("Verschieben in die aktive Ansicht …"), lambda: self.copy_move("move"), "F6")
+        self.a_trash = act(_("In den Papierkorb …"), lambda: self._remove(self._selected_paths(), False), "Del", "F8")
+        self.a_delete = act(_("Endgültig löschen …"), lambda: self._remove(self._selected_paths(), True), "Alt+Del")
+        self.a_props = act(_("Eigenschaften"), self.properties, "Alt+Return")
+        self.a_name = act(_("Kopiere Name"), lambda: self.copy_text("name"), "Ctrl+Shift+N")
+        self.a_full = act(_("Kopiere Name mit Pfad"), lambda: self.copy_text("full"), "Ctrl+Shift+C")
+        self.a_dir = act(_("Kopiere Pfad"), lambda: self.copy_text("dir"), "Ctrl+Shift+P")
 
     def _current_file(self):
         """Datei für F3/F4: die unter dem Cursor, wenn sie ausgewählt ist, sonst die erste ausgewählte Datei."""
@@ -573,7 +574,7 @@ class SearchDialog(QDialog):
         cur = self.results.currentItem()
         it = cur if cur in sel else (sel[0] if sel else None)
         if it is None:
-            self.status.setText("Bitte eine Datei auswählen.")
+            self.status.setText(_("Bitte eine Datei auswählen."))
         return it.hit.path if it else None
 
     def view_hit(self):
@@ -625,23 +626,23 @@ class SearchDialog(QDialog):
         if len(items) == 1:
             h = items[0].hit
             if h.is_dir:
-                m.addAction("Verzeichnis öffnen", lambda: self.win.navigate(h.path))
+                m.addAction(_("Verzeichnis öffnen"), lambda: self.win.navigate(h.path))
             else:
-                m.addAction("Öffnen", lambda: self.win.open_file(h.path))
-            m.addAction("In der aktiven Ansicht zeigen", lambda: self.show_in_panel(items[0]))
+                m.addAction(_("Öffnen"), lambda: self.win.open_file(h.path))
+            m.addAction(_("In der aktiven Ansicht zeigen"), lambda: self.show_in_panel(items[0]))
         if files:
             m.addAction(self.a_view)
             m.addAction(self.a_edit)
             if len(items) == 1:
                 self.win._open_with_menu(m, files[0])
         if len(files) == 2 and len(items) == 2 and all(diff.is_text(p) for p in files):
-            m.addAction("Vergleichen", lambda: self.compare(*files))
+            m.addAction(_("Vergleichen"), lambda: self.compare(*files))
         m.addSeparator()
         if dest:
             # lange Pfade in der Mitte kürzen, sonst rücken die Tastenkürzel aus dem Bild
             shown = m.fontMetrics().elidedText(native(dest), Qt.ElideMiddle, 360).replace("&", "&&")
-            self.a_copy.setText(f"Kopieren nach {shown} …")
-            self.a_move.setText(f"Verschieben nach {shown} …")
+            self.a_copy.setText(_("Kopieren nach {shown} …").format(shown=shown))
+            self.a_move.setText(_("Verschieben nach {shown} …").format(shown=shown))
             m.addAction(self.a_copy)
             m.addAction(self.a_move)
         m.addAction(self.a_trash)
@@ -651,7 +652,7 @@ class SearchDialog(QDialog):
         m.addAction(self.a_full)
         m.addAction(self.a_dir)
         m.addSeparator()
-        m.addAction("Aus der Liste entfernen", lambda: [self.results.takeTopLevelItem(
+        m.addAction(_("Aus der Liste entfernen"), lambda: [self.results.takeTopLevelItem(
             self.results.indexOfTopLevelItem(it)) for it in items])
         m.addAction(self.a_props)
         m.exec(self.results.viewport().mapToGlobal(pos))
@@ -661,11 +662,11 @@ class SearchDialog(QDialog):
         Treffer verschwinden danach aus der Liste."""
         if not paths:
             return
-        what = native(paths[0]) if len(paths) == 1 else f"{len(paths)} Elemente"
+        what = native(paths[0]) if len(paths) == 1 else _("{n} Elemente").format(n=len(paths))
         if permanent:
-            q = f"{what} endgültig löschen?\nDies kann nicht rückgängig gemacht werden!"
+            q = _("{what} endgültig löschen?\nDies kann nicht rückgängig gemacht werden!").format(what=what)
         else:
-            q = f"{what} in den Papierkorb verschieben?"
+            q = _("{what} in den Papierkorb verschieben?").format(what=what)
         if QMessageBox.question(self, self.windowTitle(), q) != QMessageBox.Yes:
             return
         self.win._start("delete" if permanent else "trash", [(clean(p), None) for p in paths], False,

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QDockWidget, QPlainTextEdit
 
 from .qtutil import run_modal
 from .theme import tint
+from .i18n import _
 
 IS_WIN = sys.platform == "win32"
 MAX_LINES = 5000
@@ -71,7 +72,7 @@ class OutputLog(QObject):
                                         stderr=subprocess.STDOUT, **kw)
         except OSError as e:
             os.remove(log)
-            self.write(os.path.basename(program), f"Start fehlgeschlagen: {e.strerror or e}")
+            self.write(os.path.basename(program), _("Start fehlgeschlagen: {x}").format(x=e.strerror or e))
             return False
         name = os.path.basename(program)
         self._watched.append(_Watched(name, proc, log))
@@ -84,7 +85,7 @@ class OutputLog(QObject):
             self._read(w, final=code is not None)
             if code is not None:
                 if code:
-                    self.write(w.name, f"beendet mit Code {code}")
+                    self.write(w.name, _("beendet mit Code {code}").format(code=code))
                 self._watched.remove(w)
                 try:
                     os.remove(w.path)
@@ -125,7 +126,7 @@ class OutputDock(QDockWidget):
     autoShowChanged = Signal(bool)
 
     def __init__(self, log: OutputLog, parent=None, auto_show=True):
-        super().__init__("Ausgabe", parent)
+        super().__init__(_("Ausgabe"), parent)
         self.setObjectName("output_dock")
         self.setAllowedAreas(Qt.BottomDockWidgetArea | Qt.TopDockWidgetArea)
         self.auto_show = auto_show
@@ -137,7 +138,7 @@ class OutputDock(QDockWidget):
         self.edit.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.edit.setContextMenuPolicy(Qt.CustomContextMenu)
         self.edit.customContextMenuRequested.connect(self._menu)
-        self.edit.setPlaceholderText("Hier erscheinen Ausgaben gestarteter Programme und von Netzwerkverbindungen.")
+        self.edit.setPlaceholderText(_("Hier erscheinen Ausgaben gestarteter Programme und von Netzwerkverbindungen."))
         self.setWidget(self.edit)
         self.apply_tint()
         log.text.connect(self.append)
@@ -170,10 +171,10 @@ class OutputDock(QDockWidget):
     def _menu(self, pos):
         m = self.edit.createStandardContextMenu()
         m.addSeparator()
-        a = QAction("Leeren", m)
+        a = QAction(_("Leeren"), m)
         a.triggered.connect(self.edit.clear)
         m.addAction(a)
-        b = QAction("Bei neuen Ausgaben automatisch einblenden", m, checkable=True, checked=self.auto_show)
+        b = QAction(_("Bei neuen Ausgaben automatisch einblenden"), m, checkable=True, checked=self.auto_show)
         b.toggled.connect(self._set_auto_show)
         m.addAction(b)
         run_modal(m, self.edit.viewport().mapToGlobal(pos))

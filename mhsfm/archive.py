@@ -23,6 +23,7 @@ import tempfile
 import time
 import zipfile
 from dataclasses import dataclass
+from .i18n import _
 
 IS_WIN = sys.platform.startswith("win")
 CHUNK = 1024 * 1024
@@ -36,7 +37,7 @@ class NeedPassword(ArchiveError):
     """Archiv ist verschlüsselt; wrong=True: das angegebene Passwort stimmt nicht."""
 
     def __init__(self, wrong=False):
-        super().__init__("Falsches Passwort." if wrong else "Das Archiv ist verschlüsselt.")
+        super().__init__(_("Falsches Passwort.") if wrong else _("Das Archiv ist verschlüsselt."))
         self.wrong = wrong
 
 
@@ -76,13 +77,13 @@ _7Z_EXT = {".7z": True, ".rar": False, ".iso": False, ".cab": False}  # True = �
 _SINGLE_EXT = (".gz", ".bz2", ".xz")
 
 # Formate zum Erzeugen: (Schlüssel, Bezeichnung, Endung)
-CREATE_FORMATS = [("zip", "ZIP", ".zip"), ("tar.gz", "TAR mit gzip", ".tar.gz"),
-                  ("tar.xz", "TAR mit xz (klein, langsamer)", ".tar.xz"), ("tar.bz2", "TAR mit bzip2", ".tar.bz2"),
-                  ("tar", "TAR (unkomprimiert)", ".tar"), ("7z", "7z (sehr klein, braucht 7z)", ".7z")]
+CREATE_FORMATS = [("zip", "ZIP", ".zip"), ("tar.gz", _("TAR mit gzip"), ".tar.gz"),
+                  ("tar.xz", _("TAR mit xz (klein, langsamer)"), ".tar.xz"), ("tar.bz2", _("TAR mit bzip2"), ".tar.bz2"),
+                  ("tar", _("TAR (unkomprimiert)"), ".tar"), ("7z", _("7z (sehr klein, braucht 7z)"), ".7z")]
 
 # Kompressionsstufen: (Schlüssel, Bezeichnung). Normal entspricht der Voreinstellung der Werkzeuge.
-LEVELS = [("store", "Ohne Kompression (am schnellsten)"), ("fast", "Schnell"), ("normal", "Normal"),
-          ("small", "Klein (langsam)")]
+LEVELS = [("store", _("Ohne Kompression (am schnellsten)")), ("fast", _("Schnell")), ("normal", _("Normal")),
+          ("small", _("Klein (langsam)"))]
 _ZIP_LEVEL = {"fast": 1, "normal": 6, "small": 9}
 _GZ_LEVEL = {"store": 0, "fast": 1, "normal": 6, "small": 9}
 _BZ2_LEVEL = {"store": 1, "fast": 1, "normal": 9, "small": 9}  # bzip2: 1–9, Standard 9
@@ -327,7 +328,7 @@ def _zip_extract(path, dest, members, overwrite, job, password):
             job.check()
             n = _norm(i.filename)
             if _unsafe(n):
-                raise ArchiveError(f"Unsicherer Pfad im Archiv: {n}")
+                raise ArchiveError(_("Unsicherer Pfad im Archiv: {n}").format(n=n))
             target = _target(dest, n)
             if i.is_dir():
                 os.makedirs(target, exist_ok=True)
@@ -418,7 +419,7 @@ def _tar_extract(path, dest, members, overwrite, job):
             job.check()
             n = _norm(m.name)
             if _unsafe(n) or (m.issym() or m.islnk()) and (_unsafe(m.linkname) or os.path.isabs(m.linkname)):
-                raise ArchiveError(f"Unsicherer Pfad im Archiv: {n}")
+                raise ArchiveError(_("Unsicherer Pfad im Archiv: {n}").format(n=n))
             if m.isdev():
                 continue  # keine Gerätedateien anlegen
             target = _target(dest, n)
@@ -485,7 +486,7 @@ def _7z_run(args, job=None, password=None, cwd=None):
     ('  42% 17 - name'). Rückgabe: Ausgabe."""
     exe = seven_zip()
     if not exe:
-        raise ArchiveError("Für dieses Format wird 7z benötigt (Paket p7zip-full bzw. 7-Zip).")
+        raise ArchiveError(_("Für dieses Format wird 7z benötigt (Paket p7zip-full bzw. 7-Zip)."))
     # Passwort: 7z kennt nur -p…. Beim Lesen verhindert ein leeres -p, dass 7z auf der Konsole nachfragt;
     # beim Schreiben hieße es „mit leerem Passwort verschlüsseln“ – dort nur mit echtem Passwort.
     # Schalter müssen vor dem Archivnamen stehen.
@@ -524,7 +525,7 @@ def _7z_run(args, job=None, password=None, cwd=None):
     if rc >= 2:
         errs = [ln.strip() for ln in out if ln.strip() and ("error" in ln.lower() or "cannot" in ln.lower()
                                                              or "can not" in ln.lower())]
-        raise ArchiveError("\n".join(errs[-5:]) or f"7z beendet mit Code {rc}")
+        raise ArchiveError("\n".join(errs[-5:]) or _("7z beendet mit Code {rc}").format(rc=rc))
     return text
 
 
@@ -564,7 +565,7 @@ def _7z_extract(path, dest, members, overwrite, job, password):
     entries, _enc = _7z_entries(path, password)
     bad = [e.name for e in entries if _unsafe(e.name)]
     if bad:
-        raise ArchiveError(f"Unsicherer Pfad im Archiv: {bad[0]}")
+        raise ArchiveError(_("Unsicherer Pfad im Archiv: {x}").format(x=bad[0]))
     args = ["x", f"-o{dest}", "-aoa" if overwrite else "-aos", "-scsUTF-8"]
     lst = None
     if members is not None:
@@ -630,7 +631,7 @@ def _7z_modify(path, job, delete=(), renames=(), add=(), password=None):
 
 # -- Einzeldatei (.gz/.bz2/.xz) --------------------------------------------------------------------
 def _single_name(path):
-    return os.path.basename(path)[:-len(_ext(path))] or "entpackt"
+    return os.path.basename(path)[:-len(_ext(path))] or _("entpackt")
 
 
 def _single_extract(path, dest, overwrite, job):
@@ -664,8 +665,8 @@ def list_entries(path, password=None):
         if k == "single":
             return [Entry(_single_name(path), False, 0, os.path.getsize(path), os.path.getmtime(path))], False
     except (zipfile.BadZipFile, tarfile.TarError, EOFError, lzma.LZMAError, OSError) as e:
-        raise ArchiveError(f"Archiv kann nicht gelesen werden: {e}") from None
-    raise ArchiveError("Kein unterstütztes Archivformat.")
+        raise ArchiveError(_("Archiv kann nicht gelesen werden: {e}").format(e=e)) from None
+    raise ArchiveError(_("Kein unterstütztes Archivformat."))
 
 
 def extract(path, dest, members=None, overwrite=False, job=None, password=None):
@@ -679,7 +680,7 @@ def extract(path, dest, members=None, overwrite=False, job=None, password=None):
                 return _zip_extract(path, dest, members, overwrite, job, password)
             except _Fallback7z as e:
                 if not seven_zip():
-                    raise ArchiveError(f"Dieses ZIP braucht 7z zum Entpacken ({e}).") from None
+                    raise ArchiveError(_("Dieses ZIP braucht 7z zum Entpacken ({e}).").format(e=e)) from None
                 return _7z_extract(path, dest, members, overwrite, job, password)
         if k == "tar":
             return _tar_extract(path, dest, members, overwrite, job)
@@ -688,8 +689,8 @@ def extract(path, dest, members=None, overwrite=False, job=None, password=None):
         if k == "single":
             return _single_extract(path, dest, overwrite, job)
     except (zipfile.BadZipFile, tarfile.TarError, EOFError, lzma.LZMAError) as e:
-        raise ArchiveError(f"Archiv ist beschädigt: {e}") from None
-    raise ArchiveError("Kein unterstütztes Archivformat.")
+        raise ArchiveError(_("Archiv ist beschädigt: {e}").format(e=e)) from None
+    raise ArchiveError(_("Kein unterstütztes Archivformat."))
 
 
 def create(path, fmt, sources, job=None, level="normal", password=None):
@@ -760,7 +761,7 @@ def _umask():
 def _need_7z_for_encrypted_zip():
     """Verschlüsselte ZIPs ändert 7z (Python kann sie nicht neu schreiben)."""
     if not seven_zip():
-        raise ArchiveError("Verschlüsselte ZIP-Archive lassen sich nur mit 7z ändern (Paket p7zip-full bzw. 7-Zip).")
+        raise ArchiveError(_("Verschlüsselte ZIP-Archive lassen sich nur mit 7z ändern (Paket p7zip-full bzw. 7-Zip)."))
     return "7z"
 
 
@@ -780,7 +781,7 @@ def add(path, files, arc_dir="", job=None, password=None):
         return _zip_rewrite(path, job, add=pairs)
     if k == "tar":
         return _tar_rewrite(path, job, add=pairs)
-    raise ArchiveError("Dieses Archiv lässt sich nicht ändern.")
+    raise ArchiveError(_("Dieses Archiv lässt sich nicht ändern."))
 
 
 def delete(path, members, job=None, password=None):
@@ -797,7 +798,7 @@ def delete(path, members, job=None, password=None):
         return _zip_rewrite(path, job, keep=lambda n: not sel(n))
     if k == "tar":
         return _tar_rewrite(path, job, keep=lambda n: not sel(n))
-    raise ArchiveError("Dieses Archiv lässt sich nicht ändern.")
+    raise ArchiveError(_("Dieses Archiv lässt sich nicht ändern."))
 
 
 def rename(path, old, new, job=None, password=None):
@@ -818,4 +819,4 @@ def rename(path, old, new, job=None, password=None):
         return _zip_rewrite(path, job, rename=ren)
     if k == "tar":
         return _tar_rewrite(path, job, rename=ren)
-    raise ArchiveError("Dieses Archiv lässt sich nicht ändern.")
+    raise ArchiveError(_("Dieses Archiv lässt sich nicht ändern."))
