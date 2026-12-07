@@ -932,8 +932,8 @@ When it runs and where the files end up:
 Example release:
 
 ```bash
-git tag v0.10
-git push origin v0.10
+git tag v0.11
+git push origin v0.11
 ```
 
 The functional test can also be run locally (`python ci/smoke_test.py`). It uses its own settings and
