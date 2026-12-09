@@ -22,7 +22,7 @@ from .archive_ui import dispose_progress
 from .archive_ui import stop_all as stop_archive_ops
 from .connections import ConnectionsDialog, fetch_shares
 from .fileops import (NEWER, FileOpWorker, is_inside, make_junction, older_sources, open_terminal, start_worker,
-                      unique_name)
+                      unique_name, webserver_command)
 from .history import NO_HISTORY, History, excluded_by
 from .conflict import ask as ask_conflict
 from .childenv import clean_environ
@@ -467,6 +467,7 @@ class MainWindow(QMainWindow):
         self.a_term = A(_("Externes Terminal hier öffnen"), self.open_external_terminal, "F9",
                         S.SP_ComputerIcon)
         self.a_claude = A(_("Claude Code hier starten"), self.open_claude_terminal, "Shift+F9")
+        self.a_webserver = A(_("Webserver hier starten"), self.open_webserver_terminal, "Ctrl+F9")
         self.a_search = A(_("Dateien suchen …"), self.show_search, "Alt+F7")
         self.a_tree = A(_("Baumansicht"), self.set_tree_visible, "Ctrl+B", checkable=True)
         self.a_bm_panel = A(_("Favoritenleiste"), self.set_bookmarks_visible, "Ctrl+F", checkable=True)
@@ -535,7 +536,8 @@ class MainWindow(QMainWindow):
         for a in (self.a_open, self.a_view, self.a_edit, None, self.a_mkdir, self.a_rename,
                   self.a_duplicate, self.a_desc, self.a_copy_to, self.a_copy_newer, self.a_move_to, self.a_compare,
                   None, self.a_pack, self.a_unpack, None,
-                  self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, self.a_claude, None, self.a_quit):
+                  self.a_trash, self.a_delete, None, self.a_props, None, self.a_term, self.a_claude, self.a_webserver, None,
+                  self.a_quit):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu(_("&Bearbeiten"))
         for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_name, self.a_full,
@@ -1107,6 +1109,13 @@ class MainWindow(QMainWindow):
         if not open_terminal(path, self.settings.value("terminal_cmd", ""), cmd):
             QMessageBox.warning(self, APP_NAME, _("Kein Terminal gefunden. Bitte unter Optionen festlegen."))
 
+    def open_webserver_terminal(self):
+        """Strg+F9: Terminal im aktuellen Verzeichnis, darin läuft Pythons Webserver (einstellbar).
+        Beenden mit Strg+C oder durch Schließen des Terminals."""
+        path = self.active.path or os.path.expanduser("~")
+        if not open_terminal(path, self.settings.value("terminal_cmd", ""), webserver_command(self.settings)):
+            QMessageBox.warning(self, APP_NAME, _("Kein Terminal gefunden. Bitte unter Optionen festlegen."))
+
     def show_search(self):
         """Suchfenster (nicht modal; bleibt mit Einstellungen und Treffern bis zum Beenden erhalten)."""
         if getattr(self, "search_dlg", None) is None:
@@ -1546,6 +1555,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.a_mkdir)
         m.addAction(self.a_term)
         m.addAction(self.a_claude)
+        m.addAction(self.a_webserver)
         m.addSeparator()
         if idx.isValid():
             m.addAction(self.a_desc)
@@ -2304,7 +2314,7 @@ Strg+Shift+F\tVerzeichnispaar-Auswahl (beide Ansichten auf einmal setzen)
 Strg+Shift+L\tDateilisten untereinander / nebeneinander
 Strg+F1 … F4\tDarstellung: Details, Lang, Kurz, Kacheln
 Alt+F7\tDateien suchen
-F9\texternes Terminal, Shift+F9 Terminal mit Claude Code, F12 Shellfenster (falls eingeschaltet)
+F9\texternes Terminal, Shift+F9 Terminal mit Claude Code, Strg+F9 Webserver, F12 Shellfenster (falls eingeschaltet)
 Strg+B\tBaumansicht ein/aus, Strg+F Favoritenleiste ein/aus, Strg+U Ansichten tauschen
 """).strip())
 

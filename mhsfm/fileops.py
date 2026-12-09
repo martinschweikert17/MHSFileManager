@@ -515,6 +515,18 @@ def _start_native(program: str, args: str, cwd: str) -> bool:
     return ok[0] if isinstance(ok, tuple) else bool(ok)
 
 
+def default_webserver_command() -> str:
+    """Pythons eingebauter Webserver auf Port 8000, im ganzen Netz erreichbar.
+    Die Programmdatei bringt zwar Python mit, aber nicht als aufrufbaren Interpreter: daher das installierte."""
+    py = ("py" if shutil.which("py") else "python") if sys.platform.startswith("win") else "python3"
+    return f"{py} -m http.server"
+
+
+def webserver_command(settings) -> str:
+    """Befehl für Strg+F9: aus den Einstellungen, sonst default_webserver_command()."""
+    return (settings.value("webserver_cmd", "") or "").strip() or default_webserver_command()
+
+
 def open_terminal(path: str, custom_cmd: str = "", command: str = "") -> bool:
     """Öffnet ein externes Terminal im Verzeichnis `path`.
     custom_cmd darf die Platzhalter {path} und {cmd} enthalten, z.B. 'konsole --workdir {path} -e {cmd}'.

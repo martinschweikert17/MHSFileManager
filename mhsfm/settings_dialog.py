@@ -171,6 +171,13 @@ class SettingsDialog(QDialog):
         self.claude.setPlaceholderText(_("leer = claude   (z.B. claude --continue)"))
         f2.addRow(_("Externes Terminal (F9):"), self.terminal)
         f2.addRow(_("Befehl im Terminal (Shift+F9):"), self.claude)
+        from .fileops import default_webserver_command
+        self.webserver = QLineEdit(s.value("webserver_cmd", ""))
+        self.webserver.setPlaceholderText(_("leer = {cmd}").format(cmd=default_webserver_command()))
+        self.webserver.setToolTip(_("Läuft mit Strg+F9 in einem Terminal im aktuellen Verzeichnis und ist im "
+                                    "ganzen Netz erreichbar.\nNur vom eigenen Rechner aus: --bind 127.0.0.1 "
+                                    "anhängen. Anderer Port: Zahl anhängen, z.B. … 8080"))
+        f2.addRow(_("Webserver (Strg+F9):"), self.webserver)
         from .diff import diff_command
         self.diff = QLineEdit(diff_command(s))
         self.diff.setPlaceholderText(_("leer = eingebauter Vergleich   (z.B. diff -u, meld, kdiff3, WinMergeU)"))
@@ -285,6 +292,7 @@ class SettingsDialog(QDialog):
         s.setValue("editor_cmd", self.editor.text().strip())
         s.setValue("terminal_cmd", self.terminal.text().strip())
         s.setValue("claude_cmd", self.claude.text().strip())
+        s.setValue("webserver_cmd", self.webserver.text().strip())
         s.setValue("diff_cmd", self.diff.text().strip())
         save_rules(s, self.rules())
         super().accept()

@@ -78,6 +78,22 @@ Building it yourself: see [Installation](#installation).
   *Options → Settings → Programs → Command in terminal (Shift+F9)*, e.g. `claude --continue` (continue
   the last conversation) or `htop`. If `claude` is not installed, the terminal reports
   “command not found” and stays open.
+- **Web server** (Ctrl+F9, *File* or context menu): opens a terminal in the current folder and starts
+  Python's built-in web server in it, which serves that folder. Open it in the browser at
+  `http://localhost:8000/`, from other devices on the network (e.g. a phone) at
+  `http://<hostname>:8000/` or `http://<IP address>:8000/`. Stop it with Ctrl+C or by closing the
+  terminal. Requires an installed Python (on Windows `py` or `python`). Default command:
+  ```
+  python3 -m http.server
+  ```
+  While it runs, everyone on the network can read the whole folder, including subfolders and hidden
+  files. If the folder contains an `index.html`, it shows that instead of the file list. Configurable
+  under *Options → Settings → Programs → Web server (Ctrl+F9)*, e.g.:
+  - `python3 -m http.server 8080` – other port
+  - `python3 -m http.server --bind 127.0.0.1` – reachable from your own computer only
+
+  If the browser still shows the content of a server started earlier (e.g. the start page of another
+  folder), the page comes from its cache: Ctrl+Shift+R reloads it.
 - **Shell pane** (F12) in the current folder, `cd` also changes the active file pane.
   **Off** by default, turn it on under *Options → Settings*.
 - **Hidden files**: show and hide them quickly with Ctrl+H or the eye in the toolbar. When the button is
@@ -1019,6 +1035,7 @@ Ctrl+Shift+C.
 | Ctrl+1…9 | open favorites directly |
 | F9 | external terminal |
 | Shift+F9, Shift+click on *F9 Terminal* | terminal with Claude Code (`claude`, configurable) |
+| Ctrl+F9 | web server in the current folder (`python3 -m http.server`, configurable) |
 | F12 | shell pane on/off (if enabled in the settings) |
 | Ctrl+Shift+A | clear all marks |
 | Ctrl+Shift+D | duplicate marked entries |

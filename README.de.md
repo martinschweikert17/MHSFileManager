@@ -79,6 +79,23 @@ Selbst bauen: siehe [Installation](#installation).
   *Optionen → Einstellungen → Programme → Befehl im Terminal (Shift+F9)*, z.B. `claude --continue`
   (letzte Unterhaltung fortsetzen) oder `htop`. Ist `claude` nicht installiert, meldet das Terminal
   „command not found“ und bleibt offen.
+- **Webserver** (Strg+F9, *Datei* oder Kontextmenü): öffnet ein Terminal im aktuellen Verzeichnis und
+  startet darin Pythons eingebauten Webserver, der das Verzeichnis ausliefert. Aufruf im Browser mit
+  `http://localhost:8000/`, von anderen Geräten im Netz (etwa dem Handy) mit
+  `http://<Rechnername>:8000/` oder `http://<IP-Adresse>:8000/`. Beenden mit Strg+C oder durch Schließen
+  des Terminals. Voraussetzung ist ein installiertes Python (unter Windows `py` oder `python`).
+  Standardbefehl:
+  ```
+  python3 -m http.server
+  ```
+  Solange er läuft, kann jeder im Netz das ganze Verzeichnis lesen, samt Unterverzeichnissen und
+  versteckten Dateien. Liegt eine `index.html` im Verzeichnis, zeigt er diese statt der Dateiliste.
+  Einstellbar unter *Optionen → Einstellungen → Programme → Webserver (Strg+F9)*, z.B.:
+  - `python3 -m http.server 8080` – anderer Port
+  - `python3 -m http.server --bind 127.0.0.1` – nur vom eigenen Rechner aus erreichbar
+
+  Zeigt der Browser noch den Inhalt eines früher gestarteten Servers (etwa die Startseite eines anderen
+  Verzeichnisses), stammt die Seite aus seinem Zwischenspeicher: Strg+Shift+R lädt sie neu.
 - **Shellfenster** (F12) im aktuellen Verzeichnis, `cd` wechselt auch die aktive Dateiansicht.
   Standardmäßig **aus**, einschalten unter *Optionen → Einstellungen*.
 - **Versteckte Dateien** mit Strg+H oder dem Auge in der Werkzeugleiste schnell ein- und ausblenden. Ist
@@ -1042,6 +1059,7 @@ lässt er sich mit Strg+Shift+C.
 | Strg+1…9 | Favoriten direkt öffnen |
 | F9 | externes Terminal |
 | Shift+F9, Shift+Klick auf *F9 Terminal* | Terminal mit Claude Code (`claude`, einstellbar) |
+| Strg+F9 | Webserver im aktuellen Verzeichnis (`python3 -m http.server`, einstellbar) |
 | F12 | Shellfenster ein/aus (wenn in den Einstellungen eingeschaltet) |
 | Strg+Shift+A | alle Markierungen löschen |
 | Strg+Shift+D | markierte Einträge duplizieren |
