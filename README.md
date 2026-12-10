@@ -158,7 +158,7 @@ Building it yourself: see [Installation](#installation).
     system are not visible without administrator rights; then the window says so and only offers
     *Try again*.
 - **One level up**: button ▲ to the right of the drive selector (like Alt+↑ or Backspace)
-- **Marking mode**: the toggle to the right of the drive selector (box with mouse pointer, filled red =
+- **Marking mode**: the toggle to the right of the drive selector (box with mouse pointer, filled orange =
   on) applies per file pane. Marked entries then have an orange instead of a blue background. When it
   is on, a click marks an entry or unmarks it without changing the other marks. Shift+click adds a range. This way contiguous ranges and single entries can be combined freely.
   The arrow keys only move the cursor, Space marks, a right-click adds the entry. The mode is off at

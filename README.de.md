@@ -163,7 +163,7 @@ Selbst bauen: siehe [Installation](#installation).
     beendet das Fenster nie. Prozesse anderer Benutzer und des Systems sind ohne Administratorrechte nicht
     sichtbar; dann sagt das Fenster das und bietet nur *Erneut versuchen*.
 - **Eine Ebene höher**: Knopf ▲ rechts neben der Laufwerksauswahl (wie Alt+↑ oder Rücktaste)
-- **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, rot
+- **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, orange
   ausgefüllt = an) gilt pro Dateiansicht. Markierte Einträge sind dann orange statt blau hinterlegt.
   Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf, ohne die übrigen Markierungen
   zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich

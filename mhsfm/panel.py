@@ -1277,14 +1277,14 @@ def _draw_cursor(p, fg, bg):
     p.drawPath(path)
 
 
-# Markierungsmodus: Warnfarben, damit man ihn nicht versehentlich eingeschaltet lässt
-MARK_MODE_BUTTON = "#d32f2f"  # Schalter (rot)
-MARK_MODE_HIGHLIGHT = "#d35400"  # markierte Einträge (orange statt der üblichen Markierungsfarbe)
+# Markierungsmodus: Warnfarbe für markierte Einträge und den Schalter (orange statt der üblichen
+# Markierungsfarbe), damit man ihn nicht versehentlich eingeschaltet lässt
+MARK_MODE_HIGHLIGHT = "#d35400"
 
 
 def mark_mode_icon(palette: QPalette) -> QIcon:
-    """Kästchen mit Mauszeiger: hohl = normale Auswahl, rot ausgefüllt = Markierungsmodus."""
-    return _box_icon(palette, _draw_cursor, ((QIcon.Off, False), (QIcon.On, True)), fill=MARK_MODE_BUTTON)
+    """Kästchen mit Mauszeiger: hohl = normale Auswahl, orange ausgefüllt = Markierungsmodus."""
+    return _box_icon(palette, _draw_cursor, ((QIcon.Off, False), (QIcon.On, True)), fill=MARK_MODE_HIGHLIGHT)
 
 
 def _draw_arrow(direction):
