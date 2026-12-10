@@ -163,11 +163,18 @@ Selbst bauen: siehe [Installation](#installation).
     beendet das Fenster nie. Prozesse anderer Benutzer und des Systems sind ohne Administratorrechte nicht
     sichtbar; dann sagt das Fenster das und bietet nur *Erneut versuchen*.
 - **Eine Ebene höher**: Knopf ▲ rechts neben der Laufwerksauswahl (wie Alt+↑ oder Rücktaste)
-- **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, ausgefüllt
-  = an) gilt pro Dateiansicht. Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf,
-  ohne die übrigen Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
+- **Markierungsmodus**: Der Schalter rechts neben der Laufwerksauswahl (Kästchen mit Mauszeiger, rot
+  ausgefüllt = an) gilt pro Dateiansicht. Markierte Einträge sind dann orange statt blau hinterlegt.
+  Ist er an, markiert ein Klick einen Eintrag oder hebt die Markierung auf, ohne die übrigen Markierungen
+  zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
+
+  > ⚠️ **Der Markierungsmodus ist gefährlich!** Es passiert leicht, dass man nicht alle markierten Dateien
+  > im Blick hat und etwas löscht oder verschiebt, das man gar nicht will. Am besten immer die Anzahl der
+  > selektierten Dateien vergleichen. Immer sofort wieder ausschalten, wenn der Markierungsmodus nicht mehr
+  > benötigt wird!
+
 - **Beschreibungen** zu Dateien und Verzeichnissen (wie früher bei 4DOS), ohne Datenbank:
   - *Beschreibung …* (Strg+Z, Kontextmenü, *Datei*) bearbeitet die Beschreibung der markierten Einträge
     bzw. des Eintrags unter dem Cursor; bei mehreren bekommen alle dieselbe. Leer lassen entfernt sie.

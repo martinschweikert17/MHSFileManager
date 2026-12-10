@@ -1237,9 +1237,10 @@ def add_mount_actions(menu, info, on_unmount, on_busy):
         menu.addAction(_("Wer belegt es? …"), lambda: on_busy(info))
 
 
-def _box_icon(palette: QPalette, draw, states=((QIcon.Off, False),)) -> QIcon:
+def _box_icon(palette: QPalette, draw, states=((QIcon.Off, False),), fill=None) -> QIcon:
     """Symbol im abgerundeten Kästchen (Farben aus der Palette). draw(p, fg, bg) zeichnet den Inhalt
-    in Koordinaten 0…16; je Zustand ist das Kästchen hohl oder (filled) in der Markierungsfarbe gefüllt."""
+    in Koordinaten 0…16; je Zustand ist das Kästchen hohl oder (filled) gefüllt: in fill, sonst in der
+    Markierungsfarbe."""
     icon = QIcon()
     for size in (16, 20, 24, 32, 48):
         for state, filled in states:
@@ -1249,10 +1250,10 @@ def _box_icon(palette: QPalette, draw, states=((QIcon.Off, False),)) -> QIcon:
             p.setRenderHint(QPainter.Antialiasing)
             p.scale(size / 16, size / 16)
             if filled:
-                hl = palette.color(QPalette.Highlight)
+                hl = QColor(fill) if fill else palette.color(QPalette.Highlight)
                 p.setPen(QPen(hl, 1.2))
                 p.setBrush(hl)
-                fg, bg = hl, palette.color(QPalette.HighlightedText)
+                fg, bg = hl, QColor("#ffffff") if fill else palette.color(QPalette.HighlightedText)
             else:
                 fg = palette.color(QPalette.WindowText)
                 p.setPen(QPen(fg, 1.2))
@@ -1276,9 +1277,14 @@ def _draw_cursor(p, fg, bg):
     p.drawPath(path)
 
 
+# Markierungsmodus: Warnfarben, damit man ihn nicht versehentlich eingeschaltet lässt
+MARK_MODE_BUTTON = "#d32f2f"  # Schalter (rot)
+MARK_MODE_HIGHLIGHT = "#d35400"  # markierte Einträge (orange statt der üblichen Markierungsfarbe)
+
+
 def mark_mode_icon(palette: QPalette) -> QIcon:
-    """Kästchen mit Mauszeiger: hohl = normale Auswahl, ausgefüllt = Markierungsmodus."""
-    return _box_icon(palette, _draw_cursor, ((QIcon.Off, False), (QIcon.On, True)))
+    """Kästchen mit Mauszeiger: hohl = normale Auswahl, rot ausgefüllt = Markierungsmodus."""
+    return _box_icon(palette, _draw_cursor, ((QIcon.Off, False), (QIcon.On, True)), fill=MARK_MODE_BUTTON)
 
 
 def _draw_arrow(direction):
@@ -1695,7 +1701,10 @@ class FilePanel(QWidget):
             mark_mode_icon, _("<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung "
             "auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, die Leertaste den "
             "Eintrag unter dem Cursor.<br>Strg+Klick auf diesen Knopf (bei eingeschaltetem Modus): alle "
-            "Markierungen löschen."), checkable=True)
+            "Markierungen löschen.<br><br><b>Achtung, gefährlich!</b> Leicht hat man nicht alle markierten "
+            "Dateien im Blick und löscht oder verschiebt etwas, das man gar nicht will. Am besten immer die "
+            "Anzahl der selektierten Dateien vergleichen. Immer sofort wieder ausschalten, wenn der "
+            "Markierungsmodus nicht mehr benötigt wird!"), checkable=True)
         self.mark_btn.toggled.connect(self.set_mark_mode)
         self.mark_btn.ctrlClicked.connect(self.clear_marks)
         drive_row = QHBoxLayout()
@@ -1922,8 +1931,17 @@ class FilePanel(QWidget):
         return self.view.mark_mode
 
     def set_mark_mode(self, on):
-        """Markierungsmodus ein/aus; vorhandene Markierungen bleiben erhalten."""
+        """Markierungsmodus ein/aus; vorhandene Markierungen bleiben erhalten. Im Modus sind markierte
+        Einträge orange hinterlegt statt in der üblichen Markierungsfarbe."""
         self.tree_view.mark_mode = self.list_view.mark_mode = on
+        for v in (self.tree_view, self.list_view):
+            if on:
+                pal = v.palette()
+                pal.setColor(QPalette.Highlight, QColor(MARK_MODE_HIGHLIGHT))
+                pal.setColor(QPalette.HighlightedText, QColor("#ffffff"))
+                v.setPalette(pal)
+            else:
+                v.setPalette(QPalette())  # wieder alles von der Anwendung (auch nach Wechsel des Erscheinungsbilds)
         if self.mark_btn.isChecked() != on:
             self.mark_btn.setChecked(on)
 

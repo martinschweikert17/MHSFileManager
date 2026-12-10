@@ -158,11 +158,16 @@ Building it yourself: see [Installation](#installation).
     system are not visible without administrator rights; then the window says so and only offers
     *Try again*.
 - **One level up**: button ▲ to the right of the drive selector (like Alt+↑ or Backspace)
-- **Marking mode**: the toggle to the right of the drive selector (box with mouse pointer, filled = on)
-  applies per file pane. When it is on, a click marks an entry or unmarks it without changing the other
-  marks. Shift+click adds a range. This way contiguous ranges and single entries can be combined freely.
+- **Marking mode**: the toggle to the right of the drive selector (box with mouse pointer, filled red =
+  on) applies per file pane. Marked entries then have an orange instead of a blue background. When it
+  is on, a click marks an entry or unmarks it without changing the other marks. Shift+click adds a range. This way contiguous ranges and single entries can be combined freely.
   The arrow keys only move the cursor, Space marks, a right-click adds the entry. The mode is off at
   start.
+
+  > ⚠️ **Marking mode is dangerous!** It is easy to lose track of all the marked files and delete or move
+  > something you did not mean to. Always compare the number of selected files. Always switch it off
+  > again as soon as you no longer need marking mode!
+
 - **Descriptions** of files and folders (as with 4DOS in the old days), without a database:
   - *Description …* (Ctrl+Z, context menu, *File*) edits the description of the marked entries or of the
     entry under the cursor; with several, all get the same. Leaving it empty removes it.

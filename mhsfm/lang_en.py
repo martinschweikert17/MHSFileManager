@@ -1088,8 +1088,8 @@ EN = {
         "Drive",
     "Eine Ebene höher (Alt+↑, Rücktaste)":
         "One level up (Alt+↑, Backspace)",
-    "<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, die Leertaste den Eintrag unter dem Cursor.<br>Strg+Klick auf diesen Knopf (bei eingeschaltetem Modus): alle Markierungen löschen.":
-        "<b>Marking mode</b><br>A click marks an entry or unmarks it without changing other marks. Shift+click adds a range, Space marks the entry under the cursor.<br>Ctrl+click on this button (with the mode on): clear all marks.",
+    "<b>Markierungsmodus</b><br>Ein Klick markiert einen Eintrag oder hebt die Markierung auf, ohne andere Markierungen zu ändern. Shift+Klick markiert einen Bereich dazu, die Leertaste den Eintrag unter dem Cursor.<br>Strg+Klick auf diesen Knopf (bei eingeschaltetem Modus): alle Markierungen löschen.<br><br><b>Achtung, gefährlich!</b> Leicht hat man nicht alle markierten Dateien im Blick und löscht oder verschiebt etwas, das man gar nicht will. Am besten immer die Anzahl der selektierten Dateien vergleichen. Immer sofort wieder ausschalten, wenn der Markierungsmodus nicht mehr benötigt wird!":
+        "<b>Marking mode</b><br>A click marks an entry or unmarks it without changing other marks. Shift+click adds a range, Space marks the entry under the cursor.<br>Ctrl+click on this button (with the mode on): clear all marks.<br><br><b>Caution, dangerous!</b> It is easy to lose track of all the marked files and delete or move something you did not mean to. Always compare the number of selected files. Always switch it off again as soon as you no longer need marking mode!",
     "Laufwerke":
         "Drives",
     "Dateisysteme":
