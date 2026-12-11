@@ -108,6 +108,10 @@ EN = {
         "Select all",
     "Alle Markierungen löschen":
         "Clear all marks",
+    "Markierungsmodus":
+        "Marking mode",
+    "Markierungsmodus ausschalten: Sollen die bestehenden Markierungen aufgehoben werden?":
+        "Turning off marking mode: clear the existing marks?",
     "Kopiere Name":
         "Copy name",
     "Kopiere Name mit Pfad":

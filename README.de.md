@@ -169,6 +169,10 @@ Selbst bauen: siehe [Installation](#installation).
   zu ändern. Shift+Klick markiert einen Bereich dazu. So lassen sich
   zusammenhängende Bereiche und einzelne Einträge beliebig kombinieren. Die Pfeiltasten bewegen nur den
   Cursor, die Leertaste markiert, ein Rechtsklick nimmt den Eintrag dazu. Beim Start ist der Modus aus.
+  Sind beim Ausschalten noch Einträge markiert, fragt der Dateimanager, ob die Markierungen aufgehoben
+  werden sollen. *Ja* hebt sie auf, *Nein* lässt sie stehen – sie sind dann wieder blau statt orange.
+  Beispiel: im Markierungsmodus `a.txt` und `c.txt` markiert, Schalter aus → *Nein* → beide bleiben
+  markiert (blau), F5 kopiert sie wie gewohnt.
 
   > ⚠️ **Der Markierungsmodus ist gefährlich!** Es passiert leicht, dass man nicht alle markierten Dateien
   > im Blick hat und etwas löscht oder verschiebt, das man gar nicht will. Am besten immer die Anzahl der

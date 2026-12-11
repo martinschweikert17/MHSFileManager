@@ -163,6 +163,10 @@ Building it yourself: see [Installation](#installation).
   is on, a click marks an entry or unmarks it without changing the other marks. Shift+click adds a range. This way contiguous ranges and single entries can be combined freely.
   The arrow keys only move the cursor, Space marks, a right-click adds the entry. The mode is off at
   start.
+  If entries are still marked when you turn it off, the file manager asks whether to clear the marks.
+  *Yes* clears them, *No* keeps them – they are then blue again instead of orange.
+  Example: in marking mode mark `a.txt` and `c.txt`, turn the toggle off → *No* → both stay marked
+  (blue), F5 copies them as usual.
 
   > ⚠️ **Marking mode is dangerous!** It is easy to lose track of all the marked files and delete or move
   > something you did not mean to. Always compare the number of selected files. Always switch it off

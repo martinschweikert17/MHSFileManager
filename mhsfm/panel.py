@@ -12,9 +12,9 @@ from PySide6.QtCore import (QDateTime, QDir, QEvent, QFileInfo, QItemSelection, 
 from PySide6.QtGui import (QColor, QDrag, QFont, QFontMetrics, QGuiApplication, QIcon, QKeyEvent, QMouseEvent,
                            QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCompleter, QFileSystemModel, QHBoxLayout,
-                               QHeaderView, QLineEdit, QListView, QMenu, QSizePolicy, QStackedWidget, QStyle,
-                               QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeView, QVBoxLayout,
-                               QWidget)
+                               QHeaderView, QLineEdit, QListView, QMenu, QMessageBox, QSizePolicy, QStackedWidget,
+                               QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeView,
+                               QVBoxLayout, QWidget)
 
 from . import descriptions, filetype, mounts, remote
 from .scrollbar import DragScrollBar
@@ -1931,8 +1931,15 @@ class FilePanel(QWidget):
         return self.view.mark_mode
 
     def set_mark_mode(self, on):
-        """Markierungsmodus ein/aus; vorhandene Markierungen bleiben erhalten. Im Modus sind markierte
-        Einträge orange hinterlegt statt in der üblichen Markierungsfarbe."""
+        """Markierungsmodus ein/aus. Im Modus sind markierte Einträge orange hinterlegt statt in der üblichen
+        (blauen) Markierungsfarbe. Beim Ausschalten mit bestehenden Markierungen wird gefragt, ob sie
+        aufgehoben werden sollen; sonst bleiben sie erhalten und sind danach wieder blau."""
+        if not on and self.mark_mode and self.view.selectionModel().hasSelection():
+            if QMessageBox.question(
+                    self, _("Markierungsmodus"),
+                    _("Markierungsmodus ausschalten: Sollen die bestehenden Markierungen aufgehoben werden?"),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+                self.clear_marks()
         self.tree_view.mark_mode = self.list_view.mark_mode = on
         for v in (self.tree_view, self.list_view):
             if on:
