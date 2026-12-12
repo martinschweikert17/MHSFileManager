@@ -583,6 +583,15 @@ Selbst bauen: siehe [Installation](#installation).
 - **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
   gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten
   wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
+  - Bei Java-Archiven (`.jar`) wird gefragt: *Ausführen* (mit `java -jar` im Verzeichnis der Datei, die
+    Ausgabe erscheint im Ausgabebereich), *Als Archiv öffnen* (Archivfenster) oder *Abbrechen*. Java wird
+    im `PATH` gesucht (unter Windows bevorzugt `javaw`, ohne Konsolenfenster), sonst unter `JAVA_HOME`.
+    Gibt es eine *Öffnen mit*-Regel für `*.jar`, gilt diese ohne Rückfrage. Beispiel – entspricht
+    *Ausführen* für `/pfad/zu/programm.jar`:
+
+    ```bash
+    cd /pfad/zu && java -jar programm.jar
+    ```
 - **Ausgabebereich** am unteren Rand (*Ansicht → Ausgabebereich*, Strg+Shift+O), mit Rollbalken:
   - zeigt, was gestartete Programme ausgeben (Doppelklick auf ein Programm oder Skript, *Öffnen mit*),
     Fehlerausgaben eingeschlossen, dazu „beendet mit Code …“, wenn ein Programm mit Fehler endet, und
@@ -1007,6 +1016,7 @@ Das Programm läuft auch unter Windows (Programmdatei mit `python build.py` unte
 | Eigenschaften | Zugriffsrechte wie `chmod` | Attribut „Schreibgeschützt“ |
 | Archive 7z/RAR/ISO | Paket `p7zip-full` | 7-Zip installieren (wird unter `C:\Program Files\7-Zip` gefunden) |
 | Programme starten (Doppelklick) | ELF-Dateien und Skripte (mit Rückfrage) | übernimmt Windows (`.exe`, `.bat` …) |
+| Java-Archive (Doppelklick) | Rückfrage: `java -jar` oder Archiv | ebenso, mit `javaw` |
 | Externes Terminal (F9) | konsole, gnome-terminal … | Windows Terminal, sonst `cmd` |
 | Versteckte Dateien | Punkt am Anfang | Attribut „versteckt“; Punkt-Dateien einstellbar |
 | Markierte vergleichen | `diff -u` (einstellbar) | eingebauter Vergleich, oder z.B. WinMerge eintragen |

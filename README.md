@@ -568,6 +568,15 @@ Building it yourself: see [Installation](#installation).
 - **Starting programs**: a double-click or Enter on an executable program file (e.g. a built executable
   or an AppImage) starts it in its folder. For executable scripts you are asked: *Run*, *Open* or
   *Cancel*.
+  - For Java archives (`.jar`) you are asked: *Run* (with `java -jar` in the file's folder, the output
+    appears in the output pane), *Open as archive* (archive window) or *Cancel*. Java is looked up in
+    `PATH` (on Windows `javaw` is preferred, without a console window), otherwise under `JAVA_HOME`. If
+    there is an *Open with* rule for `*.jar`, it applies without asking. Example – equivalent to *Run*
+    for `/path/to/program.jar`:
+
+    ```bash
+    cd /path/to && java -jar program.jar
+    ```
 - **Output pane** at the bottom (*View → Output pane*, Ctrl+Shift+O), with scrollbar:
   - shows what started programs output (double-click on a program or script, *Open with*), including
     error output, plus “exited with code …” when a program ends with an error, and start errors
@@ -980,6 +989,7 @@ The program also runs on Windows (build the executable with `python build.py` on
 | Properties | permissions like `chmod` | “Read-only” attribute |
 | Archives 7z/RAR/ISO | package `p7zip-full` | install 7-Zip (found under `C:\Program Files\7-Zip`) |
 | Starting programs (double-click) | ELF files and scripts (with confirmation) | handled by Windows (`.exe`, `.bat` …) |
+| Java archives (double-click) | asks: `java -jar` or archive | same, with `javaw` |
 | External terminal (F9) | konsole, gnome-terminal … | Windows Terminal, otherwise `cmd` |
 | Hidden files | dot at the start | “hidden” attribute; dot files configurable |
 | Compare marked | `diff -u` (configurable) | built-in comparison, or enter e.g. WinMerge |

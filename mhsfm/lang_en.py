@@ -416,6 +416,12 @@ EN = {
         "Folder not found:\n{native}",
     "„{basename}“ ist eine ausführbare Textdatei.\nSoll sie ausgeführt oder geöffnet werden?":
         "“{basename}” is an executable text file.\nShould it be run or opened?",
+    "„{basename}“ ist ein Java-Archiv.\nSoll es ausgeführt (java -jar) oder als Archiv geöffnet werden?":
+        "“{basename}” is a Java archive.\nShould it be run (java -jar) or opened as an archive?",
+    "Als Archiv öffnen":
+        "Open as archive",
+    "Keine Java-Laufzeit gefunden (java im PATH oder unter JAVA_HOME).":
+        "No Java runtime found (java in PATH or under JAVA_HOME).",
     "Keine Anwendung zum Öffnen gefunden:\n{native}":
         "No application found to open:\n{native}",
     "Programm konnte nicht gestartet werden:\n{cmd}":

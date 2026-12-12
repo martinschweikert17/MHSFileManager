@@ -92,6 +92,31 @@ def run_executable(path, start=None):
     return _start(start, path, [], os.path.dirname(path))
 
 
+def find_java():
+    """Java-Laufzeit für 'java -jar': unter Windows javaw (ohne Konsolenfenster), sonst java;
+    erst im PATH, dann unter JAVA_HOME. None, wenn keine gefunden wird."""
+    names = ("javaw", "java") if IS_WIN else ("java",)
+    for n in names:
+        exe = shutil.which(n)
+        if exe:
+            return exe
+    home = os.environ.get("JAVA_HOME")
+    if home:
+        for n in names:
+            exe = os.path.join(home, "bin", n + (".exe" if IS_WIN else ""))
+            if os.path.isfile(exe):
+                return exe
+    return None
+
+
+def run_jar(path, start=None):
+    """Startet ein Java-Archiv mit 'java -jar' in seinem Verzeichnis. None = keine Java-Laufzeit gefunden."""
+    java = find_java()
+    if not java:
+        return None
+    return _start(start, java, ["-jar", path], os.path.dirname(path))
+
+
 def open_default(path):
     return QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 

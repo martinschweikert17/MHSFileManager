@@ -29,7 +29,7 @@ from .childenv import clean_environ
 from .license_dialog import LicensesDialog
 from .icon import app_icon
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
-                       open_system_chooser, run_command, run_executable, save_rules)
+                       open_system_chooser, run_command, run_executable, run_jar, save_rules)
 from .multirename import MultiRenameDialog
 from .output import OutputDock, OutputLog
 from . import panel as panelmod
@@ -853,8 +853,13 @@ class MainWindow(QMainWindow):
     # -- Öffnen -------------------------------------------------------------
     def open_file(self, path):
         """Enter/Doppelklick: Programme starten (Skripte nach Rückfrage), sonst erste passende
-        'Öffnen mit'-Regel, sonst System-Standard."""
+        'Öffnen mit'-Regel, sonst System-Standard. Java-Archive (.jar) ohne eigene Regel: Rückfrage,
+        ob mit 'java -jar' ausführen oder als Archiv öffnen."""
         if not self.confirm_file_type(path):
+            return
+        rules = matching_rules(load_rules(self.settings), path)
+        if not rules and path.lower().endswith(".jar") and os.path.isfile(path):
+            self.open_jar(path)
             return
         kind = executable_kind(path)
         if kind == "script":
@@ -873,13 +878,31 @@ class MainWindow(QMainWindow):
             if not run_executable(path, self.output.start):
                 QMessageBox.warning(self, APP_NAME, _("Programm konnte nicht gestartet werden:\n{native}").format(native=native(path)))
             return
-        rules = matching_rules(load_rules(self.settings), path)
         if rules:
             self.open_with(rules[0]["command"], path, checked=True)
         elif archive.is_archive(path):
             self.open_archive(path)
         else:
             self.open_default(path, checked=True)
+
+    def open_jar(self, path):
+        """Java-Archiv: ausführen (java -jar, Ausgabe im Ausgabebereich) oder im Archivfenster öffnen."""
+        box = QMessageBox(QMessageBox.Question, APP_NAME,
+                          _("„{basename}“ ist ein Java-Archiv.\nSoll es ausgeführt (java -jar) oder als Archiv geöffnet werden?").format(basename=os.path.basename(path)), parent=self)
+        b_run = box.addButton(_("Ausführen"), QMessageBox.AcceptRole)
+        b_open = box.addButton(_("Als Archiv öffnen"), QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(b_run)
+        run_modal(box)
+        if box.clickedButton() is b_open:
+            self.open_archive(path)
+        elif box.clickedButton() is b_run:
+            self.history.add_file(path)
+            ok = run_jar(path, self.output.start)
+            if ok is None:
+                QMessageBox.warning(self, APP_NAME, _("Keine Java-Laufzeit gefunden (java im PATH oder unter JAVA_HOME)."))
+            elif not ok:
+                QMessageBox.warning(self, APP_NAME, _("Programm konnte nicht gestartet werden:\n{native}").format(native=native(path)))
 
     def confirm_file_type(self, path):
         """Passt die Endung nicht zum Inhalt (oder würde Windows die Datei wegen ihrer Endung ausführen),
