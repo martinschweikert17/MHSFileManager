@@ -373,7 +373,8 @@ Selbst bauen: siehe [Installation](#installation).
   siehe [Windows](#windows)):
   - *Verbindungen …* legt Verbindungen an: SMB/Windows-Freigabe, SFTP, FTP, FTPS, WebDAV (auch HTTPS)
     und NFS, jeweils mit Server, Port, Freigabe bzw. Startpfad und Benutzer. Liste und Menü zeigen die Art
-    hinter dem Namen, z.B. „Homepage (SFTP)“.
+    hinter dem Namen, z.B. „Homepage (SFTP)“. Die Reihenfolge (auch im Menü) lässt sich mit *Nach oben* /
+    *Nach unten*, Strg+↑/↓ oder durch Ziehen mit der Maus ändern, z.B. die meistgenutzte Verbindung nach oben.
   - Art *SSH* hängt nichts ein, sondern öffnet ein externes Terminal mit einer Shell auf dem Server
     (`ssh`, optional gleich im Startverzeichnis). Passwort bzw. Passphrase fragt `ssh` dort selbst ab;
     der Befehl steht im Ausgabebereich. Das Terminalfenster trägt den Namen der Verbindung als Titel,

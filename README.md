@@ -362,7 +362,8 @@ Building it yourself: see [Installation](#installation).
   [Windows](#windows)):
   - *Connections …* creates connections: SMB/Windows share, SFTP, FTP, FTPS, WebDAV (also HTTPS) and NFS,
     each with server, port, share or start path and user. List and menu show the type after the name,
-    e.g. “Homepage (SFTP)”.
+    e.g. “Homepage (SFTP)”. The order (also in the menu) can be changed with *Move up* / *Move down*,
+    Ctrl+↑/↓ or by dragging with the mouse, e.g. to put the most used connection at the top.
   - Type *SSH* does not mount anything but opens an external terminal with a shell on the server (`ssh`,
     optionally right in the start folder). `ssh` asks for the password or passphrase there itself; the
     command appears in the output pane. The terminal window carries the name of the connection as its

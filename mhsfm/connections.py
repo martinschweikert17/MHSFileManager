@@ -2,9 +2,9 @@
 import copy
 import sys
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
@@ -109,15 +109,32 @@ class ConnectionsDialog(QDialog):
 
         self.list = QListWidget()
         self.list.currentRowChanged.connect(self._load)
+        # Reihenfolge per Ziehen; jeder Eintrag trägt eine feste Nummer, damit self.conns danach mitzieht
+        self.list.setDragDropMode(QAbstractItemView.InternalMove)
+        self.list.model().rowsMoved.connect(self._sync_order)
+        self.list.installEventFilter(self)
+        self._ids = 0
         b_new = QPushButton(_("Neu"))
         b_new.clicked.connect(self._new)
         b_del = QPushButton(_("Löschen"))
         b_del.clicked.connect(self._delete)
+        self.b_up = QPushButton(_("Nach oben"))
+        self.b_up.clicked.connect(lambda: self._move(-1))
+        self.b_down = QPushButton(_("Nach unten"))
+        self.b_down.clicked.connect(lambda: self._move(1))
+        for b, key in ((self.b_up, "Ctrl+Up"), (self.b_down, "Ctrl+Down")):
+            b.setToolTip(QKeySequence(key).toString(QKeySequence.NativeText))
+        for b in (b_new, b_del, self.b_up, self.b_down):
+            b.setAutoDefault(False)  # Enter bestätigt den Dialog
         left = QVBoxLayout()
         left.addWidget(self.list, 1)
         row = QHBoxLayout()
         row.addWidget(b_new)
         row.addWidget(b_del)
+        left.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(self.b_up)
+        row.addWidget(self.b_down)
         left.addLayout(row)
 
         self.form_w = QWidget()
@@ -192,12 +209,43 @@ class ConnectionsDialog(QDialog):
         self.resize(780, 420)
 
         for c in self.conns:
-            self.list.addItem(QListWidgetItem(connection_title(c)))
+            self._add_item(c)
         if not self.conns:
             self._new()
         else:
             self.list.setCurrentRow(select if isinstance(select, int) and 0 <= select < len(self.conns) else 0)
         self._update_enabled()
+
+    def _add_item(self, conn):
+        it = QListWidgetItem(connection_title(conn))
+        it.setData(Qt.UserRole, self._ids)
+        conn["_id"] = self._ids  # nur im Dialog, wird in connections() wieder entfernt
+        self._ids += 1
+        self.list.addItem(it)
+
+    def _sync_order(self, *_):
+        """self.conns in die Reihenfolge der Liste bringen (nach Ziehen mit der Maus)."""
+        by_id = {c["_id"]: c for c in self.conns}
+        self.conns = [by_id[self.list.item(i).data(Qt.UserRole)] for i in range(self.list.count())]
+        self._load(self.list.currentRow())
+
+    def _move(self, delta):
+        r = self.list.currentRow()
+        t = r + delta
+        if r < 0 or not 0 <= t < self.list.count():
+            return
+        self.conns.insert(t, self.conns.pop(r))
+        self.list.insertItem(t, self.list.takeItem(r))
+        self.list.setCurrentRow(t)
+        self._load(t)  # falls sich die aktuelle Zeile dabei nicht geändert hat
+
+    def eventFilter(self, obj, e):
+        """Strg+↑/↓ direkt an der Liste auswerten (die Liste würde sie sonst selbst verbrauchen)."""
+        if obj is self.list and e.type() == QEvent.KeyPress and e.modifiers() & Qt.ControlModifier \
+                and e.key() in (Qt.Key_Up, Qt.Key_Down):
+            self._move(-1 if e.key() == Qt.Key_Up else 1)
+            return True
+        return super().eventFilter(obj, e)
 
     def _current(self):
         r = self.list.currentRow()
@@ -295,10 +343,13 @@ class ConnectionsDialog(QDialog):
 
     def _update_enabled(self):
         self.form_w.setEnabled(self._current() is not None)
+        r = self.list.currentRow()
+        self.b_up.setEnabled(r > 0)
+        self.b_down.setEnabled(0 <= r < self.list.count() - 1)
 
     def _new(self):
         self.conns.append(new_connection())
-        self.list.addItem(QListWidgetItem(connection_title(self.conns[-1])))
+        self._add_item(self.conns[-1])
         self.list.setCurrentRow(len(self.conns) - 1)
         self.name.setFocus()
         self.name.selectAll()
@@ -312,7 +363,11 @@ class ConnectionsDialog(QDialog):
 
     def _connect(self):
         # die Knopfleiste ruft danach selbst accept() auf (AcceptRole)
-        self.result_connect = self._current()
+        self.result_connect = self._clean(self._current())
+
+    @staticmethod
+    def _clean(conn):
+        return None if conn is None else {k: v for k, v in conn.items() if k != "_id"}
 
     def connections(self):
-        return self.conns
+        return [self._clean(c) for c in self.conns]
