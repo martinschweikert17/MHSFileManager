@@ -714,6 +714,24 @@ Selbst bauen: siehe [Installation](#installation).
 
   Unter Linux listet das Menü die passenden installierten Anwendungen auf. Unter Windows gibt es zusätzlich
   den Windows-Auswahldialog.
+- **Schon geöffnet? Dorthin wechseln** (Linux/BSD mit X11): Ist die Datei bereits in einem Fenster offen,
+  wechselt Doppelklick/Enter, F4 bzw. *Öffnen mit* zu dessen Arbeitsfläche und holt das Fenster nach vorn
+  (auch minimiert), statt die Datei noch einmal zu öffnen. Die Statuszeile nennt Fenster und Arbeitsfläche,
+  z.B. „„plan.mm“ ist schon geöffnet: plan - Freeplane … (Arbeitsfläche 2)“.
+  - Erkannt wird ein Fenster, wenn sein Titel den vollständigen Pfad enthält (z.B. Freeplane), sein Programm
+    mit der Datei gestartet wurde (z.B. `okular plan.pdf`) oder die Datei gerade offen hält (z.B.
+    LibreOffice). Der bloße Dateiname im Titel genügt nicht, sonst passte auch eine gleichnamige Datei aus
+    einem anderen Verzeichnis.
+  - Nicht erkannt wird eine Datei, die ein Programm später über sein eigenes Menü geöffnet hat und nicht offen
+    hält – dann öffnet sie sich wie bisher.
+  - Programme und Skripte starten (auch `java -jar`) prüft das nicht: sie lassen sich mehrfach starten.
+    Laufende Skripte (`python3 skript.py`) gelten nicht als „Fenster mit skript.py“.
+  - Unter Wayland und Windows gibt es keine Fensterliste für Programme; dort wird wie bisher geöffnet.
+  - Zum Nachprüfen, was der Fenstermanager meldet (Fenster, Arbeitsfläche ab 0, Prozess, Titel):
+
+    ```bash
+    wmctrl -lp
+    ```
 - **Verlauf** besuchter Verzeichnisse und geöffneter Dateien:
   - Menü *Verlauf* und der Knopf ▾ neben der Pfadzeile
   - standardmäßig eingeschaltet; unter *Optionen → Einstellungen* abschaltbar (dabei wird der gespeicherte
@@ -1201,6 +1219,7 @@ mhsfm/conflict.py    Rückfrage bei vorhandenem Ziel (Vorschau, ersetzen/behalte
 mhsfm/shell.py       eingebettetes Shellfenster
 mhsfm/viewer.py      interner Viewer (Text/Hex/Bild)
 mhsfm/openwith.py    Öffnen mit: Regeln, Desktop-Anwendungen, Befehle starten
+mhsfm/openwindows.py schon geöffnete Datei finden und zu ihrem Fenster wechseln (X11)
 mhsfm/licenses.py    Lizenztexte: eigene, Qt-Hinweis, mitgelieferte Bibliotheken (aus den Paketdaten)
 mhsfm/license_dialog.py  Hilfe → Lizenzen
 LICENSE              MIT-Lizenz

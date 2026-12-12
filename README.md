@@ -692,6 +692,23 @@ Building it yourself: see [Installation](#installation).
 
   On Linux the menu lists the matching installed applications. On Windows there is additionally the
   Windows chooser dialog.
+- **Already open? Switch to it** (Linux/BSD with X11): if the file is already open in a window,
+  double-click/Enter, F4 or *Open with* switch to that window's workspace and raise it (also when
+  minimized) instead of opening the file again. The status bar names the window and workspace, e.g.
+  ““plan.mm” is already open: plan - Freeplane … (Workspace 2)”.
+  - A window is recognized if its title contains the full path (e.g. Freeplane), its program was started
+    with the file (e.g. `okular plan.pdf`) or currently holds the file open (e.g. LibreOffice). The bare
+    file name in the title is not enough, otherwise a file of the same name from another folder would match.
+  - A file that a program opened later via its own menu and does not keep open is not recognized – it then
+    opens as before.
+  - Starting programs and scripts (also `java -jar`) is not checked: they can be started several times.
+    Running scripts (`python3 script.py`) do not count as “a window with script.py”.
+  - On Wayland and Windows there is no window list for programs; files open as before.
+  - To check what the window manager reports (window, workspace from 0, process, title):
+
+    ```bash
+    wmctrl -lp
+    ```
 - **History** of visited folders and opened files:
   - *History* menu and the ▾ button next to the path bar
   - on by default; can be turned off under *Options → Settings* (this deletes the saved history)
@@ -1172,6 +1189,7 @@ mhsfm/conflict.py    question for an existing destination (preview, replace/keep
 mhsfm/shell.py       embedded shell pane
 mhsfm/viewer.py      internal viewer (text/hex/image)
 mhsfm/openwith.py    open with: rules, desktop applications, starting commands
+mhsfm/openwindows.py find an already opened file and switch to its window (X11)
 mhsfm/licenses.py    license texts: own, Qt notice, bundled libraries (from the package data)
 mhsfm/license_dialog.py  Help → Licenses
 LICENSE              MIT License

@@ -422,6 +422,10 @@ EN = {
         "Open as archive",
     "Keine Java-Laufzeit gefunden (java im PATH oder unter JAVA_HOME).":
         "No Java runtime found (java in PATH or under JAVA_HOME).",
+    "Arbeitsfläche {n}":
+        "Workspace {n}",
+    "„{basename}“ ist schon geöffnet: {title}{where}":
+        "“{basename}” is already open: {title}{where}",
     "Keine Anwendung zum Öffnen gefunden:\n{native}":
         "No application found to open:\n{native}",
     "Programm konnte nicht gestartet werden:\n{cmd}":

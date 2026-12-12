@@ -28,6 +28,7 @@ from .conflict import ask as ask_conflict
 from .childenv import clean_environ
 from .license_dialog import LicensesDialog
 from .icon import app_icon
+from . import openwindows
 from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
                        open_system_chooser, run_command, run_executable, run_jar, save_rules)
 from .multirename import MultiRenameDialog
@@ -919,7 +920,22 @@ class MainWindow(QMainWindow):
         run_modal(box)
         return box.clickedButton() is b_open
 
+    def focus_open_window(self, path):
+        """Ist die Datei schon in einem Fenster offen (X11), zu dessen Arbeitsfläche wechseln und es nach vorn
+        holen statt die Datei noch einmal zu öffnen. True = gewechselt."""
+        win = openwindows.find_window(path) if os.path.isfile(path) else None
+        if not win or not openwindows.activate(win):
+            return False
+        self.history.add_file(path)
+        where = win.desktop_name or (_("Arbeitsfläche {n}").format(n=win.desktop + 1) if win.desktop < 0xFFFFFFFF else "")
+        self.statusBar().showMessage(
+            _("„{basename}“ ist schon geöffnet: {title}{where}").format(
+                basename=os.path.basename(path), title=win.title, where=f" ({where})" if where else ""), 8000)
+        return True
+
     def open_default(self, path, checked=False):
+        if self.focus_open_window(path):
+            return
         if not checked and not self.confirm_file_type(path):
             return
         self.history.add_file(path)
@@ -929,6 +945,8 @@ class MainWindow(QMainWindow):
     def open_with(self, cmd, path, checked=False):
         if cmd.strip().lower() == INTERNAL:
             self.view_file(path)
+            return
+        if self.focus_open_window(path):
             return
         if not checked and not self.confirm_file_type(path):
             return
