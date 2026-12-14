@@ -567,8 +567,9 @@ Building it yourself: see [Installation](#installation).
     opens the marked file.
   - Esc closes
 - **Starting programs**: a double-click or Enter on an executable program file (e.g. a built executable
-  or an AppImage) starts it in its folder. For executable scripts you are asked: *Run*, *Open* or
-  *Cancel*.
+  or an AppImage) starts it in its folder. For executable scripts (first line starts with `#!`,
+  e.g. `#!/bin/bash`) you are asked: *Run*, *Open* or *Cancel*. Other files with the executable bit set –
+  e.g. a PDF on a FAT/NTFS drive, where every file is executable – open normally without asking.
   - For Java archives (`.jar`) you are asked: *Run* (with `java -jar` in the file's folder, the output
     appears in the output pane), *Open as archive* (archive window) or *Cancel*. Java is looked up in
     `PATH` (on Windows `javaw` is preferred, without a console window), otherwise under `JAVA_HOME`. If

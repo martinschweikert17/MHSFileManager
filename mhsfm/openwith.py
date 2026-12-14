@@ -75,8 +75,10 @@ def run_command(cmd, path, start=None):
 
 
 def executable_kind(path):
-    """'binary' für ausführbare Programmdateien (ELF, auch AppImage), 'script' für ausführbare Textdateien
-    (Skripte), sonst None. Unter Windows None: dort startet der System-Standard .exe-Dateien selbst."""
+    """'binary' für ausführbare Programmdateien (ELF, auch AppImage), 'script' für ausführbare Skripte
+    (beginnen mit '#!'), sonst None. Andere Dateien mit gesetztem Ausführrecht (z.B. PDFs von FAT/NTFS-
+    Laufwerken oder aus Downloads) gelten nicht als ausführbar und werden normal geöffnet.
+    Unter Windows None: dort startet der System-Standard .exe-Dateien selbst."""
     if IS_WIN or not os.path.isfile(path) or not os.access(path, os.X_OK):
         return None
     try:
@@ -84,7 +86,9 @@ def executable_kind(path):
             head = f.read(4)
     except OSError:
         return None
-    return "binary" if head == b"\x7fELF" else "script"
+    if head == b"\x7fELF":
+        return "binary"
+    return "script" if head.startswith(b"#!") else None
 
 
 def run_executable(path, start=None):

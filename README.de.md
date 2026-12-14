@@ -583,7 +583,9 @@ Selbst bauen: siehe [Installation](#installation).
   - Esc schließt
 - **Programme starten**: Ein Doppelklick bzw. Enter auf eine ausführbare Programmdatei (z.B. eine
   gebaute Programmdatei oder ein AppImage) startet sie in ihrem Verzeichnis. Bei ausführbaren Skripten
-  wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
+  (erste Zeile beginnt mit `#!`, z.B. `#!/bin/bash`) wird gefragt: *Ausführen*, *Öffnen* oder *Abbrechen*.
+  Andere Dateien mit gesetztem Ausführrecht – z.B. eine PDF auf einem FAT/NTFS-Laufwerk, wo alle Dateien
+  ausführbar sind – werden ohne Rückfrage normal geöffnet.
   - Bei Java-Archiven (`.jar`) wird gefragt: *Ausführen* (mit `java -jar` im Verzeichnis der Datei, die
     Ausgabe erscheint im Ausgabebereich), *Als Archiv öffnen* (Archivfenster) oder *Abbrechen*. Java wird
     im `PATH` gesucht (unter Windows bevorzugt `javaw`, ohne Konsolenfenster), sonst unter `JAVA_HOME`.
