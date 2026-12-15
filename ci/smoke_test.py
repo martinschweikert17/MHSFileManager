@@ -139,11 +139,18 @@ def _update():
         {"name": n, "browser_download_url": "https://example.com/" + n, "digest": "sha256:" + digest}
         for n in (U.LINUX_ASSET, U.WINDOWS_ASSET)]}
 
+    from urllib.error import HTTPError
+    no_info, limited = False, True  # update.json am Release: das Anfragelimit der API spielt keine Rolle
+
     class Reply(io.BytesIO):
         headers = {}
 
     def fake_open(url, offset=0):
-        if url == U.API_URL:
+        if url == U.INFO_URL and no_info:
+            raise HTTPError(url, 404, "Not Found", {}, None)
+        if url == U.API_URL and limited:
+            raise HTTPError(url, 403, "rate limit exceeded", {}, None)
+        if url in (U.INFO_URL, U.API_URL):
             return Reply(json.dumps(answer).encode())
         r = Reply(script[offset:offset + 20])  # Verbindung reißt immer nach 20 Byte ab: dort weiterladen
         r.headers, r.status = {"Content-Length": str(len(script) - offset)}, 206 if offset else 200
@@ -154,6 +161,14 @@ def _update():
     try:
         U._open = fake_open
         rel = U.latest()
+        no_info = True  # ältere Releases ohne update.json: API, mit verständlicher Meldung beim Limit
+        try:
+            U.latest()
+            raise AssertionError("kein Fehler")
+        except U.UpdateError as e:
+            assert "VPN" in str(e) and "403" in str(e), e
+        limited = False
+        assert U.latest().assets == rel.assets
         assert rel.version == "99.0" and U.asset_name(rel) is None  # aus dem Quellcode: nur Download-Seite
         if sys.platform.startswith("linux"):
             with open(exe, "w") as f:

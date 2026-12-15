@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 from . import HOMEPAGE, __version__
@@ -29,6 +30,9 @@ from .i18n import _
 
 IS_WIN = sys.platform == "win32"
 API_URL = HOMEPAGE.replace("https://github.com/", "https://api.github.com/repos/") + "/releases/latest"
+# Dieselben Angaben als Datei am Release (schreibt der GitHub-Build). Sie wird zuerst gelesen: Die API erlaubt
+# ohne Anmeldung nur 60 Anfragen pro Stunde und IP-Adresse, und die teilt man sich in einem VPN mit vielen.
+INFO_URL = HOMEPAGE + "/releases/latest/download/update.json"
 LINUX_ASSET = "MHSFileManager-linux-x86_64"
 WINDOWS_ASSET = "MHSFileManager-setup.exe"
 # Zertifikate: Die Programmdatei bringt ein OpenSSL mit, das sie dort sucht, wo sie auf dem Build-Rechner
@@ -85,10 +89,27 @@ def _open(url, offset=0):
     return urllib.request.urlopen(req, timeout=20, context=ctx)
 
 
+def _read(url):
+    with _open(url) as r:
+        return r.read(4 << 20)
+
+
 def latest():
     """Neuestes Release. Wirft OSError (Netz) oder UpdateError."""
-    with _open(API_URL) as r:
-        raw = r.read(4 << 20)
+    try:
+        try:
+            raw = _read(INFO_URL)
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            raw = _read(API_URL)  # Release ohne update.json (bis 0.20)
+    except urllib.error.HTTPError as e:
+        if e.code == 429 or e.code == 403 and "rate limit" in str(e.reason).lower():
+            raise UpdateError(_(
+                "GitHub nimmt von dieser Internetadresse gerade keine weiteren Anfragen an (Fehler {code}, "
+                "Anfragelimit erreicht).\n\nDas passiert vor allem mit VPN, weil sich dort viele Benutzer eine Adresse "
+                "teilen. Bitte später oder ohne VPN noch einmal versuchen.").format(code=e.code)) from None
+        raise
     try:
         data = json.loads(raw)
         version = data["tag_name"].lstrip("v")

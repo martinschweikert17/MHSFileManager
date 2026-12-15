@@ -1794,6 +1794,8 @@ EN = {
         "The new version does not start on this system. Nothing was changed.",
     "Die Verbindung wurde unterbrochen.":
         "The connection was interrupted.",
+    "GitHub nimmt von dieser Internetadresse gerade keine weiteren Anfragen an (Fehler {code}, Anfragelimit erreicht).\n\nDas passiert vor allem mit VPN, weil sich dort viele Benutzer eine Adresse teilen. Bitte später oder ohne VPN noch einmal versuchen.":
+        "GitHub is not accepting any more requests from this internet address at the moment (error {code}, rate limit reached).\n\nThis happens mainly with a VPN, because many users share one address there. Please try again later or without the VPN.",
     "Unsichere Adresse: {url}":
         "Insecure address: {url}",
     "Neue Version":

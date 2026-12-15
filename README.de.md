@@ -728,6 +728,11 @@ Selbst bauen: siehe [Installation](#installation).
     | Windows-ZIP, Quellcode, Verzeichnis ohne Schreibrecht (z.B. `/usr/local/bin`) | nur *Download-Seite öffnen* |
 
     Laufen noch Dateioperationen, wird nicht neu gestartet.
+  - Gelesen wird dafür die Datei `update.json` am neuesten Release. Das funktioniert auch mit VPN: Die
+    GitHub-API (bis Version 0.20 benutzt) erlaubt nur 60 Anfragen pro Stunde und IP-Adresse, und die teilt
+    man sich im VPN mit anderen. Weist GitHub trotzdem ab („Anfragelimit erreicht“), später oder ohne VPN
+    noch einmal versuchen. Nachsehen:
+    `curl -L https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/update.json`
   - Installierte Version ohne Fenster anzeigen (Linux): `MHSFileManager --version`
 - **Startverzeichnisse**: Standardmäßig starten beide Ansichten im Home-Verzeichnis. Unter
   *Optionen → Einstellungen → Beim Start die zuletzt angezeigten Verzeichnisse öffnen* lässt sich

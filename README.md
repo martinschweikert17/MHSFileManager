@@ -706,6 +706,10 @@ Building it yourself: see [Installation](#installation).
     | Windows ZIP, source code, folder without write permission (e.g. `/usr/local/bin`) | only *Open download page* |
 
     While file operations are running, there is no restart.
+  - This reads the file `update.json` of the latest release. That also works with a VPN: the GitHub API (used
+    up to version 0.20) allows only 60 requests per hour and IP address, which you share with others in a
+    VPN. If GitHub still refuses (“rate limit reached”), try again later or without the VPN. To check:
+    `curl -L https://github.com/martinschweikert17/MHSFileManager/releases/latest/download/update.json`
   - Show the installed version without a window (Linux): `MHSFileManager --version`
 - **Start folders**: by default both panes start in the home folder. Under
   *Options → Settings → Open the last shown folders on start* you can choose to reopen the folders from

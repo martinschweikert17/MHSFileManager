@@ -245,6 +245,13 @@ jobs:
           cp *-[0-9]*-setup.exe MHSFileManager-setup.exe
           cp *-[0-9]*-windows.zip MHSFileManager-windows.zip
           cp *-[0-9]*-linux-x86_64 MHSFileManager-linux-x86_64
+          # Angaben für die Update-Suche (mhsfm/update.py), im selben Aufbau wie die Antwort der GitHub-API
+          url="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}"
+          sha256sum MHSFileManager-setup.exe MHSFileManager-windows.zip MHSFileManager-linux-x86_64 |
+            jq -Rn --arg tag "${{ github.ref_name }}" --arg url "$url" '{tag_name: $tag, assets: [inputs | split("  ")
+              | {name: .[1], browser_download_url: ($url + "/" + .[1]), digest: ("sha256:" + .[0])}]}' > update.json
+          cat update.json
+          jq -e '.assets | length == 3' update.json
           gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" \
             --title "${{ github.ref_name }}" --generate-notes \
-            *-setup.exe *-windows.zip *-linux-x86_64 licenses/*.txt
+            *-setup.exe *-windows.zip *-linux-x86_64 update.json licenses/*.txt
