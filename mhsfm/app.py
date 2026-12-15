@@ -29,10 +29,10 @@ from .childenv import clean_environ
 from .license_dialog import LicensesDialog
 from .icon import app_icon
 from . import openwindows
-from .openwith import (INTERNAL, desktop_apps_for, executable_kind, load_rules, matching_rules, open_default,
-                       open_system_chooser, run_command, run_executable, run_jar, save_rules)
+from .openwith import (INTERNAL, desktop_apps_for, executable_kind, is_desktop_command, load_rules,
+                       matching_rules, open_default, open_system_chooser, run_command, run_executable, run_jar, save_rules)
 from .multirename import MultiRenameDialog
-from .output import OutputDock, OutputLog
+from .output import OutputDock, OutputLog, add_float_tooltip
 from . import panel as panelmod
 from .panel import (VIEW_MODES, DirTree, FilePanel, back_icon, clean, eye_icon, fwd_icon, native, net_icon, same_dir,
                     swap_icon, up_icon)
@@ -394,6 +394,7 @@ class MainWindow(QMainWindow):
         self.shell_dock = QDockWidget(_("Shell"), self)
         self.shell_dock.setObjectName("shell_dock")
         self.shell_dock.setWidget(self.shell)
+        add_float_tooltip(self.shell_dock)
         self.shell_dock.setAllowedAreas(Qt.BottomDockWidgetArea | Qt.TopDockWidgetArea)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.shell_dock)
 
@@ -951,7 +952,8 @@ class MainWindow(QMainWindow):
         if not checked and not self.confirm_file_type(path):
             return
         self.history.add_file(path)
-        if not run_command(cmd, path, self.output.start):
+        start = self.output.start_quiet if is_desktop_command(cmd) else self.output.start
+        if not run_command(cmd, path, start):
             QMessageBox.warning(self, APP_NAME, _("Programm konnte nicht gestartet werden:\n{cmd}").format(cmd=cmd))
 
     def view_file(self, path, files=None, marked=None):

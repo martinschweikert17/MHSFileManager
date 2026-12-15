@@ -101,6 +101,19 @@ def _output():
     for want in ("hallo äöü", "fehler", "beendet mit Code 3", "Start fehlgeschlagen"):
         assert want in text, want
     assert not log._watched
+    # still gestartet (Desktop-Anwendungen): Ausgabe nur, wenn das Programm mit Fehler endet
+    dock.edit.clear()
+    assert log.start_quiet(sys.executable, ["-c", "print('belanglos')"], tmp)
+    assert log.start_quiet(sys.executable, ["-c", "print('wichtig'); raise SystemExit(4)"], tmp)
+    for _ in range(50):
+        wait(100)
+        if not log._watched:
+            break
+    text = dock.edit.toPlainText()
+    assert "belanglos" not in text and "wichtig" in text and "beendet mit Code 4" in text, text
+    # Tooltip am Ablösen-Knopf
+    from PySide6.QtWidgets import QAbstractButton
+    assert dock.findChild(QAbstractButton, "qt_dockwidget_floatbutton").toolTip()
 
 
 @check("Archive: erstellen, auflisten, entpacken, ändern")

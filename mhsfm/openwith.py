@@ -190,6 +190,17 @@ def _load_apps():
     return {k: v for k, v in apps.items() if v}
 
 
+def is_desktop_command(cmd):
+    """Ist `cmd` der Startbefehl einer installierten Desktop-Anwendung (aus dem Menü „Öffnen mit“ gewählt
+    oder von dort als Standardprogramm übernommen) – und kein selbst eingetragener Befehl?"""
+    global _apps_cache
+    if IS_WIN or sys.platform == "darwin":
+        return False
+    if _apps_cache is None:
+        _apps_cache = _load_apps()
+    return any(a["exec"] == cmd for a in _apps_cache.values())
+
+
 def desktop_apps_for(path):
     """Liste passender Anwendungen; die System-Standardanwendung zuerst."""
     global _apps_cache

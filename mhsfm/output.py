@@ -14,7 +14,7 @@ import time
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QFontDatabase, QPalette, QTextCursor
-from PySide6.QtWidgets import QDockWidget, QPlainTextEdit
+from PySide6.QtWidgets import QAbstractButton, QDockWidget, QPlainTextEdit
 
 from .qtutil import run_modal
 from .theme import tint
@@ -22,6 +22,14 @@ from .i18n import _
 
 IS_WIN = sys.platform == "win32"
 MAX_LINES = 5000
+QUIET_TAIL = 20  # so viele letzte Zeilen zeigt ein still gestartetes Programm, wenn es mit Fehler endet
+
+
+def add_float_tooltip(dock):
+    """Tooltip für den Ablösen-Knopf in der Titelleiste eines Docks (Qt gibt ihm keinen)."""
+    button = dock.findChild(QAbstractButton, "qt_dockwidget_floatbutton")
+    if button:
+        button.setToolTip(_("Als eigenes Fenster ablösen / wieder andocken"))
 
 
 def _decode(data):
@@ -33,8 +41,9 @@ def _decode(data):
 
 
 class _Watched:
-    def __init__(self, name, proc, path):
+    def __init__(self, name, proc, path, quiet=False):
         self.name, self.proc, self.path, self.pos = name, proc, path, 0
+        self.quiet = quiet
         self.partial = b""
 
 
@@ -59,7 +68,12 @@ class OutputLog(QObject):
             self.text.emit("\n".join(f"{stamp} [{source}] {ln}" for ln in lines))
 
     # -- Programme starten -------------------------------------------------------------------------
-    def start(self, program, args, cwd=None):
+    def start_quiet(self, program, args, cwd=None):
+        """Wie start(), aber die Ausgabe erscheint nur, wenn das Programm mit Fehler endet. Für Desktop-
+        Anwendungen: Browser u.ä. geben ständig belanglose Meldungen aus (GTK-Module, Chromium-Interna)."""
+        return self.start(program, args, cwd, quiet=True)
+
+    def start(self, program, args, cwd=None, quiet=False):
         """Programm losgelöst starten und seine Ausgabe mitlesen. Rückgabe: Erfolg."""
         fd, log = tempfile.mkstemp(prefix="mhsfm-out-", suffix=".log")
         if IS_WIN:  # eigene Prozessgruppe, kein Konsolenfenster (die Ausgabe landet ja hier)
@@ -75,14 +89,17 @@ class OutputLog(QObject):
             self.write(os.path.basename(program), _("Start fehlgeschlagen: {x}").format(x=e.strerror or e))
             return False
         name = os.path.basename(program)
-        self._watched.append(_Watched(name, proc, log))
+        self._watched.append(_Watched(name, proc, log, quiet))
         self._timer.start()
         return True
 
     def _poll(self):
         for w in list(self._watched):
             code = w.proc.poll()  # vor dem Lesen prüfen, damit nichts vom Ende verloren geht; räumt auch ab
-            self._read(w, final=code is not None)
+            if not w.quiet:
+                self._read(w, final=code is not None)
+            elif code:
+                self._read_tail(w)
             if code is not None:
                 if code:
                     self.write(w.name, _("beendet mit Code {code}").format(code=code))
@@ -108,6 +125,16 @@ class OutputLog(QObject):
             data, w.partial = data[:cut], data[cut:]
         if data:
             self.write(w.name, _decode(data))
+
+    def _read_tail(self, w):
+        """Die letzten Zeilen der Ausgabe (still gestartetes Programm, das mit Fehler geendet hat)."""
+        try:
+            with open(w.path, "rb") as f:
+                f.seek(max(0, os.path.getsize(w.path) - (1 << 16)))
+                data = f.read()
+        except OSError:
+            return
+        self.write(w.name, _decode(b"\n".join(data.splitlines()[-QUIET_TAIL:])))
 
     def stop(self):
         """Beim Beenden: noch Vorhandenes lesen; die Programme laufen weiter, ihre Ausgabe geht ins Leere
@@ -140,6 +167,7 @@ class OutputDock(QDockWidget):
         self.edit.customContextMenuRequested.connect(self._menu)
         self.edit.setPlaceholderText(_("Hier erscheinen Ausgaben gestarteter Programme und von Netzwerkverbindungen."))
         self.setWidget(self.edit)
+        add_float_tooltip(self)
         self.apply_tint()
         log.text.connect(self.append)
 

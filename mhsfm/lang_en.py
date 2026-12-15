@@ -1066,6 +1066,8 @@ EN = {
         "Clear",
     "Bei neuen Ausgaben automatisch einblenden":
         "Show automatically on new output",
+    "Als eigenes Fenster ablösen / wieder andocken":
+        "Detach as a separate window / dock again",
     "Start fehlgeschlagen: {x}":
         "Start failed: {x}",
     "beendet mit Code {code}":

@@ -599,6 +599,12 @@ Selbst bauen: siehe [Installation](#installation).
   - zeigt, was gestartete Programme ausgeben (Doppelklick auf ein Programm oder Skript, *Öffnen mit*),
     Fehlerausgaben eingeschlossen, dazu „beendet mit Code …“, wenn ein Programm mit Fehler endet, und
     Startfehler
+  - Installierte Desktop-Anwendungen aus *Öffnen mit* (Browser, Bildbearbeitung …) starten still: Ihre
+    Ausgabe erscheint nur, wenn sie mit Fehler enden (die letzten 20 Zeilen). Beispiel: Eine HTML-Datei im
+    Browser zu öffnen zeigt kein `Gtk-Message: Failed to load module "xapp-gtk3-module"` mehr. Selbst
+    eingetragene Befehle zeigen weiterhin alles.
+  - Der linke Knopf in der Titelleiste löst den Bereich als eigenes Fenster ab (z.B. für einen zweiten
+    Monitor) und dockt ihn wieder an; ebenso beim Shellfenster.
   - zeigt den Verbindungsaufbau zu Netzlaufwerken: den `gio mount`-Befehl und seine Meldungen (unter
     Windows den API-Aufruf und das Ergebnis), *Verbunden* bzw. den Fehler, ebenso das Trennen.
     Passwörter erscheinen nie.

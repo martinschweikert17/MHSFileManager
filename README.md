@@ -582,6 +582,12 @@ Building it yourself: see [Installation](#installation).
 - **Output pane** at the bottom (*View → Output pane*, Ctrl+Shift+O), with scrollbar:
   - shows what started programs output (double-click on a program or script, *Open with*), including
     error output, plus “exited with code …” when a program ends with an error, and start errors
+  - Installed desktop applications from *Open with* (browsers, image editors …) start quietly: their output
+    appears only if they end with an error (the last 20 lines). Example: opening an HTML file in a browser
+    no longer shows `Gtk-Message: Failed to load module "xapp-gtk3-module"`. Commands you entered yourself
+    still show everything.
+  - The left button in the title bar detaches the pane as a separate window (e.g. for a second monitor)
+    and docks it again; the same goes for the shell window.
   - shows the connection setup to network drives: the `gio mount` command and its messages (on Windows
     the API call and the result), *Connected* or the error, as well as disconnecting. Passwords never
     appear.
