@@ -554,8 +554,10 @@ Selbst bauen: siehe [Installation](#installation).
   rot, ohne Größe, mit dem Typ *→ Symbolischer Link auf gelöschte Datei* und dem Datum des Links selbst; der
   Tooltip nennt das fehlende Ziel. Beispiel: `ln -s ~/Downloads/bericht.pdf ~/Desktop/bericht.pdf`, danach
   `bericht.pdf` in Downloads löschen → der Link auf dem Desktop wird rot.
-- **Kontextmenü** mit *Kopiere Name*, *Kopiere Name mit Pfad*, *Kopiere Pfad* sowie den üblichen
-  Dateioperationen (Umbenennen, Papierkorb, Löschen, Neues Verzeichnis …)
+- **Kontextmenü** mit den üblichen Dateioperationen, die häufigsten zuerst: *Kopieren*, *Ausschneiden*,
+  *Einfügen*, *Duplizieren*, *Umbenennen*, *In den Papierkorb*, *Endgültig löschen*; darunter *Kopiere Name*,
+  *Kopiere Name mit Pfad*, *Kopiere Pfad*, dann Kopieren/Verschieben ins andere Fenster, Neues Verzeichnis …
+  Beispiel: Rechtsklick auf `bericht.pdf` → *Kopiere Name mit Pfad* → `/home/user/Dokumente/bericht.pdf`
 - **Eigenschaften** (Alt+Enter oder Kontextmenü): Typ, Ort, Größe (bei Verzeichnissen samt Inhalt, wird im
   Hintergrund gezählt), Zeitstempel, Eigentümer. Unter Linux/macOS lassen sich die **Zugriffsrechte** wie
   mit `chmod` ändern: per Häkchen für Eigentümer/Gruppe/Andere, Sonderrechte (Set-UID, Set-GID, Sticky)

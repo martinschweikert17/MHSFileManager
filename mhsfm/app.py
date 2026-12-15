@@ -1572,14 +1572,12 @@ class MainWindow(QMainWindow):
                 m.addAction(_("Zu den Favoriten hinzufügen"), lambda: self.add_bookmark(path))
                 self._mount_actions(m, path)
             m.addSeparator()
-            for a in (self.a_name, self.a_full, self.a_dir):
-                m.addAction(a)
-            m.addSeparator()
             if self.compare_pair():
                 m.addAction(self.a_compare)
-            for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, None, self.a_copy_to,
-                      self.a_copy_newer, self.a_move_to,
-                      self.a_pack, None, self.a_rename, self.a_trash, self.a_delete):
+            for a in (self.a_cb_copy, self.a_cb_cut, self.a_cb_paste, self.a_duplicate, self.a_rename,
+                      self.a_trash, self.a_delete,
+                      None, self.a_name, self.a_full, self.a_dir,
+                      None, self.a_copy_to, self.a_copy_newer, self.a_move_to, self.a_pack):
                 m.addSeparator() if a is None else m.addAction(a)
         else:
             if not panel.mark_mode:  # im Markierungsmodus bleiben die Markierungen stehen

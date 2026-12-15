@@ -540,8 +540,10 @@ Building it yourself: see [Installation](#installation).
   size, with the type *→ Symbolic link to deleted file* and the date of the link itself; the tooltip
   names the missing target. Example: `ln -s ~/Downloads/report.pdf ~/Desktop/report.pdf`, then delete
   `report.pdf` in Downloads → the link on the desktop turns red.
-- **Context menu** with *Copy name*, *Copy name with path*, *Copy path* as well as the usual file
-  operations (rename, trash, delete, new folder …)
+- **Context menu** with the usual file operations, the most frequent first: copy, cut, paste, duplicate,
+  rename, trash, delete permanently; below that *Copy name*, *Copy name with path*, *Copy path*, then copy/move to
+  the other pane, new folder …
+  Example: right-click on `report.pdf` → *Copy name with path* → `/home/user/Documents/report.pdf`
 - **Properties** (Alt+Enter or context menu): type, location, size (for folders including contents,
   counted in the background), timestamps, owner. On Linux/macOS the **permissions** can be changed as with
   `chmod`: with check boxes for owner/group/others, special permissions (Set-UID, Set-GID, Sticky) or as
