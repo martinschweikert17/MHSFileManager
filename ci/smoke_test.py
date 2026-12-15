@@ -116,6 +116,99 @@ def _output():
     assert dock.findChild(QAbstractButton, "qt_dockwidget_floatbutton").toolTip()
 
 
+@check("Aktualisierung: Versionsvergleich, Laden mit Prüfsumme, Tausch der Programmdatei, Überspringen")
+def _update():
+    import hashlib
+    import io
+    import json
+    from PySide6.QtWidgets import QMessageBox
+    from mhsfm import update as U
+    from mhsfm.app import MainWindow
+    assert U.is_newer("v0.20", "0.19") and U.is_newer("1.0", "0.99") and U.is_newer("0.19.1", "0.19")
+    assert not U.is_newer("0.19", "0.19") and not U.is_newer("0.9", "0.19") and not U.is_newer("0.19.0", "0.19")
+    assert not U.is_newer("1.0-beta", "0.19")
+    old_open, old_exe = U._open, sys.executable
+    try:
+        U._open("http://example.com/")
+        raise AssertionError("unverschlüsselte Adresse angenommen")
+    except U.UpdateError:
+        pass
+    script = b"#!/bin/sh\necho 'MHSFileManager 99.0 (abc1234)'\n"
+    digest = hashlib.sha256(script).hexdigest()
+    answer = {"tag_name": "v99.0", "assets": [
+        {"name": n, "browser_download_url": "https://example.com/" + n, "digest": "sha256:" + digest}
+        for n in (U.LINUX_ASSET, U.WINDOWS_ASSET)]}
+
+    class Reply(io.BytesIO):
+        headers = {}
+
+    def fake_open(url, offset=0):
+        if url == U.API_URL:
+            return Reply(json.dumps(answer).encode())
+        r = Reply(script[offset:offset + 20])  # Verbindung reißt immer nach 20 Byte ab: dort weiterladen
+        r.headers, r.status = {"Content-Length": str(len(script) - offset)}, 206 if offset else 200
+        return r
+    folder = os.path.join(tmp, "programm")
+    os.makedirs(folder)
+    exe = os.path.join(folder, "MHSFileManager")
+    try:
+        U._open = fake_open
+        rel = U.latest()
+        assert rel.version == "99.0" and U.asset_name(rel) is None  # aus dem Quellcode: nur Download-Seite
+        if sys.platform.startswith("linux"):
+            with open(exe, "w") as f:
+                f.write("alt")
+            os.chmod(exe, 0o755)
+            sys.executable, sys.frozen = exe, True
+            assert U.asset_name(rel) == U.LINUX_ASSET
+            # falsche Prüfsumme, Abbruch, falsche Version: alte Datei bleibt, nichts bleibt liegen
+            bad = U.Release("99.0", "", {U.LINUX_ASSET: ("https://example.com/x", "0" * 64)})
+            for action, error in ((lambda: U.download(bad, U.LINUX_ASSET), U.UpdateError),
+                                  (lambda: U.download(rel, U.LINUX_ASSET, cancelled=lambda: True), U.Cancelled),
+                                  (lambda: U.replace_program(U.download(rel, U.LINUX_ASSET), "98.0"), U.UpdateError)):
+                try:
+                    action()
+                    raise AssertionError("kein Fehler")
+                except error:
+                    pass
+                assert os.listdir(folder) == ["MHSFileManager"] and open(exe).read() == "alt"
+            U.replace_program(U.download(rel, U.LINUX_ASSET), "99.0")
+            assert open(exe, "rb").read() == script and os.access(exe, os.X_OK)
+            assert os.listdir(folder) == ["MHSFileManager"]
+            del sys.frozen
+            sys.executable = old_exe
+        # Fenster: Hinweis beim Start, nach „überspringen“ nicht mehr – von Hand aber schon
+        w = MainWindow([tmp])
+        w.show()
+
+        def search(manual):
+            w.updater.check(manual)
+            for _i in range(50):
+                wait(50)
+                if not w.updater.busy:
+                    break
+            return w.updater.dialog
+        box = search(False)
+        assert isinstance(box, QMessageBox) and "99.0" in box.text()
+        next(b for b in box.buttons() if b.text() == "Diese Version überspringen").click()
+        wait(100)
+        assert w.settings.value("update_skip") == "99.0"
+        assert search(False) is None
+        box = search(True)
+        assert box
+        box.close()
+        U._open = lambda url, offset=0: (_ for _ in ()).throw(OSError("kein Netz"))
+        assert search(False) is None  # offline: still
+        w.settings.remove("update_skip")
+        w.close()
+        w.deleteLater()
+        wait(100)
+    finally:
+        U._open, sys.executable = old_open, old_exe
+        if hasattr(sys, "frozen"):
+            del sys.frozen
+
+
 @check("Archive: erstellen, auflisten, entpacken, ändern")
 def _archives():
     from mhsfm import archive as A

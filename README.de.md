@@ -712,6 +712,23 @@ Selbst bauen: siehe [Installation](#installation).
     Das Kontextmenü bietet außerdem *Öffnen*, *Öffnen mit*, *Vergleichen* (zwei ausgewählte Textdateien)
     und *Aus der Liste entfernen*. Beispiel: Nach `*.log` suchen, alle Treffer auswählen, F3 drücken und
     mit N ein Protokoll nach dem anderen ansehen.
+- **Neue Version**: Beim Programmstart fragt MHSFileManager im Hintergrund bei GitHub nach, ob es eine neuere
+  Version gibt, und bietet sie an. Ohne Internet passiert nichts, der Start wird nicht langsamer.
+  - Ein-/ausschalten: *Optionen → Einstellungen → Allgemein → Beim Programmstart nach einer neuen Version
+    suchen* (Standard: ein). Jederzeit von Hand: *Hilfe → Nach Updates suchen …*
+  - Beispiel: „MHSFileManager 0.21 ist verfügbar, installiert ist 0.20.“ → *Jetzt aktualisieren* lädt und
+    installiert sie und bietet einen Neustart an, *Änderungen ansehen* öffnet die Release-Seite, *Diese
+    Version überspringen* meldet sich erst bei der nächsten wieder, *Später* beim nächsten Start.
+  - Was *Jetzt aktualisieren* tut:
+
+    | Installation | Ablauf |
+    |---|---|
+    | Linux, Programmdatei (z.B. `~/bin/MHSFileManager`) | laden, Prüfsumme (SHA-256) vergleichen, probeweise starten, dann ersetzen |
+    | Windows, Installer | Installer laden, Prüfsumme vergleichen, still ausführen; das Programm startet danach neu |
+    | Windows-ZIP, Quellcode, Verzeichnis ohne Schreibrecht (z.B. `/usr/local/bin`) | nur *Download-Seite öffnen* |
+
+    Laufen noch Dateioperationen, wird nicht neu gestartet.
+  - Installierte Version ohne Fenster anzeigen (Linux): `MHSFileManager --version`
 - **Startverzeichnisse**: Standardmäßig starten beide Ansichten im Home-Verzeichnis. Unter
   *Optionen → Einstellungen → Beim Start die zuletzt angezeigten Verzeichnisse öffnen* lässt sich
   einschalten, dass die Verzeichnisse vom letzten Beenden wieder geöffnet werden. Gibt es eines davon
@@ -1254,6 +1271,8 @@ mhsfm/childenv.py    Umgebung gestarteter Programme bereinigen (PyInstaller-Vari
 mhsfm/icon.py        Programmsymbol (wird zur Laufzeit gezeichnet)
 mhsfm/settings_dialog.py  Einstellungsdialog
 mhsfm/theme.py       Erscheinungsbild (System / FlatLaf Light / FlatLaf Dark)
+mhsfm/update.py      neue Version suchen, laden, prüfen, installieren
+mhsfm/update_ui.py   Aktualisierung: Hinweis, Fortschritt, Neustart
 mhsfm/i18n.py        Sprache der Oberfläche: _() und ngettext(), Wahl aus Einstellung bzw. MHSFM_LANG
 mhsfm/lang_en.py     englische Texte (Schlüssel: der deutsche Text im Quellcode)
 ```

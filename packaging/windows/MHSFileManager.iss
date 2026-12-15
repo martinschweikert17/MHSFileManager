@@ -69,3 +69,11 @@ Name: "{autodesktop}\MHSFileManager"; Filename: "{app}\MHSFileManager.exe"; Task
 
 [Run]
 Filename: "{app}\MHSFileManager.exe"; Description: "{cm:LaunchProgram,MHSFileManager}"; Flags: nowait postinstall skipifsilent
+; Aktualisierung aus dem Programm heraus (mhsfm/update.py): stiller Lauf mit /RELAUNCH=1, danach wieder starten
+Filename: "{app}\MHSFileManager.exe"; Flags: nowait runasoriginaluser; Check: WantRelaunch
+
+[Code]
+function WantRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;

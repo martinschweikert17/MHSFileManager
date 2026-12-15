@@ -110,6 +110,11 @@ def dispose_progress(dlg, signals=()):
         shiboken6.delete(dlg)
 
 
+def running():
+    """Läuft gerade ein Archiv-Vorgang?"""
+    return bool(_running)
+
+
 def stop_all(timeout=3.0):
     """Beim Beenden: laufende Vorgänge abbrechen, kurz auf sie warten und abräumen (halbfertige Archive
     bleiben nicht zurück – geschrieben wird in eine temporäre Datei, die beim Abbruch gelöscht wird)."""

@@ -690,6 +690,23 @@ Building it yourself: see [Installation](#installation).
     The context menu also offers *Open*, *Open with*, *Compare* (two selected text files) and
     *Remove from the list*. Example: search for `*.log`, select all hits, press F3 and look at one log
     after the other with N.
+- **New version**: on program start MHSFileManager asks GitHub in the background whether there is a newer
+  version and offers it. Without internet nothing happens; starting does not get slower.
+  - Turn on/off: *Options → Settings → General → Check for a new version on program start* (default: on).
+    Manually at any time: *Help → Check for updates …*
+  - Example: “MHSFileManager 0.21 is available, 0.20 is installed.” → *Update now* downloads and installs
+    it and offers a restart, *View changes* opens the release page, *Skip this version* stays quiet until
+    the next one, *Later* asks again on the next start.
+  - What *Update now* does:
+
+    | Installation | Steps |
+    |---|---|
+    | Linux, executable (e.g. `~/bin/MHSFileManager`) | download, compare checksum (SHA-256), trial start, then replace |
+    | Windows, installer | download installer, compare checksum, run silently; the program then starts again |
+    | Windows ZIP, source code, folder without write permission (e.g. `/usr/local/bin`) | only *Open download page* |
+
+    While file operations are running, there is no restart.
+  - Show the installed version without a window (Linux): `MHSFileManager --version`
 - **Start folders**: by default both panes start in the home folder. Under
   *Options → Settings → Open the last shown folders on start* you can choose to reopen the folders from
   the last exit. If one of them no longer exists (e.g. an unplugged USB stick), that pane starts in the
@@ -1209,6 +1226,8 @@ mhsfm/descriptions.py  descriptions: file attribute/NTFS data stream, descript.i
 mhsfm/desktop_entry.py  start menu entry (Linux .desktop, Windows .lnk), default file manager
 mhsfm/multirename.py rename marked: dialog, building names, renaming in two steps
 mhsfm/output.py      output pane: output of started programs and network connections
+mhsfm/update.py      find, download, verify and install a new version
+mhsfm/update_ui.py   updating: notice, progress, restart
 mhsfm/history.py     history
 mhsfm/properties.py  properties dialog with permissions
 mhsfm/remote.py      network connections: Linux via gio/gvfs, chooses remote_win on Windows

@@ -41,6 +41,8 @@ from .qtutil import run_modal
 from .settings_dialog import SettingsDialog
 from .shell import ShellWidget
 from .theme import THEMES, apply_theme, style_popup, tint
+from .update import load_all_modules
+from .update_ui import Updater
 from .version import VERSION
 from .viewer import Viewer
 from .i18n import _, ngettext, qt_locale
@@ -337,6 +339,7 @@ class MainWindow(QMainWindow):
                                   self.settings.value("dirs_first", True, type=bool))
         scrollbar.set_fast(self.settings.value("drag_fast", scrollbar.FAST, type=int))
         self.ops = []
+        self.updater = Updater(self)
         self._fit_pending = []
         self.history = History(self.settings, self)
 
@@ -604,6 +607,7 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu(_("&Hilfe"))
         m.addAction(_("Tastenkürzel"), self.show_keys)
+        m.addAction(_("Nach Updates suchen …"), lambda: self.updater.check(manual=True))
         m.addAction(_("Lizenzen …"), self.show_licenses)
         m.addAction(_("Über Qt"), lambda: QMessageBox.aboutQt(self, _("Über Qt")))
         m.addAction(_("Über {APP_NAME}").format(APP_NAME=APP_NAME), self.show_about)
@@ -2374,6 +2378,9 @@ def _timing(step):
 def main():
     _timing("main() erreicht (Python und Module geladen)")
     clean_environ()  # gestartete Programme sollen nichts von PyInstaller erben (siehe childenv.py)
+    if "--version" in sys.argv[1:]:  # ohne Fenster; so prüft auch update.py eine geladene Programmdatei
+        print(APP_NAME, VERSION)
+        sys.exit(0)
     app = QApplication(sys.argv)
     # Sanduhr, bis das Fenster steht – der Start kann unter Windows einige Sekunden dauern
     QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -2417,6 +2424,10 @@ def main():
     QTimer.singleShot(0, started)  # erst, wenn die Ereignisschleife läuft und das Fenster gezeichnet ist
     if os.environ.get("MHSFM_QUIT_AFTER", "").isdigit():  # Starttest der gebauten Programmdatei (CI)
         QTimer.singleShot(int(os.environ["MHSFM_QUIT_AFTER"]), app.quit)
+    elif w.settings.value("update_check", True, type=bool):
+        QTimer.singleShot(3000, w.updater.check)  # erst, wenn das Fenster steht; läuft im Hintergrund
+    if getattr(sys, "frozen", False) and not IS_WIN:  # die Programmdatei kann im Betrieb ersetzt werden
+        QTimer.singleShot(5000, load_all_modules)
     rc = app.exec()
     # Geordneter Abbau: erst Fenster, dann QApplication – vermeidet Abstürze beim
     # Beenden, wenn Python Qt-Objekte in beliebiger Reihenfolge freigibt.

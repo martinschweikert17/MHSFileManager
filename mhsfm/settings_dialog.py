@@ -92,6 +92,11 @@ class SettingsDialog(QDialog):
         self.restore_dirs.setToolTip(_("Ausgeschaltet: Beide Ansichten starten im Home-Verzeichnis."))
         self.restore_dirs.setChecked(s.value("restore_dirs", False, type=bool))
         form.addRow("", self.restore_dirs)
+        self.update_check = QCheckBox(_("Beim Programmstart nach einer neuen Version suchen"))
+        self.update_check.setToolTip(_("Fragt bei GitHub nach dem neuesten Release. Installiert wird nur nach "
+                                       "Rückfrage.\nJederzeit von Hand: Hilfe → Nach Updates suchen …"))
+        self.update_check.setChecked(s.value("update_check", True, type=bool))
+        form.addRow("", self.update_check)
         from . import panel as _panel
         self.sort_case = QCheckBox(_("Beim Sortieren nach Namen Groß-/Kleinschreibung beachten"))
         self.sort_case.setToolTip(_("Eingeschaltet (unter Linux üblich, wie ls): Großbuchstaben vor allen kleinen – "
@@ -284,6 +289,7 @@ class SettingsDialog(QDialog):
         _sb.set_fast(self.drag_fast.value())
         s.setValue("drag_fast", _sb.FAST)
         s.setValue("restore_dirs", self.restore_dirs.isChecked())
+        s.setValue("update_check", self.update_check.isChecked())
         s.setValue("desc_mode", self.desc_mode.currentData())
         descriptions.mode = self.desc_mode.currentData()
         if self.shell_on.isChecked() != w.shell_enabled:

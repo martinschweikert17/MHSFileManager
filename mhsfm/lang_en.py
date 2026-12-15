@@ -1780,4 +1780,56 @@ EN = {
         "{n} pixels",
     "Zweispaltiger Dateimanager":
         "Two-pane file manager",
+    "Nach Updates suchen …":
+        "Check for updates …",
+    "Beim Programmstart nach einer neuen Version suchen":
+        "Check for a new version on program start",
+    "Fragt bei GitHub nach dem neuesten Release. Installiert wird nur nach Rückfrage.\nJederzeit von Hand: Hilfe → Nach Updates suchen …":
+        "Asks GitHub for the latest release. Nothing is installed without asking you.\nManually at any time: Help → Check for updates …",
+    "Unerwartete Antwort von GitHub.":
+        "Unexpected answer from GitHub.",
+    "Die Prüfsumme der geladenen Datei stimmt nicht. Es wurde nichts geändert.":
+        "The checksum of the downloaded file does not match. Nothing was changed.",
+    "Die neue Version startet auf diesem System nicht. Es wurde nichts geändert.":
+        "The new version does not start on this system. Nothing was changed.",
+    "Die Verbindung wurde unterbrochen.":
+        "The connection was interrupted.",
+    "Unsichere Adresse: {url}":
+        "Insecure address: {url}",
+    "Neue Version":
+        "New version",
+    "Diese Version überspringen":
+        "Skip this version",
+    "Später":
+        "Later",
+    "Es laufen noch Dateioperationen. Bitte warten, bis sie fertig sind, und es dann noch einmal versuchen.":
+        "File operations are still running. Please wait until they are finished and then try again.",
+    "{app} {new} ist verfügbar, installiert ist {old}.":
+        "{app} {new} is available, {old} is installed.",
+    "Diese Installation kann sich nicht selbst aktualisieren (Quellcode, ZIP oder kein Schreibrecht). Die neue Version gibt es auf der Download-Seite.":
+        "This installation cannot update itself (source code, ZIP or no write permission). The new version is available on the download page.",
+    "Jetzt aktualisieren":
+        "Update now",
+    "Download-Seite öffnen":
+        "Open download page",
+    "Änderungen ansehen":
+        "View changes",
+    "Wird geprüft und installiert …":
+        "Checking and installing …",
+    "Aktualisierung abgebrochen":
+        "Update cancelled",
+    "Zum Aktualisieren wird das Programm beendet und danach neu gestartet, auch andere offene Fenster davon werden geschlossen.":
+        "To update, the program is closed and started again afterwards; other open windows of it are closed as well.",
+    "Version {version} wird geladen …":
+        "Downloading version {version} …",
+    "Version {version} ist installiert und gilt ab dem nächsten Start.\n\nJetzt neu starten?":
+        "Version {version} is installed and takes effect on the next start.\n\nRestart now?",
+    "Aktualisierung fehlgeschlagen:\n\n{error}":
+        "Update failed:\n\n{error}",
+    "Version {version} ist installiert. Es laufen noch Dateioperationen – bitte danach das Programm neu starten.":
+        "Version {version} is installed. File operations are still running – please restart the program afterwards.",
+    "Suche nach Updates fehlgeschlagen:\n\n{error}":
+        "Checking for updates failed:\n\n{error}",
+    "{app} {version} ist die neueste Version.":
+        "{app} {version} is the latest version.",
 }

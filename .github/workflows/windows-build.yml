@@ -156,6 +156,16 @@ jobs:
           $r = Start-Process "$app\MHSFileManager.exe" -PassThru
           if (-not $r.WaitForExit(90000)) { Stop-Process -Id $r.Id -Force; throw "installiertes Programm beendet sich nicht" }
           if ($r.ExitCode -ne 0) { throw "installiertes Programm beendet mit Code $($r.ExitCode)" }
+          # Aktualisierung aus dem Programm heraus: drüber installieren, mit /RELAUNCH=1 startet es danach wieder
+          # (Nachweis: das gestartete Programm schreibt die MHSFM_TIMING-Datei)
+          $env:MHSFM_TIMING = "$env:RUNNER_TEMP\relaunch.txt"
+          $p = Start-Process $setup -ArgumentList "/SILENT", "/CURRENTUSER", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1" -PassThru
+          if (-not $p.WaitForExit(120000)) { throw "Aktualisierung hängt" }
+          if ($p.ExitCode -ne 0) { throw "Aktualisierung beendet mit Code $($p.ExitCode)" }
+          Start-Sleep -Seconds 20
+          if (-not (Test-Path $env:MHSFM_TIMING)) { throw "Programm wurde nach der Aktualisierung nicht gestartet" }
+          if (Get-Process MHSFileManager -ErrorAction SilentlyContinue) { throw "neu gestartetes Programm beendet sich nicht" }
+          Remove-Item Env:MHSFM_TIMING
           $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
           Start-Sleep -Seconds 3
           if (Test-Path "$app\MHSFileManager.exe") { throw "Deinstallation hat das Programm nicht entfernt" }
