@@ -1,4 +1,4 @@
-__version__ = "0.17"
+__version__ = "0.18"
 APP_NAME = "MHSFileManager"
 AUTHOR = "Martin Schweikert"
 AUTHOR_MAIL = "martinschweikert@gmx.ch"
