@@ -2381,7 +2381,16 @@ def main():
     if "--version" in sys.argv[1:]:  # ohne Fenster; so prüft auch update.py eine geladene Programmdatei
         print(APP_NAME, VERSION)
         sys.exit(0)
+    # Testweise: Maus unter X11 ohne XInput2 abfragen. Nach dem Standby schließen sich in Qt-6-Programmen
+    # sonst manchmal alle Menüs sofort und das Rollrad ist ohne Wirkung, bis das Programm neu startet
+    # (ähnlich QTBUG-98720). MHSFM_XI2=1 schaltet die Umgehung ab.
+    no_xi2 = sys.platform.startswith("linux") and "QT_XCB_NO_XI2" not in os.environ \
+        and os.environ.get("MHSFM_XI2") != "1"
+    if no_xi2:
+        os.environ["QT_XCB_NO_XI2"] = "1"
     app = QApplication(sys.argv)
+    if no_xi2:  # wirkt nur beim Start; gestartete Programme sollen es nicht erben
+        del os.environ["QT_XCB_NO_XI2"]
     # Sanduhr, bis das Fenster steht – der Start kann unter Windows einige Sekunden dauern
     QApplication.setOverrideCursor(Qt.WaitCursor)
     _timing("QApplication")

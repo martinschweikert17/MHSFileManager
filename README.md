@@ -110,6 +110,9 @@ Building it yourself: see [Installation](#installation).
 - **Context menu** by right-click: it stays open even if the mouse slips a little while clicking or the button
   fires twice. Example: a slightly shaky right-click on `report.txt` shows the menu instead of opening the
   file at once. Holding the right button longer, dragging to an entry and releasing selects it.
+- **Menus and mouse wheel after suspend** (Linux/X11, experimental): after suspend, Qt 6 programs sometimes
+  ignore the mouse wheel and close menus at once. The file manager therefore reads the mouse without XInput2.
+  If touchpad scrolling becomes too coarse, `MHSFM_XI2=1 MHSFileManager` turns this off.
 - **Automatic refresh** when the folder contents change (default: on). Can be turned off via the context
   menu, *View* or the settings. When it is off, Ctrl+R refreshes the view.
 - **Drive selector** above each path bar: shows the file system of the current folder with free and total

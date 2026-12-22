@@ -113,6 +113,9 @@ Selbst bauen: siehe [Installation](#installation).
 - **Kontextmenü** per Rechtsklick: Es bleibt offen, auch wenn die Maus beim Klicken etwas verrutscht oder die
   Taste doppelt auslöst. Beispiel: Rechtsklick auf `bericht.txt` mit leichtem Wackeln zeigt das Menü, statt
   die Datei gleich zu öffnen. Rechte Taste länger halten, auf einen Eintrag ziehen und loslassen wählt ihn aus.
+- **Menüs und Rollrad nach dem Standby** (Linux/X11, testweise): Qt-6-Programme reagieren nach dem Standby
+  manchmal nicht mehr auf das Rollrad, und Menüs schließen sich sofort. Der Dateimanager fragt die Maus deshalb
+  ohne XInput2 ab. Scrollt das Touchpad dadurch zu grob, schaltet `MHSFM_XI2=1 MHSFileManager` das ab.
 - **Automatische Neuanzeige** bei geändertem Verzeichnisinhalt (Standard: ein). Abschaltbar über das
   Kontextmenü, *Ansicht* oder die Einstellungen. Ist sie aus, aktualisiert Strg+R die Anzeige.
 - **Laufwerksauswahl** über jeder Pfadzeile: zeigt das Dateisystem des aktuellen Verzeichnisses mit
