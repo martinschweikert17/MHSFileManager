@@ -15,6 +15,7 @@ from . import diff
 from . import search as S
 from .fileops import human_size
 from .panel import clean, native
+from .qtutil import run_modal
 from .i18n import _, n_dirs, n_files
 
 IS_WIN = sys.platform.startswith("win")
@@ -655,7 +656,7 @@ class SearchDialog(QDialog):
         m.addAction(_("Aus der Liste entfernen"), lambda: [self.results.takeTopLevelItem(
             self.results.indexOfTopLevelItem(it)) for it in items])
         m.addAction(self.a_props)
-        m.exec(self.results.viewport().mapToGlobal(pos))
+        run_modal(m, self.results.viewport().mapToGlobal(pos))
 
     def _remove(self, paths, permanent):
         """Entf/F8: in den Papierkorb, Alt+Entf: endgültig löschen – wie in der Dateiansicht. Gelöschte

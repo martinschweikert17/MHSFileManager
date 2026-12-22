@@ -110,6 +110,9 @@ Selbst bauen: siehe [Installation](#installation).
 
   Andere Dateien richten sich unter Windows weiter nach dem Attribut. Wechselt man in ein verstecktes
   Verzeichnis (z.B. über die Pfadzeile), wird es angezeigt, auch wenn versteckte Dateien ausgeblendet sind.
+- **Kontextmenü** per Rechtsklick: Es bleibt offen, auch wenn die Maus beim Klicken etwas verrutscht oder die
+  Taste doppelt auslöst. Beispiel: Rechtsklick auf `bericht.txt` mit leichtem Wackeln zeigt das Menü, statt
+  die Datei gleich zu öffnen. Rechte Taste länger halten, auf einen Eintrag ziehen und loslassen wählt ihn aus.
 - **Automatische Neuanzeige** bei geändertem Verzeichnisinhalt (Standard: ein). Abschaltbar über das
   Kontextmenü, *Ansicht* oder die Einstellungen. Ist sie aus, aktualisiert Strg+R die Anzeige.
 - **Laufwerksauswahl** über jeder Pfadzeile: zeigt das Dateisystem des aktuellen Verzeichnisses mit

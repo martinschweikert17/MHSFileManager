@@ -107,6 +107,9 @@ Building it yourself: see [Installation](#installation).
 
   Other files on Windows still follow the attribute. If you go into a hidden folder (e.g. via the path
   bar), it is shown even when hidden files are hidden.
+- **Context menu** by right-click: it stays open even if the mouse slips a little while clicking or the button
+  fires twice. Example: a slightly shaky right-click on `report.txt` shows the menu instead of opening the
+  file at once. Holding the right button longer, dragging to an entry and releasing selects it.
 - **Automatic refresh** when the folder contents change (default: on). Can be turned off via the context
   menu, *View* or the settings. When it is off, Ctrl+R refreshes the view.
 - **Drive selector** above each path bar: shows the file system of the current folder with free and total

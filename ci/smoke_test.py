@@ -2262,6 +2262,36 @@ if IS_WIN:
         assert full == "\\\\cloud.example.com@SSL\\DavWWWRoot\\remote.php\\dav", full
 
 
+@check("Kontextmenü bleibt offen, wenn sich die Maus beim Rechtsklick etwas bewegt")
+def _menu_guard():
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QMenu
+    from mhsfm.qtutil import run_modal
+
+    def right_click(delay):
+        """Menü öffnen, nach delay ms mit der rechten Taste auf den ersten Eintrag klicken."""
+        hit, still_open = [], []
+        m = QMenu()
+        a = m.addAction("Test", lambda: hit.append(1))
+        m.addAction("Zweiter Eintrag")
+
+        def click():
+            pos = m.actionGeometry(a).center()
+            for i in range(10):  # Qt wertet das Loslassen erst nach einigen Bewegungen aus
+                QTest.mouseMove(m, pos + QPoint(i % 2, 0))
+            QTest.mouseClick(m, Qt.RightButton, Qt.NoModifier, pos)
+            still_open.append(m.isVisible())
+            m.close()
+        QTimer.singleShot(delay, click)
+        run_modal(m, QPoint(50, 50))
+        return bool(hit), still_open[0]
+
+    assert right_click(20) == (False, True), "Rechtsklick direkt nach dem Öffnen schließt das Menü"
+    late = QApplication.doubleClickInterval() + 200
+    assert right_click(late) == (True, False), "späterer Rechtsklick wählt den Eintrag nicht aus"
+
+
 assert not os.path.exists(os.path.expanduser("~/.config/MHSFileManager/MHSFileManager.conf")) or \
     os.path.getmtime(os.path.expanduser("~/.config/MHSFileManager/MHSFileManager.conf")) < _start, \
     "echte Einstellungen verändert"
