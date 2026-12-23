@@ -726,7 +726,7 @@ Selbst bauen: siehe [Installation](#installation).
   Version gibt, und bietet sie an. Ohne Internet passiert nichts, der Start wird nicht langsamer.
   - Ein-/ausschalten: *Optionen → Einstellungen → Allgemein → Beim Programmstart nach einer neuen Version
     suchen* (Standard: ein). Jederzeit von Hand: *Hilfe → Nach Updates suchen …*
-  - Beispiel: „MHSFileManager 0.21 ist verfügbar, installiert ist 0.20.“ → *Jetzt aktualisieren* lädt und
+  - Beispiel: „MHSFileManager 0.22 ist verfügbar, installiert ist 0.21.“ → *Jetzt aktualisieren* lädt und
     installiert sie und bietet einen Neustart an, *Änderungen ansehen* öffnet die Release-Seite, *Diese
     Version überspringen* meldet sich erst bei der nächsten wieder, *Später* beim nächsten Start.
   - Was *Jetzt aktualisieren* tut:
@@ -1054,8 +1054,8 @@ Wann er läuft und wo die Dateien landen:
 Beispiel Release:
 
 ```bash
-git tag v0.21
-git push origin v0.21
+git tag v0.22
+git push origin v0.22
 ```
 
 Den Funktionstest kann man auch lokal laufen lassen (`python ci/smoke_test.py`). Er benutzt eigene

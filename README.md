@@ -704,7 +704,7 @@ Building it yourself: see [Installation](#installation).
   version and offers it. Without internet nothing happens; starting does not get slower.
   - Turn on/off: *Options → Settings → General → Check for a new version on program start* (default: on).
     Manually at any time: *Help → Check for updates …*
-  - Example: “MHSFileManager 0.21 is available, 0.20 is installed.” → *Update now* downloads and installs
+  - Example: “MHSFileManager 0.22 is available, 0.21 is installed.” → *Update now* downloads and installs
     it and offers a restart, *View changes* opens the release page, *Skip this version* stays quiet until
     the next one, *Later* asks again on the next start.
   - What *Update now* does:
@@ -1024,8 +1024,8 @@ When it runs and where the files end up:
 Example release:
 
 ```bash
-git tag v0.21
-git push origin v0.21
+git tag v0.22
+git push origin v0.22
 ```
 
 The functional test can also be run locally (`python ci/smoke_test.py`). It uses its own settings and
