@@ -1370,8 +1370,8 @@ EN = {
         "On: “inv” finds “Invoice.pdf”, “*.pdf” also “a.pdf.bak”.\nOff: the whole name must match.",
     "Wird beim Tippen automatisch gesetzt, wenn der Name typische Zeichen enthält (\\ ^ $ | ( ) + { } .* .+);\nvon Hand umgeschaltet, bleibt die Wahl. * ? [ ] ohne diese Zeichen gelten als Muster wie in der Shell (*.pdf).":
         "Set automatically while typing when the name contains typical characters (\\ ^ $ | ( ) + { } .* .+);\nif switched by hand, the choice stays. * ? [ ] without these characters are patterns as in the shell (*.pdf).",
-    "Verzeichnisse, die nicht durchsucht werden, durch ; getrennt.\nMit / (oder ~ am Anfang): genau dieses Verzeichnis samt Inhalt.\nOhne /: jedes Verzeichnis mit diesem Namen, auch mit * und ? (z.B. *.bak).\nDie Liste wird gespeichert.":
-        "Folders that are not searched, separated by ;.\nWith / (or ~ at the start): exactly this folder and its contents.\nWithout /: every folder with this name, also with * and ? (e.g. *.bak).\nThe list is saved.",
+    "Verzeichnisse, die nicht durchsucht werden, durch ; getrennt.\nMit / (oder ~ am Anfang): genau dieses Verzeichnis samt Inhalt.\nOhne /: jedes Verzeichnis mit diesem Namen, auch mit * und ? (z.B. *.bak).":
+        "Folders that are not searched, separated by ;.\nWith / (or ~ at the start): exactly this folder and its contents.\nWithout /: every folder with this name, also with * and ? (e.g. *.bak).",
     "Alle Dateitypen":
         "All file types",
     "Nur Verzeichnisse":
@@ -1410,6 +1410,10 @@ EN = {
         "content (checksum)",
     "Prüfsummen werden nur für Dateien gleicher Größe berechnet.":
         "Checksums are only calculated for files of the same size.",
+    "Felder leeren":
+        "Clear fields",
+    "Alle Eingabefelder außer „Suchen in“ leeren und alle Häkchen auf die Vorgaben setzen":
+        "Clear all input fields except “Search in” and set all check marks to the defaults",
     "Alle Filter zurücksetzen":
         "Reset all filters",
     "Alter, Größe, Datum und Doubletten ausschalten und auf die Vorgaben setzen":

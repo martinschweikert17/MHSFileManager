@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 from . import APP_NAME
 from . import archive as A
 from .panel import human_size, native
-from .qtutil import run_modal
+from .qtutil import pick_dir, run_modal
 from .i18n import _, n_dirs, n_files
 
 _running = set()  # laufende Vorgänge (hält die Python-Objekte am Leben)
@@ -173,7 +173,7 @@ def list_with_password(parent, path, password=None):
 def _dir_row(edit, parent):
     """Eingabefeld für ein Verzeichnis mit Knopf „…“ zum Auswählen."""
     def choose():
-        d = QFileDialog.getExistingDirectory(parent, _("Verzeichnis wählen"), os.path.expanduser(edit.text()))
+        d = pick_dir(parent, _("Verzeichnis wählen"), os.path.expanduser(edit.text()))
         if d:
             edit.setText(native(d))
     row = QHBoxLayout()

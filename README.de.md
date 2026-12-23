@@ -645,6 +645,10 @@ Selbst bauen: siehe [Installation](#installation).
 - **Dateien suchen** (*Suche → Dateien suchen …*, Alt+F7): sucht ab dem Verzeichnis der aktiven Ansicht
   (änderbar). Die Treffer erscheinen laufend in einer Liste im Suchfenster, *Abbrechen* oder Esc beendet
   eine lange Suche. Alle gewählten Bedingungen müssen zutreffen.
+  - **Beginnt immer leer:** Nach dem Schließen öffnet sich das Fenster ohne Angaben und Treffer der letzten Suche,
+    nur *Suchen in* ist mit dem aktuellen Verzeichnis belegt. *Felder leeren* macht dasselbe im offenen
+    Fenster, *Suchen in* und die Trefferliste bleiben dabei stehen. Beispiel: Nach der Suche `*.pdf`, älter als
+    30 Tage, genügt ein Klick auf *Felder leeren*, um im selben Verzeichnis nach `rechnung` zu suchen.
   - **Name:** ohne Platzhalter genügt ein Teil des Namens (abschaltbar mit *Namensteil genügt*),
     mit `*` `?` `[…]` gilt ein Muster wie in der Shell, dazu reguläre Ausdrücke. Enthält die Eingabe
     typische Zeichen wie `\` `^` `$` `|` `(` `+` oder `.*`, wird *Regulärer Ausdruck* beim Tippen von selbst
@@ -667,7 +671,7 @@ Selbst bauen: siehe [Installation](#installation).
     Ihr Inhalt lässt sich absichtlich nicht auflisten; die Suche übergeht sie still, statt sie als „nicht
     lesbar“ zu melden.
   - **Verzeichnisse ausnehmen**, durch `;` getrennt. Mit `/` oder `~` am Anfang ist das genau dieses
-    Verzeichnis samt Inhalt, ohne `/` jedes Verzeichnis dieses Namens, auch mit `*` und `?`. Die Liste wird gespeichert.
+    Verzeichnis samt Inhalt, ohne `/` jedes Verzeichnis dieses Namens, auch mit `*` und `?`.
     Der Knopf *…* daneben hängt ein per Dateiauswahl gewähltes Verzeichnis an (unter dem
     Home-Verzeichnis als `~/…`); von Hand ergänzen lässt sich die Liste weiterhin.
 

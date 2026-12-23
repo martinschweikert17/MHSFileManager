@@ -1,6 +1,8 @@
 """Kleine Qt-Hilfen."""
+import sys
+
 from PySide6.QtCore import QElapsedTimer, QEvent, QObject, Qt
-from PySide6.QtWidgets import QApplication, QMenu
+from PySide6.QtWidgets import QApplication, QFileDialog, QMenu
 
 
 class _RightClickGuard(QObject):
@@ -37,3 +39,15 @@ def run_modal(widget, *args):
         return widget.exec(*args)
     finally:
         widget.deleteLater()
+
+
+def pick_dir(parent, title, start=""):
+    """Verzeichnis auswählen, "" bei Abbruch.
+
+    Unter Linux mit dem Qt-eigenen Dialog: Geht man im GTK-Dialog eine Ebene höher, markiert er das
+    Verzeichnis, aus dem man kommt, und „Öffnen“ liefert dieses statt des angezeigten – die Auswahl änderte
+    also nichts."""
+    opts = QFileDialog.ShowDirsOnly
+    if sys.platform.startswith("linux"):
+        opts |= QFileDialog.DontUseNativeDialog
+    return QFileDialog.getExistingDirectory(parent, title, start, opts)

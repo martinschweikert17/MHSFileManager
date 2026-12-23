@@ -37,7 +37,7 @@ from . import panel as panelmod
 from .panel import (VIEW_MODES, DirTree, FilePanel, back_icon, clean, eye_icon, fwd_icon, native, net_icon, same_dir,
                     swap_icon, up_icon)
 from .properties import PropertiesDialog
-from .qtutil import run_modal
+from .qtutil import pick_dir, run_modal
 from .settings_dialog import SettingsDialog
 from .shell import ShellWidget
 from .theme import THEMES, apply_theme, style_popup, tint
@@ -207,7 +207,7 @@ class BookmarkEditor(QDialog):
             return
         old = it.data(Qt.UserRole)
         start = old[which] if self.pairs else old
-        path = QFileDialog.getExistingDirectory(self, _("Verzeichnis wählen"), start)
+        path = pick_dir(self, _("Verzeichnis wählen"), start)
         if path:
             if self.pairs:
                 old = list(old)
@@ -1164,7 +1164,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, _("Kein Terminal gefunden. Bitte unter Optionen festlegen."))
 
     def show_search(self):
-        """Suchfenster (nicht modal; bleibt mit Einstellungen und Treffern bis zum Beenden erhalten)."""
+        """Suchfenster (nicht modal; beginnt nach dem Schließen wieder leer)."""
         if getattr(self, "search_dlg", None) is None:
             from .search_ui import SearchDialog
             self.search_dlg = SearchDialog(self)

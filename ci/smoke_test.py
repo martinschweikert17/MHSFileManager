@@ -1971,18 +1971,54 @@ def _search_ui():
     # Ordner ausnehmen: Auswahl wird angehängt, doppelte nicht
     import mhsfm.search_ui as SU
     picked = os.path.join(base, "Unter")
-    orig_get = SU.QFileDialog.getExistingDirectory
-    SU.QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: picked)
+    orig_get = SU.pick_dir
+    SU.pick_dir = lambda *a, **k: picked
     try:
         d.exclude.setText(".git")
         d._pick_exclude()
         d._pick_exclude()
+        d._browse()  # „Suchen in“ übernimmt die Auswahl
+        assert appmod.same_dir(d.root.text(), picked), d.root.text()
     finally:
-        SU.QFileDialog.getExistingDirectory = orig_get
+        SU.pick_dir = orig_get
     shown = "~" + picked[len(os.path.expanduser("~")):] if not IS_WIN and picked.startswith(
         os.path.expanduser("~") + os.sep) else appmod.native(picked)
     assert d.exclude.text() == f".git; {shown}", d.exclude.text()
-    d.exclude.setText("")
+    # Felder leeren: alles außer „Suchen in“ auf die Vorgaben; ebenso nach Schließen und erneutem Öffnen
+    from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit, QRadioButton, QSpinBox
+
+    def state(dlg):
+        out = [x.text() for x in (dlg.name, dlg.exclude, dlg.exts, dlg.content)]
+        out += [x.isChecked() for kind in (QCheckBox, QRadioButton) for x in dlg.findChildren(kind)]
+        return out + [x.currentIndex() for x in dlg.findChildren(QComboBox)] + [
+            x.value() for x in dlg.findChildren(QSpinBox)]
+
+    def fill():
+        for x in d.findChildren(QCheckBox):
+            x.setChecked(not x.isChecked())
+        d.all_words.setChecked(True)
+        d.types.setCurrentIndex(2)
+        d.age_min_unit.setCurrentIndex(0)
+        d.age_min_n.setValue(99)
+        for x in (d.name, d.exclude, d.exts, d.content):
+            x.setText("abc")
+        d._regex_manual = True
+    fresh_dlg = SU.SearchDialog(w)
+    fresh = state(fresh_dlg)
+    fresh_dlg.deleteLater()
+    fill()
+    assert state(d) != fresh
+    root = d.root.text()
+    d.b_reset.click()
+    assert state(d) == fresh and d.root.text() == root and not d._regex_manual, state(d)
+    fill()
+    w.show_search()  # noch offen: Angaben bleiben stehen
+    assert d.name.text() == "abc"
+    assert d.results.topLevelItemCount()
+    d.close()
+    w.show_search()
+    assert state(d) == fresh and not d.results.topLevelItemCount() and not d.status.text(), state(d)
+    assert appmod.same_dir(d.root.text(), w.active.path)
     # Links ins Leere finden und mit Alt+Entf endgültig löschen: verschwinden von der Platte und aus der Liste
     dead = os.path.join(tmp, "suche-tot")
     os.makedirs(dead)

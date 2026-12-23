@@ -6,7 +6,7 @@ import sys
 from PySide6.QtCore import QDateTime, QEvent, QLocale, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QDateTimeEdit,
-                               QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox,
+                               QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QRadioButton,
                                QSpinBox, QTabWidget, QToolButton, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget)
@@ -15,7 +15,7 @@ from . import diff
 from . import search as S
 from .fileops import human_size
 from .panel import clean, native
-from .qtutil import run_modal
+from .qtutil import pick_dir, run_modal
 from .i18n import _, n_dirs, n_files
 
 IS_WIN = sys.platform.startswith("win")
@@ -110,7 +110,11 @@ class SearchDialog(QDialog):
         self.b_stop.clicked.connect(self.stop)
         self.status = QLabel()
         self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.b_reset = QPushButton(_("Felder leeren"), autoDefault=False)
+        self.b_reset.setToolTip(_("Alle Eingabefelder außer „Suchen in“ leeren und alle Häkchen auf die Vorgaben setzen"))
+        self.b_reset.clicked.connect(self.reset_fields)
         buttons.addWidget(self.status, 1)  # Statuszeile links, Knöpfe rechts
+        buttons.addWidget(self.b_reset)
         buttons.addWidget(self.b_stop)
         buttons.addWidget(self.b_start)
         lay.addLayout(buttons)
@@ -168,9 +172,7 @@ class SearchDialog(QDialog):
         self.exclude = QLineEdit(placeholderText=_("z.B. /timeshift; .git; node_modules; ~/tmp"))
         self.exclude.setToolTip(_("Verzeichnisse, die nicht durchsucht werden, durch ; getrennt.\n"
                                   "Mit / (oder ~ am Anfang): genau dieses Verzeichnis samt Inhalt.\n"
-                                  "Ohne /: jedes Verzeichnis mit diesem Namen, auch mit * und ? (z.B. *.bak).\n"
-                                  "Die Liste wird gespeichert."))
-        self.exclude.setText(self.win.settings.value("search_exclude", "") or "")
+                                  "Ohne /: jedes Verzeichnis mit diesem Namen, auch mit * und ? (z.B. *.bak)."))
         pick = QToolButton(text="…", toolTip=_("Verzeichnis auswählen und an die Liste anhängen"))
         pick.clicked.connect(self._pick_exclude)
         row.addWidget(QLabel(_("Verzeichnisse ausnehmen:")))
@@ -332,6 +334,20 @@ class SearchDialog(QDialog):
         for d in (self.c_after, self.c_before, self.m_after, self.m_before):
             d.setDateTime(start)
 
+    def reset_fields(self):
+        """Knopf „Felder leeren“ und jedes Öffnen des Fensters: alles außer „Suchen in“ wie beim ersten Mal.
+        Die Trefferliste bleibt."""
+        for edit in (self.name, self.exclude, self.exts, self.content):
+            edit.clear()
+        self.broken.setChecked(False)
+        self.types.setCurrentIndex(0)
+        for cb, on in ((self.subdirs, True), (self.follow, True), (self.mounts, False), (self.case, not IS_WIN),
+                       (self.part, True), (self.regex, False), (self.any_word, True), (self.whole, False)):
+            cb.setChecked(on)
+        self._regex_manual = False
+        self.reset_filters()
+        self.name.setFocus()
+
     def _special_tab(self):
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -368,7 +384,7 @@ class SearchDialog(QDialog):
     def _pick_exclude(self):
         """Ordner per Dateiauswahl an „Ordner ausnehmen“ anhängen; die Liste bleibt von Hand änderbar."""
         start = os.path.expanduser(self.root.text().strip() or "~")
-        d = QFileDialog.getExistingDirectory(self, _("Verzeichnis ausnehmen"), start)
+        d = pick_dir(self, _("Verzeichnis ausnehmen"), start)
         if not d:
             return
         d = native(d)
@@ -382,6 +398,13 @@ class SearchDialog(QDialog):
 
     # --- Bedienung -------------------------------------------------------------------------------------------
     def open_at(self, path):
+        """Fenster zeigen. War es geschlossen, beginnt es leer – übersehene Angaben aus der letzten Suche
+        verfälschen sonst das Ergebnis. Ist es noch offen, bleibt alles stehen."""
+        if not self.isVisible():
+            self.reset_fields()
+            self.tabs.setCurrentIndex(0)
+            self.results.clear()
+            self.status.clear()
         if self.worker is None:
             self.root.setText(native(path) if path else os.path.expanduser("~"))
         self.show()
@@ -391,7 +414,7 @@ class SearchDialog(QDialog):
         self.name.selectAll()
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, _("Suchen in"), self.root.text())
+        d = pick_dir(self, _("Suchen in"), self.root.text())
         if d:
             self.root.setText(native(d))
 
@@ -448,7 +471,6 @@ class SearchDialog(QDialog):
                 QMessageBox.warning(self, self.windowTitle(), _("Der {what} ist leer: die untere Grenze liegt nicht "
                                                                 "unter der oberen.").format(what=what))
                 return
-        self.win.settings.setValue("search_exclude", self.exclude.text().strip())
         try:
             self.worker = S.SearchWorker(spec)
         except re.error as e:

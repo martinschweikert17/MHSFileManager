@@ -625,6 +625,10 @@ Building it yourself: see [Installation](#installation).
 - **Find files** (*Search → Find files …*, Alt+F7): searches from the folder of the active pane
   (changeable). The hits appear continuously in a list in the search window, *Cancel* or Esc stops a long
   search. All chosen conditions must apply.
+  - **Always starts empty:** after closing, the window opens without the entries and hits of the last search;
+    only *Search in* is filled with the current folder. *Clear fields* does the same in the open window,
+    keeping *Search in* and the list of hits. Example: after searching for `*.pdf` older than 30 days, one
+    click on *Clear fields* is enough to search for `invoice` in the same folder.
   - **Name:** without wildcards, part of the name is enough (can be turned off with *Part of the name is
     enough*), with `*` `?` `[…]` a pattern as in the shell applies, plus regular expressions. If the input
     contains typical characters like `\` `^` `$` `|` `(` `+` or `.*`, *Regular expression* is checked by
@@ -646,7 +650,7 @@ Building it yourself: see [Installation](#installation).
     deliberately cannot be listed; the search skips them silently instead of reporting them as “not
     readable”.
   - **Exclude folders**, separated by `;`. With `/` or `~` at the start it is exactly this folder and its
-    contents, without `/` every folder with this name, also with `*` and `?`. The list is saved. The *…*
+    contents, without `/` every folder with this name, also with `*` and `?`. The *…*
     button next to it appends a folder chosen in a file dialog (below the home folder as `~/…`); the list
     can still be edited by hand.
 
